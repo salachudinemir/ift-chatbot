@@ -36,6 +36,7 @@ BRIEF_COLUMNS = (
     "Action_Taken",
     "Root_Cause",
     "Chronology",
+    "Rectification_Status",
 )
 
 ALLOWED_COLUMNS = LOOKUP_COLUMNS + FILTER_COLUMNS + MEASURE_COLUMNS + ("Ticket_Count",)

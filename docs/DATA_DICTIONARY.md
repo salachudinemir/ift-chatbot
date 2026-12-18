@@ -52,6 +52,7 @@ Source references: `src/schema.py`, `src/load.py`, and sample file `Master_Track
 | `Action_Taken` | Action taken (duplicate name allowed in brief set) |
 | `Root_Cause` | Root cause narrative |
 | `Chronology` | Event chronology |
+| `Rectification_Status` | Rectification / closure status (row lookup output) |
 
 ### Virtual
 

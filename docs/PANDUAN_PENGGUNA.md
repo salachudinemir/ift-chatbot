@@ -96,7 +96,7 @@ Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w4
 
 | Anda ketik | Hasil |
 |----------|--------|
-| `INC-20250101-1` | Detail baris tiket customer (jika ada) |
+| `INC-20250101-1` | Detail baris tiket customer (jika ada)—termasuk `Root_Cause`, `Sub_Cause1`, `Action_Taken`, `Rectification_Status`, dan field lain yang terisi |
 | `TT2025-1234` | Detail tiket vendor (jika ada) |
 
 ## Tips singkat
