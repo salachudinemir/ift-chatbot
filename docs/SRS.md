@@ -157,7 +157,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 
 | Document | Audience | Content |
 |----------|----------|---------|
-| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | Plain-language guide: scope, year rule, **Contoh perintah resmi**, charts, vendors |
+| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | **Canonical** plain-language guide; **Contoh perintah resmi** (20 commands) maintained here first |
 | `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
 | `docs/USER_GUIDE.md` | Admins / developers | Install, env, canonical commands, engine and year-scope technical detail |
 | SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
@@ -190,7 +190,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 
 ## Appendix A — Contoh perintah resmi (acceptance examples)
 
-Canonical user commands for validation, demos, and documentation. Unless a row names a year or is ticket lookup, **FR-E15** applies (current calendar year only, e.g. 2026).
+**Canonical copy-paste list (20 commands):** [PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi). Table below maps each line to FR IDs for QA. Unless a row names a year or is ticket lookup, **FR-E15** applies (current calendar year only, e.g. 2026).
 
 | # | Example command | Primary FR |
 |---|-----------------|------------|
@@ -206,19 +206,20 @@ Canonical user commands for validation, demos, and documentation. Unless a row n
 | 10 | `Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel` | FR-E17, FR-E19, FR-E16 |
 | 11 | `MTTR compliance W49 tahun 2025` | FR-E14, FR-E10–E14 |
 | 12 | `MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel` | FR-E14, FR-E16 |
-| 13 | `INC-20261203-00004272` | FR-E01, FR-E22, FR-E23 (no FR-E15) |
-| 14 | `Grafik trend link availability W36 sampai W49 Java` | FR-E24–E26, FR-E15 |
-| 15 | `Grafik trend link availability W36 sampai W49 Non Java` | FR-E24–E26, FR-E15 |
-| 16 | `Grafik trend link availability W36 sampai W49 Java tahun 2025` | FR-E24–E26, FR-E14 |
-| 17 | `Grafik MTTR SA W40 - W49 untuk Famika Mandau dan Sentratel` | FR-E27, FR-E16 |
-| 18 | `Grafik MTTR NSA W40 sampai W49` | FR-E27 |
-| 19 | `Grafik MTTR SA & NSA W40 - W49` | FR-E27 |
-| 20 | `Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel` | FR-E24–E26, FR-E28, FR-E16 |
+| 13 | `Grafik trend link availability W36 sampai W49 Java` | FR-E24–E26, FR-E15 |
+| 14 | `Grafik trend link availability W36 sampai W49 Non Java` | FR-E24–E26, FR-E15 |
+| 15 | `Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel` | FR-E24–E26, FR-E28, FR-E16 |
+| 16 | `Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel` | FR-E24–E26, FR-E28, FR-E16 |
+| 17 | `Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | FR-E27, FR-E16 |
+| 18 | `Grafik MTTR NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | FR-E27, FR-E16 |
+| 19 | `Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | FR-E27, FR-E16 |
+| 20 | `INC-20261203-00004272` | FR-E01, FR-E22, FR-E23 (no FR-E15) |
 
 **Notes:**
 
 - Omitting year → **current calendar year** only (FR-E15, FR-R07).
 - **Famika Mandau** in one phrase → vendors **Famika** and **Mandau** (FR-E16).
-- Row 13 is **ticket lookup** by `CUST_TT_Number`; searches full loaded workbook.
+- Row 20 is **ticket lookup** by `CUST_TT_Number`; searches full loaded workbook.
+- Extra variants (e.g. link availability `tahun 2025`) are valid but not in the canonical 20; document new primary examples in PANDUAN first.
 
 User docs: `docs/PANDUAN_PENGGUNA.md` (§ Contoh perintah resmi), `docs/QUICK_REFERENCE.md`, `docs/USER_GUIDE.md`.

@@ -2,6 +2,8 @@
 
 Cetak atau simpan satu halaman ini di meja kerja.
 
+**Daftar resmi lengkap:** [PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi) (sumber kanonik; blok di bawah harus sama persis).
+
 ---
 
 ## Tahun
@@ -18,7 +20,7 @@ Jawaban menampilkan **`Tahun yyyy`**.
 
 **Famika · Mandau · Lintasarta · Sentratel**
 
-Multi-vendor: `untuk Famika dan Sentratel` · koma · `dan` / `and`
+Multi-vendor: `untuk Famika dan Sentratel` · `vendor …` · koma · `dan` / `and` · **Famika Mandau** = Famika + Mandau
 
 ---
 
@@ -35,27 +37,38 @@ Grafik trend tiket W36 sampai W49
 Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel
 Grafik MTTR compliance W36 sampai W49
 Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
+MTTR compliance W49 tahun 2025
+MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
 Grafik trend link availability W36 sampai W49 Java
 Grafik trend link availability W36 sampai W49 Non Java
 Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel
-Grafik MTTR SA W40 - W49
-Grafik MTTR NSA W40 sampai W49
-Grafik MTTR SA & NSA W40 - W49 untuk Famika Mandau dan Sentratel
-MTTR compliance W49 tahun 2025
-MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
+Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel
+Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel
+Grafik MTTR NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
+Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
 INC-20261203-00004272
 ```
 
-¹ Tanpa tahun → tahun berjalan (**2026**). ² **Famika Mandau** = Famika + Mandau. ³ Baris terakhir = lookup tiket.
+| # | Kelompok |
+|---|----------|
+| 1–4 | Jumlah tiket, W49, multi-vendor, Top 5 |
+| 5–6 | MTTR compliance % (tahun berjalan) |
+| 7–10 | Grafik trend tiket & compliance |
+| 11–12 | Compliance **tahun 2025** (riwayat) |
+| 13–16 | Grafik link availability Java / Non Java (+ vendor) |
+| 17–19 | Grafik MTTR SA / NSA / keduanya (jam, multi-vendor) |
+| 20 | Lookup nomor tiket (tanpa filter tahun) |
 
 ---
 
-## Grafik
+## Grafik (ringkas)
 
+| Jenis | Contoh singkat |
+|-------|----------------|
 | Trend tiket | `Grafik trend tiket W36 sampai W49` |
 | Kepatuhan MTTR | `Grafik MTTR compliance W36–W49` (+ garis acuan 95%) |
-| Link availability | `Grafik trend link availability W36–W49 Java` (acuan ≥99,7%) / `… Non Java` (≥99,5%); + `vendor …` / `untuk vendor …` |
-| MTTR SA / NSA (jam) | `Grafik MTTR SA W40–W49` (oranye, acuan 4:00) · `Grafik MTTR NSA …` (biru, acuan 8:00) · `Grafik MTTR SA & NSA …` (bertumpuk) |
+| Link availability | `… Java` (≥99,7%) / `… Non Java` (≥99,5%) + `vendor …` |
+| MTTR SA / NSA | `Grafik MTTR SA …` (4:00) · `NSA …` (8:00) · `SA & NSA …` (bertumpuk) |
 
 Tambahkan `tahun 2025` jika bukan tahun berjalan.
 
@@ -73,4 +86,4 @@ Tambahkan `tahun 2025` jika bukan tahun berjalan.
 
 ---
 
-Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) · SRS: [SRS.md](SRS.md)
+Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) · Detail teknis: [USER_GUIDE.md](USER_GUIDE.md) · SRS: [SRS.md](SRS.md)

@@ -6,8 +6,8 @@ Natural-language chat over **IFT master tracker** incident data (Excel today; Po
 
 ### Panduan untuk semua user
 
-**[docs/PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md)** — cara pakai chat, aturan tahun, grafik (Bahasa Indonesia, non-teknis).  
-**Contoh perintah resmi** (salin-tempel): [PANDUAN](docs/PANDUAN_PENGGUNA.md#contoh-perintah-resmi) · [QUICK_REFERENCE](docs/QUICK_REFERENCE.md) · traceability: [SRS Appendix A](docs/SRS.md#appendix-a--contoh-perintah-resmi-acceptance-examples).
+**[docs/PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md)** — cara pakai chat, aturan tahun, grafik (Bahasa Indonesia, non-teknis). **Sumber tunggal** daftar perintah resmi (20 contoh salin-tempel).  
+**Contoh perintah resmi:** [PANDUAN § Contoh perintah resmi](docs/PANDUAN_PENGGUNA.md#contoh-perintah-resmi) · cetak cepat: [QUICK_REFERENCE](docs/QUICK_REFERENCE.md) · traceability FR: [SRS Appendix A](docs/SRS.md#appendix-a--contoh-perintah-resmi-acceptance-examples).
 
 ## Documentation
 

@@ -43,7 +43,9 @@ Saat Anda ingin laporan **2025** atau tahun sebelumnya, selalu sertakan: `tahun 
 
 ## Contoh perintah resmi
 
-Daftar perintah uji dan referensi standar (salin-tempel ke kotak chat):
+**Daftar kanonik** untuk uji, pelatihan, dan demo. Setiap fitur chat baru harus ditambahkan di sini dulu; [QUICK_REFERENCE.md](QUICK_REFERENCE.md) menyalin blok yang sama; [USER_GUIDE.md](USER_GUIDE.md) dan SRS mengacu ke bagian ini (bukan duplikat terpisah).
+
+Salin-tempel ke kotak chat (20 perintah):
 
 ```
 Berapa jumlah tiket?
@@ -56,24 +58,37 @@ Grafik trend tiket W36 sampai W49
 Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel
 Grafik MTTR compliance W36 sampai W49
 Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
+MTTR compliance W49 tahun 2025
+MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
 Grafik trend link availability W36 sampai W49 Java
 Grafik trend link availability W36 sampai W49 Non Java
 Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel
-Grafik MTTR SA W40 - W49
-Grafik MTTR NSA W40 sampai W49
-Grafik MTTR SA & NSA W40 - W49 untuk Famika Mandau dan Sentratel
-MTTR compliance W49 tahun 2025
-MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
+Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel
+Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel
+Grafik MTTR NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
+Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
 INC-20261203-00004272
 ```
 
-| Catatan | Arti |
-|--------|------|
-| Tanpa tahun | Scope **tahun berjalan** (mis. **2026** pada server saat ini). |
-| **Famika Mandau** | Dua vendor sekaligus: **Famika** dan **Mandau** (bukan satu nama vendor). |
-| Baris terakhir (`INC-…`) | **Lookup tiket** — cari di seluruh file, tanpa filter tahun otomatis. |
+### Catatan singkat per kategori
 
-Penjelasan per kategori: bagian di bawah.
+| Kategori | Perintah (urut di atas) | Catatan |
+|----------|-------------------------|--------|
+| **Jumlah & ranking** | 1–4 | Tanpa tahun → **tahun berjalan** saja. |
+| **Kepatuhan MTTR %** | 5–6 | Minggu + vendor opsional; Meet SLA ÷ total × 100%. |
+| **Grafik tiket & compliance** | 7–10 | Rentang minggu `W36 sampai W49` / `W36-W49`; angka dari data, bukan AI. |
+| **Riwayat tahun lama** | 11–12 | Wajib sebut `tahun 2025` / `2025` agar tidak tercampur 2026. |
+| **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. |
+| **Grafik MTTR SA / NSA (jam)** | 17–19 | Rata-rata jam per minggu: oranye SA, biru NSA (bertumpuk jika keduanya); acuan **4:00** / **8:00**. |
+| **Lookup tiket** | 20 | `INC-…` / `TT…` — cari **seluruh file**, tanpa filter tahun otomatis. |
+
+| Aturan umum | Arti |
+|-------------|------|
+| Tanpa `tahun …` / `20xx` | Scope **tahun berjalan** (mis. **2026** pada server). Jawaban menampilkan **`Tahun yyyy`**. |
+| **Famika Mandau** | Dua vendor: **Famika** + **Mandau** (bukan satu nama). |
+| Multi-vendor lain | `untuk …`, `vendor …`, **dan** / koma; contoh resmi memakai **Famika Mandau dan Sentratel** (= Famika, Mandau, Sentratel). |
+
+Penjelasan lebih rinci per topik: bagian di bawah.
 
 ## Contoh pertanyaan
 
@@ -122,9 +137,10 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik trend link availability W36 sampai W49 Non Java` | Sama untuk **SMTR** + **KSMP**, garis acuan **≥99,5%** |
 | `Grafik trend link availability W36-W49 Java tahun 2025` | Link availability hanya **2025** |
 | `Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel` | Availability per minggu, filter **beberapa vendor** (sama seperti jumlah tiket) |
-| `Grafik MTTR SA W40 - W49 untuk vendor …` | Rata-rata jam **MTTR SA** per minggu (batang oranye, acuan putus-putus **4:00**) |
-| `Grafik MTTR NSA W40 sampai W49` | Rata-rata jam **MTTR NSA** per minggu (batang biru, acuan **8:00**) |
-| `Grafik MTTR SA & NSA W40-W49` | Batang **bertumpuk**: oranye = SA, biru = NSA; label `h:mm`; acuan 4:00 (SA) dan 8:00 (total) |
+| `Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel` | Non Java (**SMTR** + **KSMP**) dengan filter vendor |
+| `Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | Rata-rata jam **MTTR SA** per minggu (batang oranye, acuan **4:00**) |
+| `Grafik MTTR NSA W40 - W49 untuk vendor …` | Rata-rata jam **MTTR NSA** per minggu (batang biru, acuan **8:00**) |
+| `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` | Batang **bertumpuk**: oranye = SA, biru = NSA; label `h:mm`; acuan 4:00 (SA) dan 8:00 (total) |
 
 Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
 

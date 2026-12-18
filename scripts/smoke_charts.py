@@ -121,9 +121,9 @@ def main() -> None:
     print(f"OK default year only (W49 {cy}={scoped_total} < all-years W49={all_years_w49})")
 
     mttr_cmds = [
-        "Grafik MTTR SA W40 - W47",
-        "Grafik MTTR NSA W40 sampai W47",
-        "Grafik MTTR SA & NSA W40-W49 untuk vendor Famika Mandau dan Sentratel",
+        "Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel",
+        "Grafik MTTR NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel",
+        "Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel",
     ]
     for question in mttr_cmds:
         result = try_chart_answer(frame, question)
@@ -142,7 +142,7 @@ def main() -> None:
 
     link_vendor_nj = try_chart_answer(
         frame,
-        "Grafik trend link availability W36 sampai W49 Non Java untuk vendor Famika Mandau Sentratel",
+        "Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel",
     )
     assert isinstance(link_vendor_nj, ChartResponse)
     assert "Vendor:" in link_vendor_nj.summary

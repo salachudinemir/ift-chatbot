@@ -57,31 +57,13 @@ The main caption states that metrics are computed from loaded data (not fabricat
 
 ## Contoh perintah resmi (canonical examples)
 
-Official copy-paste commands for QA and training (local engine unless noted):
+**Single source of truth:** the full copy-paste list (20 commands), category notes, and Indonesian explanations live only in **[PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi)**. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mirrors the same block for one-page printing. Update **PANDUAN** first when adding or changing chat commands; then sync QUICK_REFERENCE and SRS Appendix A.
 
-```
-Berapa jumlah tiket?
-Berapa jumlah tiket W49
-Berapa jumlah tiket di W49 untuk Famika Mandau dan Sentratel?
-Top 5 vendor terbanyak
-Berapa MTTR compliance di W49?
-Berapa MTTR compliance di W49 untuk Famika Mandau dan Sentratel?
-Grafik trend tiket W36 sampai W49
-Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel
-Grafik MTTR compliance W36 sampai W49
-Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
-Grafik trend link availability W36 sampai W49 Java
-Grafik trend link availability W36 sampai W49 Non Java
-MTTR compliance W49 tahun 2025
-MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
-INC-20261203-00004272
-```
+Engine mapping notes (no duplicate command list here):
 
-- **No year in text** → `Year = current calendar year` (e.g. 2026); see [Default calendar year](#default-calendar-year-all-answers).
+- **No year in text** → `Year = current calendar year` (e.g. 2026); see [Default calendar year](#default-calendar-year-all-answers) (FR-E15).
 - **Famika Mandau** (without `dan` between them) → vendors **Famika** and **Mandau** (FR-E16).
 - **`INC-20261203-00004272`** → ticket lookup only (FR-E01, FR-E22); no default year filter.
-
-Full user-facing list: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) § Contoh perintah resmi · one-page: [QUICK_REFERENCE.md](QUICK_REFERENCE.md).
 
 ## Example questions (local engine)
 
