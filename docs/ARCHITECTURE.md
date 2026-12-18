@@ -1,5 +1,5 @@
 # Architecture
-# IFT Incident Ticket Chatbot
+# RAIAGRID Incident Ticket Chatbot and AI Assistant
 
 ## 1. Current architecture (v1)
 

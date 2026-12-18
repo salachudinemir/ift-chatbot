@@ -65,6 +65,8 @@ These patterns are handled without OpenAI:
 | Year filter | Explicit: `… januari 2025`, `… tahun 2026`, or any `20xx` in the question |
 | Zone / Circle / Region | `jumlah tiket zone Java`, `compliance circle JAVA`, `tiket region JBRO`, `Region Jawa` → **Zone Java** |
 | MTTR compliance | `Berapa MTTR compliance di W49` (current year implied) or `… W49 tahun 2025` |
+| Week + multiple vendors | `Berapa total TT di W49 untuk Vendor Famika Mandau dan Sentratel` → `Week=W49`, default year, `Vendor` in both labels (partial name OK, e.g. Famika Mandau → **Famika**) |
+| Week + multi-vendor compliance | `Berapa MTTR Compliance di W49 untuk Vendor Famika Mandau dan Sentratel?` → combined % plus per-vendor breakdown |
 | Ticket lookup | `INC-20250101-1` or `TT2025-1234` |
 
 Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 6” or `W06` → filter `Week=W06`.
@@ -82,6 +84,9 @@ For **every** question handled by the local engine (count, Top N, average MTTR, 
 | `Berapa MTTR compliance W49?` | `Week=W49`, `Year=2026` |
 | `berapa jumlah tiket W49` | `Week=W49`, `Year=2026` |
 | `compliance W49 Region Jawa` | `Week=W49`, `Year=2026`, `Zone=Java` |
+| `total TT W49 Vendor Famika Mandau dan Sentratel` | `Week=W49`, `Year=2026`, `Vendor` in Famika + Sentratel |
+
+List vendors with **`dan`**, **`and`**, or a comma after the word **vendor**. The engine resolves each name (including fuzzy/partial matches) and filters with `Vendor` **in** that list.
 
 To query a **historical year**, say it explicitly: `tahun 2025`, `year 2025`, or any `20xx` in the text (e.g. `W49 tahun 2025`).
 
@@ -102,6 +107,7 @@ Handled **without OpenAI** when the question mentions compliance / kepatuhan / m
 | `Berapa MTTR compliance di W49 tahun 2026?` | `Week=W49`, `Year=2026` |
 | `MTTR compliance week 49 tahun 2025` | `Week=W49`, `Year=2025` |
 | `MTTR compliance W49` | `Week=W49`, `Year=2026` (default current year) |
+| `MTTR Compliance W49 Vendor Famika Mandau dan Sentratel` | `Week=W49`, `Year=2026`, both vendors; combined % + per-vendor lines |
 
 **Sample answer shape:**
 

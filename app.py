@@ -8,8 +8,8 @@ import streamlit as st
 from src.load import column_catalog, load_excel
 from src.router import answer
 
-st.set_page_config(page_title="IFT - DROC Chatbot", layout="centered")
-st.title("IFT - DROC Chatbot")
+st.set_page_config(page_title="RAIAGRID - Chatbot & AI Assistant", layout="centered")
+st.title("RAIAGRID - Chatbot & AI Assistant")
 st.caption("All metrics and incident statistics provided by this assistant are dynamically calculated directly from Kresna Database to ensure 100% accuracy and zero data fabrication..")
 
 DEFAULT_FILE = Path(__file__).with_name("Master_Tracker_Analysis.xlsx")

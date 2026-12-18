@@ -71,6 +71,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-E02 | Detect week filter: `week` / `minggu` / `w` + number, or token `w49` / `W49` → `Week` = `W{nn}` (e.g. W06, W49). |
 | FR-E03 | Month tokens (ID/EN) → `Month` filter; 4-digit year → `Year` filter. |
 | FR-E04 | Substring / alias / fuzzy match for Vendor, Zone, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame; explicit `region`/`zone`/`circle` prefixes; `Region Jawa` → Zone Java. |
+| FR-E16 | After `vendor`, parse multiple vendor names separated by `dan` / `and` / comma; resolve each (prefix/partial/fuzzy); filter with `Vendor` op `in`; shared helper for count and compliance; combined answer + optional per-vendor breakdown when two or more named. | Implemented (`_vendor_filter_specs`) |
 | FR-E15 | **Default year (all local intents):** If the user does **not** explicitly name a year (`20xx`, `tahun 20xx`, `year 20xx`), add `Year=date.today().year` for count, Top N, mean MTTR, compliance, geo/vendor/week/month filters, and global totals. Skip when `Year` column missing; skip for ticket-ID lookup. Show `Tahun yyyy` in scope labels. Clear message when current year has no rows in scope. |
 | FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
 | FR-E06 | Group-by hints: vendor, region, circle, category, root cause, month, week. |

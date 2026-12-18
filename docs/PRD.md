@@ -1,5 +1,5 @@
 # Product Requirements Document (PRD)
-# IFT Incident Ticket Chatbot
+# RAIAGRID Incident Ticket Chatbot and AI Assistant
 
 | Field | Value |
 |-------|-------|

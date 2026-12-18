@@ -53,6 +53,8 @@ MONTHS = {
 TICKET_RE = re.compile(r"\b(INC-\d{8}-\d+|TT\d{4}-\d+)\b", re.IGNORECASE)
 TOP_RE = re.compile(r"\b(?:top|teratas)\s*(\d{1,2})\b", re.IGNORECASE)
 WEEK_RE = re.compile(r"\b(?:w|week|minggu)\s*0*(\d{1,2})\b", re.IGNORECASE)
+VENDOR_LIST_RE = re.compile(r"(?:\buntuk\s+)?\bvendor\s+(.+)$", re.IGNORECASE)
+VENDOR_SPLIT_RE = re.compile(r"\s+(?:dan|and)\s+|,\s*", re.IGNORECASE)
 REGION_JAVA_RE = re.compile(r"\b(?:region|regional)\s+(jawa|java)\b", re.IGNORECASE)
 GEO_PREFIX_RES = (
     (re.compile(r"\b(?:region|regional)\s+([a-z0-9][\w-]*(?:\s+[\w-]+)?)", re.IGNORECASE), "Region"),
@@ -100,7 +102,7 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
     wants_count = any(
         word in question
         for word in ("berapa", "jumlah", "count", "banyak", "total tiket", "how many")
-    )
+    ) or bool(re.search(r"\btotal\b", question))
     wants_rank = limit is not None or any(
         word in question for word in ("terbanyak", "paling", "ranking", "top")
     )
@@ -110,8 +112,16 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
             return year_notice
         return _compliance(frame, filters)
 
+    multi_vendors = _vendor_in_values(filters)
+
     if not (wants_mean or wants_count or wants_rank or filters):
         return None
+
+    if year_notice:
+        return year_notice
+
+    if multi_vendors and wants_count and not wants_rank and not wants_mean:
+        return _format_multi_vendor_count(frame, filters, multi_vendors)
 
     spec: dict = {"filters": filters, "limit": limit or 10, "sort": "desc"}
     if wants_mean and "mttr" in question:
@@ -123,8 +133,6 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
     else:
         spec["agg"] = {"fn": "count"}
 
-    if year_notice:
-        return year_notice
     try:
         result = run_query(frame, spec)
     except QueryError as exc:
@@ -162,7 +170,11 @@ def _compliance(frame: pd.DataFrame, filters: list[dict]) -> str:
         return "Tidak ada tiket untuk filter itu, jadi MTTR Compliance tidak dihitung."
     pct = round(meet / total * 100, 1)
     scope = _compliance_scope(filters)
-    return f"MTTR Compliance{scope}: {pct}% ({meet}/{total} tiket Meet SLA)"
+    lines = [f"MTTR Compliance{scope}: {pct}% ({meet}/{total} tiket Meet SLA)"]
+    multi = _vendor_in_values(filters)
+    if multi:
+        lines.extend(_compliance_per_vendor_lines(frame, filters, multi))
+    return "\n".join(lines)
 
 
 def _compliance_scope(filters: list[dict]) -> str:
@@ -182,7 +194,11 @@ def _compliance_scope(filters: list[dict]) -> str:
         col = item.get("column")
         if col in ("Week", "Year", "Month"):
             continue
-        parts.append(f"{col}={item.get('value')}")
+        value = item.get("value")
+        if item.get("op") == "in" and isinstance(value, list):
+            parts.append(f"{col}={', '.join(str(v) for v in value)}")
+        else:
+            parts.append(f"{col}={value}")
     return " " + ", ".join(parts)
 
 
@@ -237,13 +253,163 @@ def _filters(frame: pd.DataFrame, question: str) -> list[dict]:
     geo_filters, geo_used = _geo_filters(frame, question)
     filters.extend(geo_filters)
 
+    vendor_filter_list = _vendor_filter_specs(frame, question)
+    if vendor_filter_list:
+        filters.extend(vendor_filter_list)
+
     for column in DIMENSION_COLUMNS:
         if column not in frame.columns or column in geo_used:
+            continue
+        if column == "Vendor" and vendor_filter_list:
             continue
         match = _dimension_value_match(frame, column, question)
         if match:
             filters.append({"column": column, "op": "eq", "value": match})
     return filters
+
+
+def _vendor_filter_specs(frame: pd.DataFrame, question: str) -> list[dict]:
+    """Build Vendor filter(s) from explicit multi-vendor lists or a single substring match."""
+    vendors = _resolve_vendors_from_question(frame, question)
+    if vendors:
+        return [_vendor_filter_for_labels(vendors)]
+    match = _dimension_value_match(frame, "Vendor", question)
+    if match:
+        return [{"column": "Vendor", "op": "eq", "value": match}]
+    return []
+
+
+def _vendor_filter_for_labels(vendors: list[str]) -> dict:
+    if len(vendors) == 1:
+        return {"column": "Vendor", "op": "eq", "value": vendors[0]}
+    return {"column": "Vendor", "op": "in", "value": vendors}
+
+
+def _vendor_in_values(filters: list[dict]) -> list[str] | None:
+    for item in filters:
+        if item.get("column") != "Vendor":
+            continue
+        if item.get("op") == "in":
+            value = item.get("value")
+            if isinstance(value, list) and len(value) >= 2:
+                return list(value)
+    return None
+
+
+def _resolve_vendors_from_question(frame: pd.DataFrame, question: str) -> list[str] | None:
+    match = VENDOR_LIST_RE.search(question)
+    if not match:
+        return None
+    blob = re.sub(r"[?.!,;:]+$", "", match.group(1)).strip()
+    if not blob:
+        return None
+    phrases = [p.strip() for p in VENDOR_SPLIT_RE.split(blob) if p.strip()]
+    if not phrases:
+        return None
+    resolved: list[str] = []
+    for phrase in phrases:
+        label = _resolve_vendor_phrase(frame, phrase)
+        if not label:
+            return None
+        if label not in resolved:
+            resolved.append(label)
+    return resolved if resolved else None
+
+
+def _resolve_vendor_phrase(frame: pd.DataFrame, phrase: str) -> str | None:
+    values = _distinct_values(frame, "Vendor")
+    phrase_norm = re.sub(r"\s+", " ", phrase.casefold()).strip()
+    if not phrase_norm:
+        return None
+    for label in values:
+        if label.casefold() == phrase_norm:
+            return label
+    prefix_matches = [label for label in values if phrase_norm.startswith(label.casefold())]
+    if prefix_matches:
+        return max(prefix_matches, key=len)
+    if phrase_norm in {v.casefold() for v in values}:
+        return next(v for v in values if v.casefold() == phrase_norm)
+    contained = [label for label in values if label.casefold() in phrase_norm]
+    if len(contained) == 1:
+        return contained[0]
+    if len(contained) > 1:
+        return max(contained, key=len)
+    return _resolve_dimension_value(frame, "Vendor", phrase, values=values, fuzzy_threshold=0.65)
+
+
+def _compliance_per_vendor_lines(
+    frame: pd.DataFrame, filters: list[dict], vendors: list[str]
+) -> list[str]:
+    lines = ["Per vendor:"]
+    meet_extra = [{"column": "SLA_Status", "op": "eq", "value": "Meet SLA"}]
+    for vendor in vendors:
+        vendor_filters = _filters_with_single_vendor(filters, vendor)
+        try:
+            total = int(
+                run_query(frame, {"filters": vendor_filters, "agg": {"fn": "count"}})["records"][
+                    0
+                ]["Ticket_Count"]
+            )
+            meet = int(
+                run_query(
+                    frame,
+                    {"filters": vendor_filters + meet_extra, "agg": {"fn": "count"}},
+                )["records"][0]["Ticket_Count"]
+            )
+        except QueryError as exc:
+            lines.append(f"- {vendor}: {exc}")
+            continue
+        if total == 0:
+            lines.append(f"- {vendor}: tidak ada tiket")
+            continue
+        pct = round(meet / total * 100, 1)
+        lines.append(f"- {vendor}: {pct}% ({meet}/{total} tiket Meet SLA)")
+    return lines
+
+
+def _filters_with_single_vendor(filters: list[dict], vendor: str) -> list[dict]:
+    replaced: list[dict] = []
+    vendor_done = False
+    for item in filters:
+        if item.get("column") == "Vendor":
+            if vendor_done:
+                continue
+            replaced.append({"column": "Vendor", "op": "eq", "value": vendor})
+            vendor_done = True
+        else:
+            replaced.append(dict(item))
+    return replaced
+
+
+def _format_multi_vendor_count(
+    frame: pd.DataFrame, filters: list[dict], vendors: list[str]
+) -> str:
+    try:
+        total_result = run_query(frame, {"filters": filters, "agg": {"fn": "count"}})
+        breakdown = run_query(
+            frame,
+            {
+                "filters": filters,
+                "agg": {"fn": "count"},
+                "group_by": ["Vendor"],
+                "limit": len(vendors) + 5,
+                "sort": "asc",
+            },
+        )
+    except QueryError as exc:
+        return str(exc)
+    total = int(total_result["records"][0]["Ticket_Count"])
+    scope = _scope_label(filters)
+    lines = [f"Jumlah tiket{scope}: {total}."]
+    lines.append("Per vendor:")
+    by_vendor = {
+        row["Vendor"]: int(row["Ticket_Count"])
+        for row in breakdown["records"]
+        if row.get("Vendor") is not None
+    }
+    for vendor in vendors:
+        lines.append(f"- {vendor}: {by_vendor.get(vendor, 0)}")
+    return "\n".join(lines)
 
 
 def _question_has_year(question: str) -> bool:
@@ -407,6 +573,12 @@ def _group(question: str, filters: list[dict] | None = None) -> list[str]:
     if "kategori" in question or "category" in question:
         return ["Category"]
     if "vendor" in question:
+        if filters and _vendor_in_values(filters):
+            if not any(
+                hint in question
+                for hint in ("per vendor", "tiap vendor", "breakdown", "masing-masing", "masing")
+            ):
+                return []
         return ["Vendor"]
     if "bulan" in question or "month" in question:
         return ["Month"]
