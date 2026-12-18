@@ -53,7 +53,7 @@ Open the URL shown (usually `http://localhost:8501`).
 | Chat | Type questions in Indonesian or English |
 | Pills | Example questions when chat is empty |
 
-The caption on the main page states that **numbers come from the loaded file**, not from guesswork.
+The main caption states that metrics are computed from loaded data (not fabricated). In v1 the source is the **Excel workbook in session** (`load_excel` → in-memory `DataFrame`), not a live external DB connection.
 
 ## Example questions (local engine)
 
@@ -70,7 +70,7 @@ These patterns are handled without OpenAI:
 | MTTR compliance | `Berapa MTTR compliance di W49` (current year implied) or `… W49 tahun 2025` |
 | Week + multiple vendors | `Berapa total TT di W49 untuk Famika dan Sentratel` → `Week=W49`, default year, union of listed vendors; answer shows **total** plus `Vendor=…` per vendor. Colloquial **Famika Mandau** (without `dan` between them) resolves to **Famika** and **Mandau**. |
 | Week + multi-vendor compliance | `Berapa MTTR Compliance di W49 untuk Famika dan Sentratel?` → combined % plus `Vendor=…` per-vendor lines |
-| Ticket lookup | `INC-20250101-1` or `TT2025-1234` |
+| Ticket lookup | `INC-20250101-1` or `TT2025-1234` — see [Ticket lookup output](#ticket-lookup-output) |
 | **Ticket trend chart** | `Grafik trend tiket W36 sampai W49` / `ticket trend w36-w49` |
 | **Compliance trend chart** | `Grafik MTTR compliance W36 sampai W49` / `compliance trend w36 w49` |
 
@@ -125,6 +125,32 @@ Canonical vendor names: **Famika**, **Mandau**, **Lintasarta**, **Sentratel**. L
 To query a **historical year**, say it explicitly: `tahun 2025`, `year 2025`, or any `20xx` in the text (e.g. `W49 tahun 2025`).
 
 If there is **no data** for the current year (or none after your other filters), the bot returns a short message instead of a zero-number guess.
+
+## Ticket lookup output
+
+Patterns: `INC-\d{8}-\d+` → `CUST_TT_Number`; `TT\d{4}-\d+` → `Vendor_TT_Number` (SRS **FR-E01**, **FR-E22**, **FR-E23**).
+
+- **No default year** — search spans the full loaded workbook.
+- Up to **3** rows returned if duplicates exist.
+- Non-empty fields only; values from `run_query` `select` + `BRIEF_COLUMNS`.
+
+| Label in chat | Source column |
+|---------------|---------------|
+| Title | `CUST_TT_Title` |
+| CUST TT Number | `CUST_TT_Number` |
+| Vendor TT Number | `Vendor_TT_Number` |
+| Vendor | `Vendor` |
+| Month / Year | `Month`, `Year` |
+| Zone | `Zone` |
+| Region | `Region` |
+| Circle | `Circle` |
+| Root Cause | `Root_Cause` |
+| Sub Cause | `Sub_Cause1` |
+| Action Taken | `Action_Taken` |
+| Rectification Status | `Rectification_Status` |
+| MTTR | `MTTR_Hours` (hours, 2 decimals) |
+
+Plain-language examples: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) § lookup nomor tiket.
 
 ## MTTR compliance (local engine)
 

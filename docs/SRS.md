@@ -19,12 +19,15 @@ Specify functional and non-functional requirements for the Streamlit chatbot tha
 ## 2. System overview
 
 ```
-app.py          → Streamlit UI, session state, upload/default file
-src/load.py     → Excel read, normalization, SLA_Status mapping
-src/schema.py   → Column and aggregation whitelist
-src/query.py    → Filter / group / aggregate runner (no eval)
-src/engine.py   → Pattern-based NL → query spec → formatted reply
-src/router.py   → Local first; optional OpenAI tool-calling fallback
+app.py              → Streamlit UI, session state, upload/default file, chart render
+src/load.py         → Excel read, normalization (vendor, zone, SLA_Status)
+src/schema.py       → Column and aggregation whitelist
+src/query.py        → Filter / group / aggregate runner (no eval)
+src/year_scope.py   → Default Year=current calendar year when omitted
+src/engine.py       → Pattern-based NL → query spec → formatted reply
+src/charts.py       → Week-range ticket/compliance matplotlib charts
+src/chart_response.py → ChartResponse(summary, figure) for UI
+src/router.py       → Local first; optional OpenAI tool-calling fallback
 ```
 
 ## 3. Functional requirements
@@ -40,6 +43,8 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-L05 | Normalize `SLA_Status` to `Meet SLA` / `Exceed SLA` when aliases match (case-insensitive). |
 | FR-L06 | Expose `column_catalog(frame)` limited to `ALLOWED_COLUMNS` present in frame. |
 | FR-L07 | Coerce `Year` to nullable integer (`Int64`); do **not** run `Year` through `_clean_text` (keeps numeric filters reliable). |
+| FR-L08 | Normalize **Vendor** to canonical labels **Famika**, **Mandau**, **Lintasarta**, **Sentratel** (case-insensitive; typo aliases e.g. `Lintas Arta`, `Sentra Tel`). |
+| FR-L09 | Normalize **Zone** aliases (`java`/`jawa` → `Java`; `non java` variants → `Non Java`). |
 
 ### 3.2 Schema enforcement (`schema.py`)
 
@@ -48,7 +53,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-S01 | **LOOKUP_COLUMNS:** `CUST_TT_Number`, `Vendor_TT_Number`, `IFT_Segment_ID`. |
 | FR-S02 | **FILTER_COLUMNS:** Vendor, Month, Year, Week, Zone, Circle, Region, Serpo, NSA_SA, Category, Root_Cause, Sub_Cause1, Action_Taken, SLA_Status. |
 | FR-S03 | **MEASURE_COLUMNS:** MTTR_Hours, NOC_Response_Minutes, Exclude_MTTR. |
-| FR-S04 | **BRIEF_COLUMNS:** selectable on row lookup only (not in aggregate whitelist): CUST_TT_Title, Segment_Name_MFD, Cut_OTDR, Action_Taken, Root_Cause, Chronology. |
+| FR-S04 | **BRIEF_COLUMNS:** selectable on row lookup only (not in aggregate whitelist): CUST_TT_Title, Segment_Name_MFD, Cut_OTDR, Action_Taken, Root_Cause, Chronology, Rectification_Status. |
 | FR-S05 | **ALLOWED_AGGS:** `count`, `mean`, `nunique`. |
 | FR-S06 | **mean** only on `MEAN_COLUMNS` (`MTTR_Hours`, `NOC_Response_Minutes`). |
 | FR-S07 | **FILTER_OPS:** `eq`, `in`, `contains`, `gte`, `lte`. |
@@ -67,11 +72,13 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 
 | ID | Requirement |
 |----|-------------|
-| FR-E01 | Ticket ID regex: `INC-\d{8}-\d+` or `TT\d{4}-\d+` → row lookup with brief fields. |
+| FR-E01 | Ticket ID regex: `INC-\d{8}-\d+` or `TT\d{4}-\d+` → row lookup (`run_query` with `select` brief fields); **no** default calendar year (FR-E15 skipped via `is_ticket_lookup_spec`). |
+| FR-E22 | Ticket lookup reply: header `Ditemukan N Ticket(s) untuk {id}`; up to 3 matching rows; per row emit labeled lines only for non-blank fields: Title, CUST TT Number, Vendor TT Number, Vendor, Month / Year, Zone, Region, Circle, Root Cause, Sub Cause (`Sub_Cause1`), Action Taken (`Action_Taken`), Rectification Status, MTTR (2 decimal hours). Empty/null fields omitted. |
+| FR-E23 | `INC-…` prefers `CUST_TT_Number`; `TT…` prefers `Vendor_TT_Number`; fallback to `CUST_TT_Number` if preferred column missing. Not found → `Tiket {id} tidak ada di data yang dimuat.` |
 | FR-E02 | Detect week filter: `week` / `minggu` / `w` + number, or token `w49` / `W49` → `Week` = `W{nn}` (e.g. W06, W49). |
 | FR-E03 | Month tokens (ID/EN) → `Month` filter; 4-digit year → `Year` filter. |
 | FR-E04 | Substring / alias / fuzzy match for Vendor, Zone, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame; explicit `region`/`zone`/`circle` prefixes; `Region Jawa` → Zone Java. |
-| FR-E16 | After `vendor`, parse multiple vendor names separated by `dan` / `and` / comma; resolve each (prefix/partial/fuzzy); filter with `Vendor` op `in`; shared helper for count and compliance; combined answer + optional per-vendor breakdown when two or more named. | Implemented (`_vendor_filter_specs`) |
+| FR-E16 | After `vendor` / `untuk`, parse multiple vendor names separated by `dan` / `and` / comma; resolve each segment (whole-word, fuzzy); filter with `Vendor` op `in`; combined count and compliance answers + per-vendor breakdown when two or more named. |
 | FR-E15 | **Default calendar year (all local intents):** If the user does **not** explicitly name a year (`20xx`, `tahun 20xx`, `year 20xx`), add `Year=date.today().year` before aggregation for count, Top N, mean MTTR, compliance, **week-range charts**, geo/vendor/week/month filters, and global totals. Never mix multiple years in one answer unless the user named a year. Implemented in `src/year_scope.py` (`apply_default_year_filters`). Skip when `Year` column missing; skip for ticket-ID lookup. Show `Tahun yyyy` in scope labels and chart captions. Clear message when current year has no rows in scope. **All new local features MUST reuse this helper** — see also FR-R07. |
 | FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
 | FR-E06 | Group-by hints: vendor, region, circle, category, root cause, month, week. |
@@ -115,7 +122,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 
 | ID | Requirement |
 |----|-------------|
-| FR-A01 | Streamlit UI title “IFT - DROC Chatbot”; caption states metrics are computed from loaded data (no fabrication). |
+| FR-A01 | Streamlit UI title **“RAIAGRID - Chatbot & AI Assistant”**; main caption states metrics are calculated from loaded tracker data (no fabrication). Page config title matches product branding. |
 | FR-A02 | Session state: `frame`, `messages`. |
 | FR-A03 | Sidebar uploader + row count + column catalog. |
 | FR-A04 | Chat input; example pills when no messages and data loaded. |
@@ -163,11 +170,11 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 
 | Module | FR IDs |
 |--------|--------|
-| load.py | FR-L01–L07 |
+| load.py | FR-L01–L09 |
 | schema.py | FR-S01–S07 |
 | query.py | FR-Q01–Q05 |
 | year_scope.py | FR-E15, FR-R07 |
-| engine.py | FR-E01–E16, compliance, chart dispatch |
+| engine.py | FR-E01–E23 (incl. E10–E14 compliance), chart dispatch to `charts.py` |
 | charts.py | FR-E17–E21 |
 | chart_response.py | FR-E20 |
 | router.py | FR-R01–R07 |

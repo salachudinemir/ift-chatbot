@@ -53,4 +53,10 @@ Tambahkan `tahun 2025` jika bukan tahun berjalan.
 
 ---
 
-Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md)
+## Lookup tiket (tanpa filter tahun)
+
+`INC-…` atau `TT…` → Title, nomor TT, vendor, bulan/tahun, zona/region/circle, root cause, aksi, status, jam MTTR.
+
+---
+
+Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) · SRS: [SRS.md](SRS.md)

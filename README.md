@@ -1,6 +1,6 @@
-# IFT Incident Ticket Chatbot
+# RAIAGRID Incident Ticket Chatbot
 
-Natural-language chat over **IFT master tracker** incident data (Excel today; PostgreSQL planned). Built with **Streamlit** and a restricted query engine so counts, **MTTR compliance %**, MTTR averages, and rankings come from loaded data—not invented text.
+Natural-language chat over **IFT master tracker** incident data (Excel today; PostgreSQL planned). Built with **Streamlit** and a restricted query engine so counts, **MTTR compliance %**, MTTR averages, week-range **charts**, vendor/geo slices, and ticket lookup come from loaded data—not invented text.
 
 **Repository:** [github.com/salachudinemir/ift-chatbot](https://github.com/salachudinemir/ift-chatbot)
 
@@ -45,16 +45,17 @@ OPENAI_MODEL=gpt-4o-mini
 ## Project layout
 
 ```
-app.py              # Streamlit UI
+app.py                 # Streamlit UI (upload, chat, st.pyplot charts)
 src/
-  load.py           # Excel ingest & cleansing
-  schema.py         # Column / agg whitelist
-  query.py          # Filter & aggregate runner
-  engine.py         # Local NL patterns
-  charts.py         # Week-range ticket/compliance charts
-  year_scope.py     # Default calendar year when omitted
-  router.py         # Local first, then LLM
-docs/               # PRD, SRS, architecture, guides
+  load.py              # Excel ingest, vendor/zone/SLA normalization
+  schema.py            # Column / agg whitelist
+  query.py             # Filter & aggregate runner (run_query)
+  year_scope.py        # Default calendar year when omitted
+  engine.py            # Local NL patterns, compliance, lookup
+  charts.py            # Week-range ticket/compliance charts
+  chart_response.py    # ChartResponse for UI
+  router.py            # Local first, then LLM query_rows
+docs/                  # PRD, SRS, architecture, guides
 ```
 
 ## Greenfield

@@ -135,12 +135,14 @@ Implementation: `load.py` → `CANONICAL_VENDORS`, `_normalize_vendor`.
 
 Scope filters typically use `Week`, `Vendor`, `Month`, `Year`, `Region`, etc.
 
-## 6. Ticket ID formats (engine)
+## 6. Ticket ID formats and lookup display (engine)
 
 | Pattern | Column preferred |
 |---------|------------------|
 | `INC-\d{8}-\d+` | `CUST_TT_Number` |
 | `TT\d{4}-\d+` | `Vendor_TT_Number` |
+
+**Lookup behavior (SRS FR-E22):** no implicit `Year` filter; `select` limited to lookup + brief columns; max 3 rows. Chat labels map to columns: Title (`CUST_TT_Title`), CUST/Vendor TT numbers, Vendor, Month/Year, Zone, Region, Circle, Root Cause, Sub Cause (`Sub_Cause1`), Action Taken, Rectification Status, MTTR hours. See [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) for an example block.
 
 ## 7. Data quality notes
 

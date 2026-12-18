@@ -55,7 +55,9 @@ Manual filtering is slow and error-prone; generic chatbots invent numbers. This 
 | Top-N | e.g. “Top 5 vendor terbanyak” |
 | MTTR average | Mean `MTTR_Hours` overall or per group, with optional filters (week, month, year, vendor text match) |
 | **MTTR compliance %** | Local rule engine: Meet SLA ÷ tickets in scope; filters week, **year** (`2025` / `2026`), month, vendor, region, etc. |
-| Ticket lookup | Patterns `INC-########-#` or `TT####-#` against customer/vendor ticket columns |
+| Ticket lookup | Patterns `INC-########-#` or `TT####-#`; formatted field list (title, geo, causes, MTTR); **no** default year filter |
+| Multi-vendor NL | **Famika**, **Mandau**, **Lintasarta**, **Sentratel** — lists via `dan`/`and`/comma; normalized on Excel load |
+| Geo filters | **Zone** (Java / Non Java), **Region**, **Circle**; `Region Jawa` → Zone Java |
 | Column catalog | Sidebar shows allowed column names and dtypes for the loaded file |
 | **Week-range charts (chat)** | Local matplotlib charts: **ticket trend** (bar, counts per Week) and **MTTR compliance trend** (line, % per Week, dashed **95%** reference). Week range e.g. `W36–W49`; optional vendor filters; numbers from `run_query` only. |
 

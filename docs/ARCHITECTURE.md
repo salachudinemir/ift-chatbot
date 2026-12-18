@@ -43,7 +43,7 @@ flowchart LR
 
 | Layer | File(s) | Role |
 |-------|---------|------|
-| UI | `app.py` | Upload, default file, chat history, sidebar catalog |
+| UI | `app.py` | Upload, default `Master_Tracker_Analysis.xlsx`, chat history, sidebar catalog, `ChartResponse` → `st.pyplot` |
 | Router | `src/router.py` | Local-first dispatch; guarded LLM fallback |
 | NL patterns | `src/engine.py` | Regex and keyword mapping → query `spec` or chart dispatch |
 | Year scope | `src/year_scope.py` | Default `Year=date.today().year` when omitted (all aggregates; see SRS FR-E15, FR-R07) |
