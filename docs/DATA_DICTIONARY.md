@@ -1,0 +1,110 @@
+# Data Dictionary
+# IFT Master Tracker (Excel)
+
+This document describes columns relevant to the chatbot. The full workbook may contain additional fields (e.g. `IFT_TT_Number`, `TT_Status`, `SLA_Target`); only **whitelisted** columns participate in aggregations and filters unless used in **row lookup** brief fields.
+
+Source references: `src/schema.py`, `src/load.py`, and sample file `Master_Tracker_Analysis.xlsx` (local only, not in Git).
+
+## 1. Whitelist summary (`schema.py`)
+
+### Lookup
+
+| Column | Description |
+|--------|-------------|
+| `CUST_TT_Number` | Customer trouble ticket ID (e.g. `INC-…`) |
+| `Vendor_TT_Number` | Vendor ticket ID (e.g. `TT…`) |
+| `IFT_Segment_ID` | IFT segment identifier |
+
+### Filters
+
+| Column | Description | Example values |
+|--------|-------------|----------------|
+| `Vendor` | Maintenance vendor / partner | Distinct names in tracker |
+| `Month` | Month label | `Jan` … `Dec` |
+| `Year` | Calendar year | `2025` |
+| `Week` | Reporting week | `W01` … `W52` |
+| `Circle` | Telecom circle | |
+| `Region` | Region | |
+| `Serpo` | Service point | |
+| `NSA_SA` | NSA vs SA classification | |
+| `Category` | Incident category | |
+| `Root_Cause` | Primary root cause | |
+| `Sub_Cause1` | Sub-cause level 1 | |
+| `Action_Taken` | Resolution action | |
+| `SLA_Status` | SLA result | `Meet SLA`, `Exceed SLA` (normalized on load) |
+
+### Measures
+
+| Column | Source (Excel) | Unit | Notes |
+|--------|----------------|------|-------|
+| `MTTR_Hours` | `MTTR_NSA` | Hours | Derived in `clean_frame`; Excel duration or numeric day fraction × 24 |
+| `NOC_Response_Minutes` | `NOC_Response_Time` | Minutes | Hours × 60 from same duration logic |
+| `Exclude_MTTR` | `Exclude_MTTR` | Flag/number | Numeric coercion |
+
+### Brief (row detail only)
+
+| Column | Description |
+|--------|-------------|
+| `CUST_TT_Title` | Ticket title |
+| `Segment_Name_MFD` | Segment name |
+| `Cut_OTDR` | OTDR cut info |
+| `Action_Taken` | Action taken (duplicate name allowed in brief set) |
+| `Root_Cause` | Root cause narrative |
+| `Chronology` | Event chronology |
+
+### Virtual
+
+| Column | Description |
+|--------|-------------|
+| `Ticket_Count` | Output of `count` aggregation, not a source column |
+
+## 2. Key Excel columns (tracker file)
+
+Columns present in `Master_Tracker_Analysis.xlsx` (63 columns) include:
+
+| Column | Role in chatbot |
+|--------|-----------------|
+| `IFT_TT_Number` | In workbook; not in aggregate whitelist (may appear in raw export) |
+| `Date` | Parsed to datetime on load |
+| `Cut_Address`, `Cut_Lat`, `Cut_Long` | Not whitelisted for query v1 |
+| `Severity_Alarm`, `Link_Status`, `TT_Status` | Operational; not whitelisted v1 |
+| `MTTR_NSA` | **Source** for `MTTR_Hours` |
+| `MTTR_SA`, `Downtime` | Not whitelisted v1 |
+| `SLA_Target`, `SLA_Category` | Reference; compliance uses `SLA_Status` |
+| `Coordinator_Name`, `Team_Name`, … | Context fields; not whitelisted v1 |
+
+## 3. SLA_Status normalization
+
+On load, common variants map to:
+
+| Input (case-insensitive) | Stored value |
+|--------------------------|--------------|
+| meet sla, meet, met sla, within sla | `Meet SLA` |
+| exceed sla, exceed, exceeded sla, not meet sla, not meet | `Exceed SLA` |
+| Other | Original text preserved |
+
+Sample distribution (local file): ~13.5k Meet SLA, ~1.6k Exceed SLA.
+
+## 4. MTTR compliance calculation
+
+| Field | Rule |
+|-------|------|
+| Numerator | Rows in scope with `SLA_Status == "Meet SLA"` |
+| Denominator | All rows in scope (unless future exclude rules use `Exclude_MTTR`) |
+| Metric | `100 * numerator / denominator` |
+
+Scope filters typically use `Week`, `Vendor`, `Month`, `Year`, `Region`, etc.
+
+## 5. Ticket ID formats (engine)
+
+| Pattern | Column preferred |
+|---------|------------------|
+| `INC-\d{8}-\d+` | `CUST_TT_Number` |
+| `TT\d{4}-\d+` | `Vendor_TT_Number` |
+
+## 6. Data quality notes
+
+- Text fields: stripped; empty → null.
+- `Year`: integer nullable.
+- Rows all-null dropped after clean.
+- Chat cannot query columns outside whitelist — extend `schema.py` and `query.py` checks deliberately if new metrics are required.

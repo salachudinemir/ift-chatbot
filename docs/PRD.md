@@ -1,0 +1,113 @@
+# Product Requirements Document (PRD)
+# IFT Incident Ticket Chatbot
+
+| Field | Value |
+|-------|-------|
+| Product | IFT Incident Ticket Chatbot |
+| Version | 1.0 (current release) |
+| Status | Active — text chat over Excel |
+| Greenfield | Yes — no dependency on other internal projects |
+
+## 1. Vision
+
+Give operations and reporting teams a **fast, trustworthy way to ask questions** about fiber incident tickets (IFT master tracker data) in natural language—Indonesian or English—without opening pivot tables or writing formulas. Answers must be **grounded in loaded data**, especially counts, rankings, MTTR, and SLA-related metrics.
+
+## 2. Problem statement
+
+IFT incident data lives in large Excel workbooks (e.g. `IFT_Master_tracker` / `Master_Tracker_Analysis.xlsx`) with dozens of columns. Analysts repeatedly need:
+
+- Ticket counts by vendor, week, region, root cause
+- Top-N vendors or causes
+- Average MTTR (hours) by dimension
+- Lookup by customer or vendor ticket ID
+- **MTTR / SLA compliance** as a percentage of tickets that **Meet SLA** within a scope (e.g. a given week)
+
+Manual filtering is slow and error-prone; generic chatbots invent numbers. This product computes figures **only from the dataset in memory**.
+
+## 3. Users and personas
+
+| Persona | Goal |
+|---------|------|
+| NOC / field coordinator | Quick ticket lookup and slice by week or vendor |
+| Vendor manager | Rankings and MTTR by vendor |
+| Reporting analyst | Counts and compliance-style metrics by week/month |
+| Product / engineering | Extend to voice and database-backed data later |
+
+## 4. Current product scope (v1)
+
+### 4.1 Data input
+
+- **Primary format:** Excel `.xlsx`, first sheet, same column layout as `Master_Tracker_Analysis.xlsx` (IFT master tracker).
+- **Default load:** If `Master_Tracker_Analysis.xlsx` sits next to `app.py`, it loads automatically on startup.
+- **Upload:** User can replace data via sidebar file uploader; chat history resets on new upload.
+
+### 4.2 Interaction
+
+- **Text chat** (Streamlit chat UI) with example pill suggestions when the session is empty.
+- **Bilingual-friendly** questions (Indonesian / English) for common patterns handled by a local rule engine.
+- **Optional LLM fallback** when `OPENAI_API_KEY` is set: model must call a restricted `query_rows` tool; it must not invent metrics.
+
+### 4.3 Core capabilities (today)
+
+| Capability | Description |
+|------------|-------------|
+| Ticket count | Total or grouped (vendor, region, month, week, etc.) with filters |
+| Top-N | e.g. “Top 5 vendor terbanyak” |
+| MTTR average | Mean `MTTR_Hours` overall or per group, with optional filters (week, month, year, vendor text match) |
+| Ticket lookup | Patterns `INC-########-#` or `TT####-#` against customer/vendor ticket columns |
+| Column catalog | Sidebar shows allowed column names and dtypes for the loaded file |
+
+### 4.4 MTTR compliance (product definition)
+
+**MTTR compliance %** (also referred to as SLA compliance % in tracker terms):
+
+```
+Compliance % = (count of tickets where SLA_Status = "Meet SLA") / (total tickets in scope) × 100
+```
+
+- **Scope** is defined by the user’s question (e.g. all data, a specific **Week** such as `W06`, a **Vendor**, **Month**, **Year**).
+- Raw workbook values for SLA are **normalized on load** to `Meet SLA` or `Exceed SLA` where recognized.
+- **v1 note:** There is no dedicated one-shot local phrase for “compliance %” in the rule engine yet; the metric is **defined and supported** via the query layer (`SLA_Status` filter + counts) and via the **LLM + tool** path when API key is configured. A first-class local pattern (e.g. “MTTR compliance minggu 6”) is a near-term product improvement.
+
+## 5. Future scope (roadmap)
+
+### 5.1 Voice chat and voice commands
+
+- **Voice input:** Speech-to-text → same intent as text chat.
+- **Voice output (optional):** Short spoken summaries for counts and compliance.
+- **Same rules:** Numbers and compliance % still come only from query results, not model hallucination.
+
+### 5.2 Data sources
+
+| Source | Role |
+|--------|------|
+| Excel upload / sync | Current; remains supported for ad-hoc and offline use |
+| PostgreSQL | Future primary store for IFT master tracker mirror; same logical schema and column whitelist |
+
+No requirement to integrate with unrelated internal repos; DB connection and ETL are part of this product’s evolution only.
+
+### 5.3 Enhancements (non-exhaustive)
+
+- Local engine support for **SLA / MTTR compliance %** by week, vendor, month
+- Saved sessions, export of answers, auth for multi-tenant deployment
+- Scheduled Excel → DB sync
+
+## 6. Success metrics
+
+| Metric | Target |
+|--------|--------|
+| Numeric answer accuracy | 100% match to `run_query` on same filters (no free-form numbers in local path) |
+| Time to answer common question | &lt; 3 s local; &lt; 15 s with LLM |
+| User trust | UI states that figures are computed from the loaded file |
+
+## 7. Out of scope (v1)
+
+- Writing or updating tickets in source systems
+- Arbitrary SQL or user-defined formulas over non-whitelisted columns
+- Committing customer workbook data to public repositories (sample data stays local)
+
+## 8. References
+
+- [SRS.md](SRS.md) — software requirements aligned to `src/`
+- [USER_GUIDE.md](USER_GUIDE.md) — run and example questions
+- [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — tracker columns

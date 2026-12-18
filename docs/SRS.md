@@ -1,0 +1,143 @@
+# Software Requirements Specification (SRS)
+# IFT Incident Ticket Chatbot
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+Specify functional and non-functional requirements for the Streamlit chatbot that queries IFT incident tracker data from Excel (future: PostgreSQL), implemented under `src/` and `app.py`.
+
+### 1.2 Definitions
+
+| Term | Meaning |
+|------|---------|
+| Frame | In-memory `pandas.DataFrame` after `load_excel` / `clean_frame` |
+| Whitelist | Columns and aggregations allowed in `run_query` and LLM tools |
+| Local path | `engine.answer` → `run_query` without OpenAI |
+| LLM path | `router.answer` → OpenAI with `query_rows` tool only |
+
+## 2. System overview
+
+```
+app.py          → Streamlit UI, session state, upload/default file
+src/load.py     → Excel read, normalization, SLA_Status mapping
+src/schema.py   → Column and aggregation whitelist
+src/query.py    → Filter / group / aggregate runner (no eval)
+src/engine.py   → Pattern-based NL → query spec → formatted reply
+src/router.py   → Local first; optional OpenAI tool-calling fallback
+```
+
+## 3. Functional requirements
+
+### 3.1 Data loading (`load.py`)
+
+| ID | Requirement |
+|----|-------------|
+| FR-L01 | Read first worksheet of `.xlsx` via `openpyxl`. |
+| FR-L02 | Trim column names; drop all-empty rows. |
+| FR-L03 | Map `MTTR_NSA` → `MTTR_Hours` (hours); `NOC_Response_Time` → `NOC_Response_Minutes`. |
+| FR-L04 | Parse `Date` from Excel serial or string. |
+| FR-L05 | Normalize `SLA_Status` to `Meet SLA` / `Exceed SLA` when aliases match (case-insensitive). |
+| FR-L06 | Expose `column_catalog(frame)` limited to `ALLOWED_COLUMNS` present in frame. |
+
+### 3.2 Schema enforcement (`schema.py`)
+
+| ID | Requirement |
+|----|-------------|
+| FR-S01 | **LOOKUP_COLUMNS:** `CUST_TT_Number`, `Vendor_TT_Number`, `IFT_Segment_ID`. |
+| FR-S02 | **FILTER_COLUMNS:** Vendor, Month, Year, Week, Circle, Region, Serpo, NSA_SA, Category, Root_Cause, Sub_Cause1, Action_Taken, SLA_Status. |
+| FR-S03 | **MEASURE_COLUMNS:** MTTR_Hours, NOC_Response_Minutes, Exclude_MTTR. |
+| FR-S04 | **BRIEF_COLUMNS:** selectable on row lookup only (not in aggregate whitelist): CUST_TT_Title, Segment_Name_MFD, Cut_OTDR, Action_Taken, Root_Cause, Chronology. |
+| FR-S05 | **ALLOWED_AGGS:** `count`, `mean`, `nunique`. |
+| FR-S06 | **mean** only on `MEAN_COLUMNS` (`MTTR_Hours`, `NOC_Response_Minutes`). |
+| FR-S07 | **FILTER_OPS:** `eq`, `in`, `contains`, `gte`, `lte`. |
+
+### 3.3 Query engine (`query.py`)
+
+| ID | Requirement |
+|----|-------------|
+| FR-Q01 | Accept a JSON-like `spec`: `filters`, `group_by`, `agg`, `limit` (1–50), `sort` (`asc`/`desc`), optional `select`. |
+| FR-Q02 | Reject unknown columns with `QueryError`. |
+| FR-Q03 | Return structured dict: `kind` (`count` \| `rows` \| `aggregate`), `row_count`, `records`. |
+| FR-Q04 | Float measures rounded to 2 decimal places in records. |
+| FR-Q05 | No `eval`, no arbitrary code execution, no access to non-whitelisted columns in aggregates. |
+
+### 3.4 Rule engine (`engine.py`)
+
+| ID | Requirement |
+|----|-------------|
+| FR-E01 | Ticket ID regex: `INC-\d{8}-\d+` or `TT\d{4}-\d+` → row lookup with brief fields. |
+| FR-E02 | Detect week filter: `week` / `minggu` / `w` + number → `Week` = `W{nn}` (e.g. W06). |
+| FR-E03 | Month tokens (ID/EN) → `Month` filter; 4-digit year → `Year` filter. |
+| FR-E04 | Substring match for Vendor, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame. |
+| FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
+| FR-E06 | Group-by hints: vendor, region, circle, category, root cause, month, week. |
+| FR-E07 | MTTR mean when question mentions rata/average/mttr and `mttr` in text. |
+| FR-E08 | Return `None` when pattern not recognized (delegates to router LLM path). |
+| FR-E09 | All numeric answers MUST come from `run_query` results only. |
+
+**MTTR / SLA compliance % (product rule, implementation status):**
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| FR-E10 | Compliance % = tickets with `SLA_Status == "Meet SLA"` ÷ tickets in scope × 100. | **Defined** in PRD; **not** a dedicated local pattern in `engine.py` v1. |
+| FR-E11 | Achievable via two `run_query` count operations (meet + total) or LLM tool orchestration. | Supported |
+| FR-E12 | Future: single local intent e.g. “compliance”, “kepatuhan SLA”, “meet sla %” per week/vendor. | Planned |
+
+### 3.5 Router (`router.py`)
+
+| ID | Requirement |
+|----|-------------|
+| FR-R01 | Call `engine.answer` first; if non-`None`, return immediately. |
+| FR-R02 | Without `OPENAI_API_KEY`, return Indonesian message explaining limited local patterns. |
+| FR-R03 | With API key, use OpenAI chat completions with one tool `query_rows` whose parameters enum lists `ALLOWED_COLUMNS`, `FILTER_OPS`, `ALLOWED_AGGS`. |
+| FR-R04 | System prompt: every number must come from tool; do not invent data. |
+| FR-R05 | If model returns no tool calls, return safe message without fabricated metrics. |
+| FR-R06 | Load env via `python-dotenv` (`.env` not committed). |
+
+### 3.6 Application (`app.py`)
+
+| ID | Requirement |
+|----|-------------|
+| FR-A01 | Streamlit page title “Ticket chat”; caption that numbers are from loaded Excel. |
+| FR-A02 | Session state: `frame`, `messages`. |
+| FR-A03 | Sidebar uploader + row count + column catalog. |
+| FR-A04 | Chat input; example pills when no messages and data loaded. |
+| FR-A05 | Warn if user sends message without data. |
+
+## 4. Data rules
+
+1. **Numbers from query only** on all answer paths that report metrics (local and LLM-after-tool).
+2. **SLA compliance %:** numerator = count where `SLA_Status` is `Meet SLA`; denominator = count in scope; exclude no rows from denominator unless product adds explicit exclude rules (e.g. `Exclude_MTTR`) in a future version.
+3. **Week format** in cleaned data: `W01` … `W52` style strings as in source tracker.
+4. **MTTR_Hours** is the canonical measure for mean MTTR questions (derived from `MTTR_NSA` in Excel).
+
+## 5. Non-functional requirements
+
+| ID | Category | Requirement |
+|----|----------|-------------|
+| NFR-01 | Security | No secrets in repo; `.env` gitignored; tool schema prevents column injection. |
+| NFR-02 | Performance | Single-machine; entire sheet loaded in memory (typical ~15k rows). |
+| NFR-03 | Maintainability | Small modules: load, schema, query, engine, router. |
+| NFR-04 | i18n | Replies follow user language on LLM path; local messages mixed ID/EN as implemented. |
+| NFR-05 | Portability | Python 3.11+; dependencies in `requirements.txt`. |
+
+## 6. External interfaces
+
+| Interface | Protocol |
+|-----------|----------|
+| User | HTTPS (Streamlit) — local dev default `localhost:8501` |
+| OpenAI | HTTPS API, optional, env `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-4o-mini`) |
+| Excel | File upload bytes or path to local `.xlsx` |
+| PostgreSQL | **Future** — not implemented in v1 |
+
+## 7. Traceability matrix (modules)
+
+| Module | FR IDs |
+|--------|--------|
+| load.py | FR-L01–L06 |
+| schema.py | FR-S01–S07 |
+| query.py | FR-Q01–Q05 |
+| engine.py | FR-E01–E09, E10–E12 (compliance) |
+| router.py | FR-R01–R06 |
+| app.py | FR-A01–A05 |

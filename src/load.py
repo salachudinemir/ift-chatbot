@@ -1,0 +1,95 @@
+"""Turn a raw tracker workbook into a dataframe the chat can query."""
+
+from __future__ import annotations
+
+import re
+from io import BytesIO
+from pathlib import Path
+
+import pandas as pd
+
+from src.schema import BRIEF_COLUMNS, FILTER_COLUMNS, LOOKUP_COLUMNS
+
+EXCEL_EPOCH = pd.Timestamp("1899-12-30")
+
+
+def load_excel(source: str | Path | BytesIO | bytes) -> pd.DataFrame:
+    if isinstance(source, bytes):
+        source = BytesIO(source)
+    frame = pd.read_excel(source, sheet_name=0, engine="openpyxl")
+    return clean_frame(frame)
+
+
+def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    data = frame.copy()
+    data.columns = [str(name).strip() for name in data.columns]
+
+    if "Date" in data.columns:
+        data["Date"] = _excel_dates(data["Date"])
+    if "MTTR_NSA" in data.columns:
+        data["MTTR_Hours"] = _duration_hours(data["MTTR_NSA"])
+    if "NOC_Response_Time" in data.columns:
+        data["NOC_Response_Minutes"] = _duration_hours(data["NOC_Response_Time"]) * 60
+    if "Exclude_MTTR" in data.columns:
+        data["Exclude_MTTR"] = pd.to_numeric(data["Exclude_MTTR"], errors="coerce")
+    if "Year" in data.columns:
+        data["Year"] = pd.to_numeric(data["Year"], errors="coerce").astype("Int64")
+
+    for column in LOOKUP_COLUMNS + FILTER_COLUMNS + BRIEF_COLUMNS:
+        if column in data.columns:
+            data[column] = data[column].apply(_clean_text)
+
+    if "SLA_Status" in data.columns:
+        data["SLA_Status"] = data["SLA_Status"].map(_normalize_sla_status)
+
+    data = data.dropna(how="all")
+    return data.reset_index(drop=True)
+
+
+def column_catalog(frame: pd.DataFrame) -> dict[str, str]:
+    """Names and dtypes the chat layer may mention."""
+    from src.schema import ALLOWED_COLUMNS
+
+    present = [name for name in ALLOWED_COLUMNS if name in frame.columns or name == "Ticket_Count"]
+    catalog = {}
+    for name in present:
+        if name == "Ticket_Count":
+            catalog[name] = "int"
+        elif name in frame.columns:
+            catalog[name] = str(frame[name].dtype)
+    return catalog
+
+
+def _duration_hours(series: pd.Series) -> pd.Series:
+    if pd.api.types.is_timedelta64_dtype(series):
+        return series.dt.total_seconds() / 3600
+    numeric = pd.to_numeric(series, errors="coerce")
+    return numeric * 24
+
+
+def _excel_dates(series: pd.Series) -> pd.Series:
+    numeric = pd.to_numeric(series, errors="coerce")
+    serial = numeric.where(numeric.between(20_000, 80_000))
+    from_serial = EXCEL_EPOCH + pd.to_timedelta(serial, unit="D")
+    parsed = pd.to_datetime(series, errors="coerce")
+    return from_serial.fillna(parsed)
+
+
+def _clean_text(value) -> str | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = str(value).strip()
+    if not text or text.lower() == "nan":
+        return None
+    return text
+
+
+def _normalize_sla_status(value: str | None) -> str | None:
+    if value is None:
+        return None
+    key = re.sub(r"\s+", " ", value.casefold()).strip()
+    if key in {"meet sla", "meet", "met sla", "within sla"}:
+        return "Meet SLA"
+    if key in {"exceed sla", "exceed", "exceeded sla", "not meet sla", "not meet"}:
+        return "Exceed SLA"
+    return value

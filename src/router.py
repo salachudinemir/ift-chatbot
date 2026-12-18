@@ -1,0 +1,119 @@
+"""Answer locally first. Call a model only when the pattern engine declines."""
+
+from __future__ import annotations
+
+import json
+import os
+
+import pandas as pd
+from dotenv import load_dotenv
+
+from src.engine import answer as local_answer
+from src.query import QueryError, run_query
+from src.schema import ALLOWED_AGGS, ALLOWED_COLUMNS, FILTER_OPS, MEAN_COLUMNS
+
+load_dotenv()
+
+SYSTEM = """You answer questions about a fiber-cut ticket table.
+You must call the query_rows tool for every number, ranking, or ticket lookup.
+Copy figures only from the tool result. If the tool returns no rows, say so.
+Do not invent counts, MTTR, vendors, or causes.
+Reply in the same language as the user. Keep the reply short.
+"""
+
+
+def answer(frame: pd.DataFrame, text: str) -> str:
+    local = local_answer(frame, text)
+    if local is not None:
+        return local
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        return (
+            "Pertanyaan ini di luar pola lokal (jumlah, TOP N, MTTR, lookup tiket). "
+            "Isi OPENAI_API_KEY di .env kalau ingin jawaban analitis lewat model."
+        )
+    return _model_answer(frame, text, api_key)
+
+
+def _model_answer(frame: pd.DataFrame, text: str, api_key: str) -> str:
+    from openai import OpenAI
+
+    client = OpenAI(api_key=api_key)
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": "query_rows",
+                "description": "Filter and aggregate the loaded ticket table. Only allowed columns.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "filters": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "column": {"type": "string", "enum": list(ALLOWED_COLUMNS)},
+                                    "op": {"type": "string", "enum": list(FILTER_OPS)},
+                                    "value": {},
+                                },
+                                "required": ["column", "op", "value"],
+                            },
+                        },
+                        "group_by": {
+                            "type": "array",
+                            "items": {"type": "string", "enum": list(ALLOWED_COLUMNS)},
+                        },
+                        "agg": {
+                            "type": "object",
+                            "properties": {
+                                "fn": {"type": "string", "enum": list(ALLOWED_AGGS)},
+                                "column": {"type": "string"},
+                            },
+                            "required": ["fn"],
+                        },
+                        "limit": {"type": "integer"},
+                        "sort": {"type": "string", "enum": ["asc", "desc"]},
+                    },
+                },
+            },
+        }
+    ]
+    messages = [
+        {"role": "system", "content": SYSTEM + f" mean() only on {', '.join(MEAN_COLUMNS)}."},
+        {"role": "user", "content": text},
+    ]
+    completion = client.chat.completions.create(
+        model=model,
+        messages=messages,
+        tools=tools,
+        tool_choice="auto",
+    )
+    message = completion.choices[0].message
+    if not message.tool_calls:
+        return (
+            "Model tidak memanggil query, jadi tidak ada angka yang bisa dilaporkan. "
+            "Coba rumuskan ulang dengan vendor, bulan, atau nomor tiket."
+        )
+
+    tool_messages = []
+    for call in message.tool_calls:
+        try:
+            spec = json.loads(call.function.arguments or "{}")
+            payload = run_query(frame, spec)
+        except (json.JSONDecodeError, QueryError) as exc:
+            payload = {"error": str(exc)}
+        tool_messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": call.id,
+                "content": json.dumps(payload, default=str),
+            }
+        )
+
+    follow = client.chat.completions.create(
+        model=model,
+        messages=messages + [message.model_dump()] + tool_messages,
+    )
+    return follow.choices[0].message.content or "Tidak ada jawaban."

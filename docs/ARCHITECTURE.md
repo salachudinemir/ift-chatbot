@@ -1,0 +1,134 @@
+# Architecture
+# IFT Incident Ticket Chatbot
+
+## 1. Current architecture (v1)
+
+High-level data and request flow:
+
+```mermaid
+flowchart LR
+  subgraph ui [Presentation]
+    APP[app.py Streamlit]
+  end
+  subgraph core [Application core]
+    R[router.answer]
+    E[engine.answer]
+    Q[run_query]
+  end
+  subgraph data [Data]
+    L[load_excel / clean_frame]
+    X[(Excel .xlsx)]
+  end
+  subgraph optional [Optional]
+    OAI[OpenAI API]
+  end
+  X --> L
+  L --> DF[(DataFrame in session)]
+  APP --> DF
+  APP --> R
+  R --> E
+  E --> Q
+  DF --> Q
+  R -->|no local match| OAI
+  OAI -->|query_rows tool| Q
+```
+
+### 1.1 Layer responsibilities
+
+| Layer | File(s) | Role |
+|-------|---------|------|
+| UI | `app.py` | Upload, default file, chat history, sidebar catalog |
+| Router | `src/router.py` | Local-first dispatch; guarded LLM fallback |
+| NL patterns | `src/engine.py` | Regex and keyword mapping → query `spec` |
+| Query | `src/query.py` | Whitelist filters and aggregations |
+| Schema | `src/schema.py` | Single source of allowed columns/ops |
+| Load | `src/load.py` | Ingestion and cleansing |
+
+### 1.2 Trust boundary
+
+All quantitative answers cross **`run_query`**. The LLM never receives raw dataframe rows for free-form summarization of numbers; it receives **tool JSON** only. The system prompt reinforces this contract.
+
+### 1.3 Session model
+
+- One `DataFrame` per Streamlit session (`st.session_state.frame`).
+- Replacing the workbook clears chat messages.
+- No server-side persistence in v1.
+
+## 2. Query spec (internal contract)
+
+Example specs produced by `engine` or LLM tool:
+
+```json
+{
+  "filters": [{"column": "Week", "op": "eq", "value": "W06"}],
+  "group_by": ["Vendor"],
+  "agg": {"fn": "count"},
+  "limit": 5,
+  "sort": "desc"
+}
+```
+
+Mean MTTR:
+
+```json
+{
+  "filters": [{"column": "Vendor", "op": "eq", "value": "Vendor A"}],
+  "agg": {"fn": "mean", "column": "MTTR_Hours"}
+}
+```
+
+**Compliance % (logical, two-step today):**
+
+1. `filters` = scope → `agg` count → `denom`
+2. Add filter `SLA_Status` eq `Meet SLA` → `agg` count → `numer`
+3. `100 * numer / denom` (application or future helper — not in `query.py` v1)
+
+## 3. Future voice layer (high level)
+
+Voice does not change the core query contract; it adds an input/output adapter:
+
+```mermaid
+flowchart TB
+  MIC[Microphone] --> STT[Speech-to-text]
+  STT --> TXT[Text utterance]
+  TXT --> R[router.answer]
+  R --> Q[run_query]
+  Q --> REP[Text reply]
+  REP --> TTS[Text-to-speech optional]
+  TTS --> SPK[Speaker]
+```
+
+| Component | Options (product decision later) |
+|-----------|----------------------------------|
+| STT | Browser Web Speech API, or cloud STT |
+| TTS | Browser speechSynthesis or cloud TTS |
+| Commands | Same `engine` patterns + extended intents for compliance % |
+
+Placement: thin `voice/` or Streamlit component wrapping existing `answer(frame, text)` — **no duplicate business logic**.
+
+## 4. Future data layer (PostgreSQL)
+
+```mermaid
+flowchart LR
+  PG[(PostgreSQL)]
+  REPO[Data access module]
+  DF[(DataFrame)]
+  PG --> REPO
+  REPO --> DF
+  EX[Excel upload] --> L[load_excel]
+  L --> DF
+```
+
+- **Unified interface:** `get_frame()` returns a cleaned `DataFrame` whether sourced from SQL or Excel.
+- **Schema parity:** DB columns align with `DATA_DICTIONARY.md` and `schema.py` whitelist.
+- **Sync (optional):** Batch job Excel → PG; chatbot reads PG in production, Excel in dev.
+
+## 5. Deployment sketch (v1)
+
+- Developer laptop: `streamlit run app.py`
+- Production (future): container with env vars, no `.xlsx` in image; data from mount or PG
+
+## 6. Related documents
+
+- [SRS.md](SRS.md)
+- [PRD.md](PRD.md)

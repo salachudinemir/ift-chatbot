@@ -1,0 +1,77 @@
+"""Upload a tracker workbook and ask questions about its rows."""
+
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+from src.load import column_catalog, load_excel
+from src.router import answer
+
+st.set_page_config(page_title="Ticket chat", layout="centered")
+st.title("Ticket chat")
+st.caption("Angka jawaban dihitung dari file Excel yang dimuat, bukan dikarang.")
+
+DEFAULT_FILE = Path(__file__).with_name("Master_Tracker_Analysis.xlsx")
+
+
+def _load_default() -> pd.DataFrame | None:
+    if DEFAULT_FILE.exists():
+        return load_excel(DEFAULT_FILE)
+    return None
+
+
+if "frame" not in st.session_state:
+    st.session_state.frame = _load_default()
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+with st.sidebar:
+    st.subheader("Data")
+    upload = st.file_uploader("Workbook Excel", type=["xlsx"], accept_multiple_files=False)
+    if upload is not None:
+        st.session_state.frame = load_excel(upload.getvalue())
+        st.session_state.messages = []
+    frame = st.session_state.frame
+    if frame is None:
+        st.info("Unggah file .xlsx untuk mulai.", title="Belum ada data")
+    else:
+        st.success(f"{len(frame)} baris dimuat.", title="Siap")
+        catalog = column_catalog(frame)
+        st.dataframe(
+            pd.DataFrame([{"column": name, "dtype": dtype} for name, dtype in catalog.items()]),
+            hide_index=True,
+            width="stretch",
+        )
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+prompt = st.chat_input(
+    "Tanya jumlah tiket, TOP vendor, MTTR, atau nomor tiket",
+    submit_mode="disable",
+)
+
+suggestions = {
+    "Jumlah tiket": "Berapa jumlah tiket?",
+    "Top vendor": "Top 5 vendor terbanyak",
+    "MTTR per vendor": "Rata-rata MTTR per vendor",
+}
+if frame is not None and not st.session_state.messages:
+    slot = st.empty()
+    picked = slot.pills("Contoh pertanyaan", list(suggestions), label_visibility="collapsed")
+    if picked:
+        prompt = suggestions[picked]
+        slot.empty()
+
+if prompt and frame is None:
+    st.warning("Unggah Excel dulu.", title="Tidak ada data")
+elif prompt:
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+    with st.chat_message("assistant"):
+        reply = answer(frame, prompt)
+        st.markdown(reply)
+    st.session_state.messages.append({"role": "assistant", "content": reply})
