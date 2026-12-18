@@ -16,6 +16,11 @@ st.caption("All metrics and incident statistics provided by this assistant are d
 DEFAULT_FILE = Path(__file__).with_name("Master_Tracker_Analysis.xlsx")
 
 
+def _assistant_text_markdown(text: str) -> str:
+    """Streamlit markdown collapses single newlines; use hard breaks for lookup-style replies."""
+    return "\n".join(f"{line}  " if line else "" for line in text.splitlines())
+
+
 def _load_default() -> pd.DataFrame | None:
     if DEFAULT_FILE.exists():
         return load_excel(DEFAULT_FILE)
@@ -47,7 +52,11 @@ with st.sidebar:
 
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+        content = message["content"]
+        if message["role"] == "assistant" and message.get("chart_figure") is None:
+            st.markdown(_assistant_text_markdown(content))
+        else:
+            st.markdown(content)
         if message.get("chart_figure") is not None:
             st.pyplot(message["chart_figure"])
 
@@ -84,5 +93,5 @@ elif prompt:
             st.pyplot(reply.figure)
         else:
             assistant_entry["content"] = reply
-            st.markdown(reply)
+            st.markdown(_assistant_text_markdown(reply))
         st.session_state.messages.append(assistant_entry)
