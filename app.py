@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from src.chart_response import ChartResponse
 from src.load import column_catalog, load_excel
 from src.router import answer
 
@@ -47,6 +48,8 @@ with st.sidebar:
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
+        if message.get("chart_figure") is not None:
+            st.pyplot(message["chart_figure"])
 
 prompt = st.chat_input(
     "Tanya jumlah tiket, TOP vendor, MTTR, atau nomor tiket",
@@ -73,5 +76,13 @@ elif prompt:
         st.markdown(prompt)
     with st.chat_message("assistant"):
         reply = answer(frame, prompt)
-        st.markdown(reply)
-    st.session_state.messages.append({"role": "assistant", "content": reply})
+        assistant_entry: dict = {"role": "assistant", "content": ""}
+        if isinstance(reply, ChartResponse):
+            assistant_entry["content"] = reply.summary
+            assistant_entry["chart_figure"] = reply.figure
+            st.markdown(reply.summary)
+            st.pyplot(reply.figure)
+        else:
+            assistant_entry["content"] = reply
+            st.markdown(reply)
+        st.session_state.messages.append(assistant_entry)

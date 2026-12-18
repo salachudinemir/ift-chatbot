@@ -1,0 +1,56 @@
+# Lembar Referensi Cepat (Chat RAIAGRID)
+
+Cetak atau simpan satu halaman ini di meja kerja.
+
+---
+
+## Tahun
+
+| Tanpa `tahun …` / `20xx` | **Hanya tahun berjalan** (mis. 2026) |
+| Dengan `tahun 2025` / `2025` | Hanya tahun tersebut |
+| Nomor `INC-…` / `TT…` | Cari di seluruh file |
+
+Jawaban menampilkan **`Tahun yyyy`**.
+
+---
+
+## Empat vendor resmi
+
+**Famika · Mandau · Lintasarta · Sentratel**
+
+Multi-vendor: `untuk Famika dan Sentratel` · koma · `dan` / `and`
+
+---
+
+## Contoh chat (copy-paste)
+
+```
+Berapa jumlah tiket?
+Berapa jumlah tiket W49
+Top 5 vendor terbanyak
+Berapa MTTR compliance di W49?
+Berapa total TT di W49 untuk Famika dan Sentratel
+Grafik trend tiket W36 sampai W49
+Grafik MTTR compliance W36 sampai W49
+MTTR compliance W49 tahun 2025
+INC-20250101-1
+```
+
+---
+
+## Grafik
+
+| Trend tiket | `Grafik trend tiket W36 sampai W49` |
+| Kepatuhan MTTR | `Grafik MTTR compliance W36–W49` (+ garis acuan 95%) |
+
+Tambahkan `tahun 2025` jika bukan tahun berjalan.
+
+---
+
+## Kepatuhan MTTR
+
+**Meet SLA** ÷ total tiket dalam scope × 100%
+
+---
+
+Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md)

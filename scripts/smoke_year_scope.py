@@ -140,6 +140,13 @@ def main() -> None:
     assert not any(f.get("column") == "Year" for f in untouched.get("filters", []))
     print("OK ticket lookup exempt")
 
+    chart_reply = local_answer(frame, "Grafik trend tiket W36 sampai W49")
+    from src.chart_response import ChartResponse
+
+    assert isinstance(chart_reply, ChartResponse)
+    assert f"Tahun {cy}" in chart_reply.summary
+    print("OK chart default year")
+
     print(f"W49 Tahun {cy} per vendor:", w49)
     print("smoke_year_scope: all passed")
 

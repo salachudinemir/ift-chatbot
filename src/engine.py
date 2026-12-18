@@ -7,6 +7,7 @@ from difflib import SequenceMatcher
 
 import pandas as pd
 
+from src.chart_response import ChartResponse
 from src.query import QueryError, run_query
 from src.year_scope import apply_default_year_filters
 
@@ -84,7 +85,7 @@ DIMENSION_COLUMNS = (
     "NSA_SA",
 )
 
-def answer(frame: pd.DataFrame, text: str) -> str | None:
+def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     """Return a local answer, or None when the question is not a known pattern."""
     question = _normalize(text)
     if not question:
@@ -93,6 +94,12 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
     ticket = _ticket_id(text)
     if ticket:
         return _lookup(frame, ticket)
+
+    from src.charts import try_chart_answer
+
+    chart_result = try_chart_answer(frame, text)
+    if chart_result is not None:
+        return chart_result
 
     filters, year_notice = apply_default_year_filters(
         frame, question, _filters(frame, question)
@@ -240,11 +247,16 @@ def _lookup(frame: pd.DataFrame, ticket: str) -> str:
     return "\n".join(lines)
 
 
-def _filters(frame: pd.DataFrame, question: str) -> list[dict]:
+def _filters(
+    frame: pd.DataFrame, question: str, *, include_single_week: bool = True
+) -> list[dict]:
     filters: list[dict] = []
-    week = WEEK_RE.search(question)
-    if week and "Week" in frame.columns:
-        filters.append({"column": "Week", "op": "eq", "value": f"W{int(week.group(1)):02d}"})
+    if include_single_week:
+        week = WEEK_RE.search(question)
+        if week and "Week" in frame.columns:
+            filters.append(
+                {"column": "Week", "op": "eq", "value": f"W{int(week.group(1)):02d}"}
+            )
     for token, month in MONTHS.items():
         if re.search(rf"\b{re.escape(token)}\b", question):
             filters.append({"column": "Month", "op": "eq", "value": month})

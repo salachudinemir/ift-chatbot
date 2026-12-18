@@ -8,6 +8,7 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 
+from src.chart_response import ChartResponse
 from src.engine import answer as local_answer
 from src.query import QueryError, run_query
 from src.year_scope import apply_default_year_to_spec
@@ -24,7 +25,7 @@ Reply in the same language as the user. Keep the reply short.
 """
 
 
-def answer(frame: pd.DataFrame, text: str) -> str:
+def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse:
     local = local_answer(frame, text)
     if local is not None:
         return local

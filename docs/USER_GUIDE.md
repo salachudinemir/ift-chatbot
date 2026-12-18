@@ -1,7 +1,10 @@
 # User Guide
 # IFT Incident Ticket Chatbot
 
-Panduan singkat / Short guide for running the app and asking questions.
+**Untuk semua pengguna (operator, vendor, analyst):** baca dulu **[PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md)** (Bahasa Indonesia, bahasa awam).  
+**Lembar cepat:** [QUICK_REFERENCE.md](QUICK_REFERENCE.md).
+
+Di bawah ini panduan **teknis** untuk menjalankan aplikasi, variabel lingkungan, dan detail engine (developer / admin).
 
 ## Prerequisites
 
@@ -68,12 +71,41 @@ These patterns are handled without OpenAI:
 | Week + multiple vendors | `Berapa total TT di W49 untuk Famika dan Sentratel` → `Week=W49`, default year, union of listed vendors; answer shows **total** plus `Vendor=…` per vendor. Colloquial **Famika Mandau** (without `dan` between them) resolves to **Famika** and **Mandau**. |
 | Week + multi-vendor compliance | `Berapa MTTR Compliance di W49 untuk Famika dan Sentratel?` → combined % plus `Vendor=…` per-vendor lines |
 | Ticket lookup | `INC-20250101-1` or `TT2025-1234` |
+| **Ticket trend chart** | `Grafik trend tiket W36 sampai W49` / `ticket trend w36-w49` |
+| **Compliance trend chart** | `Grafik MTTR compliance W36 sampai W49` / `compliance trend w36 w49` |
 
 Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 6” or `W06` → filter `Week=W06`.
 
+### Charts in chat (local engine)
+
+Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). **All bar heights and compliance points come from `run_query`** on the loaded workbook—the model is not used for chart numbers.
+
+| Chart | What you ask | What you get |
+|-------|----------------|---------------|
+| **Ticket trend** | `grafik`, `chart`, or `ticket trend` + week range | Blue vertical bars: X = Week, Y = ticket count, value label on each bar. Title e.g. `Ticket Trend W36 - W49`. |
+| **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week range | Red line with markers: compliance % per Week; dashed **95%** line labeled `Reference 95%`. Title e.g. `MTTR Compliance W36 - W49`. |
+
+**Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
+
+**Optional vendors:** same as count queries — `untuk Famika dan Sentratel`, comma lists, etc.
+
+Each chart includes a short **text summary** (week span, filters) and an italic **caption** under the plot with scope (including **`Tahun yyyy`**).
+
+#### Chart examples: implied current year vs explicit year
+
+| Command | Year scope |
+|---------|------------|
+| `Grafik trend tiket W36 sampai W49` | **`Year` = current calendar year only** (e.g. Tahun 2026) |
+| `Grafik MTTR compliance W36–W49` | Same default year |
+| `ticket trend w36-w49 vendor Famika, Mandau` | Default year + listed vendors |
+| `grafik trend tiket W36-W49 tahun 2025` | **`Year = 2025` only** (historical) |
+| `Grafik MTTR compliance W36 sampai W49 tahun 2026` | **`Year = 2026` only** |
+
+The default-year rule is identical to counts and compliance (see below). Charts **never** blend 2025 and 2026 when you omit the year.
+
 ### Default calendar year (all answers)
 
-**Rule:** If your question does **not** explicitly name a year (`20xx`, `tahun 20xx`, or `year 20xx`), every count, ranking, MTTR average, compliance %, vendor/zone breakdown, and LLM-backed `query_rows` call is scoped to **`Year` = current calendar year** only (`date.today().year` on the server — e.g. **2026** now). The bot never mixes 2025 and 2026 in one answer unless you name the year. Replies show **`Tahun yyyy`** in the scope label.
+**Rule:** If your question does **not** explicitly name a year (`20xx`, `tahun 20xx`, or `year 20xx`), every count, ranking, MTTR average, compliance %, **chart**, vendor/zone breakdown, and LLM-backed `query_rows` call is scoped to **`Year` = current calendar year** only (`date.today().year` on the server — e.g. **2026** now). Implementation: `src/year_scope.py` (SRS **FR-E15**, **FR-R07**). The bot never mixes 2025 and 2026 in one answer unless you name the year. Replies and chart captions show **`Tahun yyyy`**.
 
 **Exceptions:** ticket lookup by ID (`INC-…` / `TT…`) searches the full loaded file (no default year). If the workbook has no `Year` column, the default is skipped.
 
@@ -85,6 +117,8 @@ Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 
 | `berapa jumlah tiket W49` | `Week=W49`, `Year=2026` |
 | `compliance W49 Region Jawa` | `Week=W49`, `Year=2026`, `Zone=Java` |
 | `total TT W49 untuk Famika dan Sentratel` | `Week=W49`, `Year=2026`, `Vendor` in Famika + Sentratel |
+| `Grafik trend tiket W36 sampai W49` | Weeks W36–W49, `Year=2026` only; one count per week |
+| `Grafik MTTR compliance W36–W49 tahun 2025` | Weeks W36–W49, `Year=2025` only |
 
 Canonical vendor names: **Famika**, **Mandau**, **Lintasarta**, **Sentratel**. List vendors after **`untuk`** or **`vendor`**, separated by **`dan`**, **`and`**, or commas. Each segment is matched by longest whole-word hit (so **Famika Mandau** in one segment means Famika **and** Mandau). Multi-vendor count answers include a **total** and one line per vendor.
 
@@ -146,5 +180,7 @@ If you see a message that the question is outside local patterns:
 
 ## See also
 
+- [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) — panduan utama untuk semua user
+- [QUICK_REFERENCE.md](QUICK_REFERENCE.md) — cheat sheet satu halaman
 - [PRD.md](PRD.md) — product scope and roadmap
 - [README.md](../README.md) — repository quick links

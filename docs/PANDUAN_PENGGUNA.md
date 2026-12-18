@@ -1,0 +1,123 @@
+# Panduan Pengguna
+# Asisten Chat RAIAGRID (Tiket Gangguan Fiber)
+
+Panduan ini untuk **semua pengguna**: operator NOC, vendor, analyst, dan manajemen. Tidak perlu tahu pemrograman.
+
+## Apa chatbot ini?
+
+Chatbot ini menjawab pertanyaan tentang **tiket gangguan fiber** dari file tracker Excel yang Anda muat di aplikasi. Angka yang ditampilkan **dihitung langsung dari data Anda**—bukan tebakan atau jawaban bebas dari AI.
+
+Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
+
+- Berapa **jumlah tiket** (total atau per vendor, minggu, zona, dll.)
+- **Ranking vendor** (mis. Top 5)
+- **Kepatuhan MTTR** (persentase tiket yang **Meet SLA**)
+- **Rata-rata durasi MTTR** (jam)
+- **Detail satu tiket** jika Anda tahu nomornya (`INC-…` atau `TT…`)
+- **Grafik trend** jumlah tiket atau kepatuhan MTTR per minggu (rentang minggu, mis. W36–W49)
+
+Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, aplikasi bisa meminta bantuan model—tetap **hanya dengan data dari file Anda**.
+
+## Cara membuka (3 langkah)
+
+1. **Pastikan file tracker** (mis. `Master_Tracker_Analysis.xlsx`) ada di folder aplikasi atau siap diunggah.
+2. **Jalankan aplikasi** (biasanya perintah `streamlit run app.py` dari tim TI)—buka alamat di browser (contoh: `http://localhost:8501`).
+3. **Unggah Excel** di bilah samping jika belum ada data, lalu **ketik pertanyaan** di kotak chat.
+
+Kolom yang dikenali sistem akan terlihat di samping setelah file dimuat.
+
+## Aturan tahun (penting)
+
+File tracker bisa berisi **lebih dari satu tahun** (mis. 2025 dan 2026). Minggu yang sama (mis. **W49**) bisa ada di tahun berbeda.
+
+| Situasi | Yang dilakukan sistem |
+|---------|------------------------|
+| Anda **tidak** menulis tahun | Hanya data **tahun berjalan** (sesuai tanggal server, mis. **2026**). Tahun lain **tidak** dicampur. |
+| Anda menulis tahun, mis. `tahun 2025` atau angka `2025` | Hanya data tahun itu. |
+| Anda mencari **nomor tiket** (`INC-…` / `TT…`) | Mencari di seluruh file (tanpa filter tahun otomatis). |
+
+Di jawaban dan grafik, Anda akan melihat keterangan **`Tahun yyyy`** agar scope jelas.
+
+**Kapan harus menulis tahun lama?**  
+Saat Anda ingin laporan **2025** atau tahun sebelumnya, selalu sertakan: `tahun 2025`, `W49 tahun 2025`, dan sejenisnya.
+
+## Contoh pertanyaan
+
+### Jumlah tiket & filter umum
+
+| Anda ketik (contoh) | Apa yang dihitung |
+|-------------------|-------------------|
+| `Berapa jumlah tiket?` | Total tiket **tahun berjalan** |
+| `Berapa jumlah tiket week 49?` / `W49` | Tiket minggu W49, **tahun berjalan** |
+| `Jumlah tiket zone Java` | Filter zona Java, tahun berjalan |
+| `Top 5 vendor terbanyak` | 5 vendor dengan tiket terbanyak, tahun berjalan |
+| `Rata-rata MTTR per vendor` | Rata-rata jam MTTR per vendor, tahun berjalan |
+
+### Kepatuhan MTTR (Meet SLA)
+
+**Kepatuhan** = (tiket dengan status **Meet SLA**) ÷ (semua tiket dalam scope) × 100%.
+
+| Anda ketik (contoh) | Scope |
+|-------------------|--------|
+| `Berapa MTTR compliance di W49?` | Minggu W49, **tahun berjalan** |
+| `MTTR compliance W49 tahun 2025` | W49, **hanya 2025** |
+| `Compliance W49 untuk Famika dan Sentratel` | W49, tahun berjalan, **kedua vendor** itu |
+
+### Beberapa vendor sekaligus
+
+Empat **nama vendor resmi** di data: **Famika**, **Mandau**, **Lintasarta**, **Sentratel**.
+
+| Anda ketik (contoh) | Arti |
+|-------------------|------|
+| `Berapa total TT di W49 untuk Famika dan Sentratel` | W49, tahun berjalan, jumlah **Famika + Sentratel** (plus rincian per vendor) |
+| `… untuk Famika, Mandau, Lintasarta, dan Sentratel` | Keempat vendor, dipisah koma / **dan** |
+| Frasa **Famika Mandau** (tanpa "dan") | Sering diartikan **Famika** dan **Mandau** |
+
+Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**, **and**, atau koma.
+
+### Grafik di chat
+
+| Anda ketik (contoh) | Hasil |
+|-------------------|--------|
+| `Grafik trend tiket W36 sampai W49` | Grafik batang: jumlah tiket per minggu, **tahun berjalan** |
+| `ticket trend w36-w49` | Sama (Inggris) |
+| `Grafik MTTR compliance W36 sampai W49` | Grafik garis: % kepatuhan per minggu + garis acuan **95%** |
+| `compliance trend w36 w49` | Sama |
+| `Grafik trend tiket W36-W49 tahun 2025` | Grafik hanya data **2025** |
+
+Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
+
+### Zona dan region (singkat)
+
+- **Zone Java** / **Region Jawa** dalam pertanyaan → filter **zona Java** (bukan campur seluruh Indonesia tanpa filter).
+- Anda bisa menyebut **region**, **zone**, atau **circle** sesuai label di file Anda.
+
+### Lookup nomor tiket
+
+| Anda ketik | Hasil |
+|----------|--------|
+| `INC-20250101-1` | Detail baris tiket customer (jika ada) |
+| `TT2025-1234` | Detail tiket vendor (jika ada) |
+
+## Tips singkat
+
+- Sebut **minggu** jelas: `W49`, `week 49`, atau `minggu 49`.
+- Untuk data **tahun lalu**, selalu tambahkan **tahun**.
+- Untuk **grafik**, sertakan **rentang minggu** (minimal dua minggu atau format W36–W49).
+- Gunakan **nama vendor resmi** atau ejaan yang dekat; sistem mencocokkan ke label di file.
+- Setelah **ganti file Excel**, riwayat chat direset—unggah ulang lalu tanya lagi.
+
+## Kesalahan umum
+
+| Masalah | Solusi |
+|---------|--------|
+| "Belum ada data" | Unggah file `.xlsx` di samping atau letakkan file default di folder aplikasi |
+| Angka terasa "gabungan tahun" | Pastikan Anda tidak lupa menulis `tahun 2025` jika yang dimaksud bukan tahun berjalan |
+| Grafik tidak muncul | Pastikan ada kata **grafik** / **trend** dan rentang minggu (W36–W49) |
+| Pertanyaan di luar pola | Ulangi dengan kata kunci: jumlah, vendor, W49, compliance, MTTR, nomor tiket; atau hubungi TI untuk OpenAI |
+| SLA aneh | Pastikan kolom status SLA di Excel sudah standar (Meet / Exceed); loader menormalkan label umum |
+
+## Butuh detail teknis?
+
+Untuk instalasi, variabel lingkungan, dan penjelasan engine: [USER_GUIDE.md](USER_GUIDE.md) (lebih teknis).  
+Lembar contoh cepat: [QUICK_REFERENCE.md](QUICK_REFERENCE.md).

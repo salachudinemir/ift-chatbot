@@ -13,6 +13,8 @@ flowchart LR
   subgraph core [Application core]
     R[router.answer]
     E[engine.answer]
+    C[charts.try_chart_answer]
+    Y[year_scope]
     Q[run_query]
   end
   subgraph data [Data]
@@ -27,6 +29,10 @@ flowchart LR
   APP --> DF
   APP --> R
   R --> E
+  E --> C
+  E --> Y
+  C --> Y
+  C --> Q
   E --> Q
   DF --> Q
   R -->|no local match| OAI
@@ -39,7 +45,9 @@ flowchart LR
 |-------|---------|------|
 | UI | `app.py` | Upload, default file, chat history, sidebar catalog |
 | Router | `src/router.py` | Local-first dispatch; guarded LLM fallback |
-| NL patterns | `src/engine.py` | Regex and keyword mapping → query `spec` |
+| NL patterns | `src/engine.py` | Regex and keyword mapping → query `spec` or chart dispatch |
+| Year scope | `src/year_scope.py` | Default `Year=date.today().year` when omitted (all aggregates; see SRS FR-E15, FR-R07) |
+| Charts | `src/charts.py`, `src/chart_response.py` | Week-range ticket/compliance trends → matplotlib figure + summary |
 | Query | `src/query.py` | Whitelist filters and aggregations |
 | Schema | `src/schema.py` | Single source of allowed columns/ops |
 | Load | `src/load.py` | Ingestion and cleansing |
@@ -82,6 +90,13 @@ Mean MTTR:
 1. `filters` = scope (week, year, vendor, …) → `agg` count → denominator
 2. Same filters + `SLA_Status` eq `Meet SLA` → `agg` count → numerator
 3. `pct = round(numer / denom * 100, 1)`; scope string from `_compliance_scope` (Week, Tahun, Bulan, other filters)
+
+**Week-range charts (`charts.try_chart_answer`):**
+
+1. Parse chart kind (ticket trend vs compliance trend) and week range (`W36–W49`, `sampai`, etc.).
+2. Build scope filters via `engine._filters(..., include_single_week=False)` + **`apply_default_year_filters`** (never mix 2025/2026 unless user named a year).
+3. For each week in range: `run_query` count (ticket bar) or meet/total % (compliance line).
+4. Return `ChartResponse(summary, Figure)` → `app.py` uses `st.markdown` + `st.pyplot`.
 
 ## 3. Future voice layer (high level)
 

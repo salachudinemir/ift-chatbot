@@ -72,7 +72,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-E03 | Month tokens (ID/EN) → `Month` filter; 4-digit year → `Year` filter. |
 | FR-E04 | Substring / alias / fuzzy match for Vendor, Zone, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame; explicit `region`/`zone`/`circle` prefixes; `Region Jawa` → Zone Java. |
 | FR-E16 | After `vendor`, parse multiple vendor names separated by `dan` / `and` / comma; resolve each (prefix/partial/fuzzy); filter with `Vendor` op `in`; shared helper for count and compliance; combined answer + optional per-vendor breakdown when two or more named. | Implemented (`_vendor_filter_specs`) |
-| FR-E15 | **Default year (all local intents):** If the user does **not** explicitly name a year (`20xx`, `tahun 20xx`, `year 20xx`), add `Year=date.today().year` for count, Top N, mean MTTR, compliance, geo/vendor/week/month filters, and global totals. Skip when `Year` column missing; skip for ticket-ID lookup. Show `Tahun yyyy` in scope labels. Clear message when current year has no rows in scope. |
+| FR-E15 | **Default calendar year (all local intents):** If the user does **not** explicitly name a year (`20xx`, `tahun 20xx`, `year 20xx`), add `Year=date.today().year` before aggregation for count, Top N, mean MTTR, compliance, **week-range charts**, geo/vendor/week/month filters, and global totals. Never mix multiple years in one answer unless the user named a year. Implemented in `src/year_scope.py` (`apply_default_year_filters`). Skip when `Year` column missing; skip for ticket-ID lookup. Show `Tahun yyyy` in scope labels and chart captions. Clear message when current year has no rows in scope. **All new local features MUST reuse this helper** — see also FR-R07. |
 | FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
 | FR-E06 | Group-by hints: vendor, region, circle, category, root cause, month, week. |
 | FR-E07 | MTTR mean when question mentions rata/average/mttr and `mttr` in text. |
@@ -89,6 +89,16 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-E13 | Reply includes scope label: `Week {Wnn}`, `Tahun {yyyy}`, `Bulan {Mon}`, plus other active filters (vendor, region, …). | Implemented (`_compliance_scope`) |
 | FR-E14 | When user specifies a calendar year (`20xx`), add `Year` filter together with week/month/vendor filters; required because duplicate `Week` values exist across years (e.g. 2025 and 2026). | Implemented (`_filters`) |
 
+**Week-range charts (local engine, `src/charts.py`):**
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| FR-E17 | Recognize chart intents: `grafik` / `chart` / `graph` / `plot`, `ticket trend` / `grafik trend tiket`, `MTTR compliance` trend / `compliance trend`, with week range `W36-W49`, `W36 sampai W49`, or two+ week tokens. | Implemented |
+| FR-E18 | **Ticket trend:** per Week in range, `run_query` count with scope filters + `Year` (FR-E15) + optional vendors (same multi-vendor parsing as counts); vertical bar chart, value labels, title `Ticket Trend W{n} - W{m}`. | Implemented |
+| FR-E19 | **Compliance trend:** per Week, meet SLA count ÷ total × 100 (FR-E10/11); line chart with point labels, dashed red **95%** reference line labeled `Reference 95%`, title `MTTR Compliance W{n} - W{m}`. | Implemented |
+| FR-E20 | Chart path MUST NOT use LLM; return `ChartResponse` (summary text + matplotlib `Figure`); `app.py` renders via `st.pyplot`. Short text summary includes week span, **`Tahun yyyy`**, vendors when filtered. | Implemented |
+| FR-E21 | Week list sorted numerically; single-week `Week` eq filter from NL parser disabled for charts (`include_single_week=False`) so range is not collapsed to one week. | Implemented |
+
 ### 3.5 Router (`router.py`)
 
 | ID | Requirement |
@@ -99,7 +109,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-R04 | System prompt: every number must come from tool; do not invent data. |
 | FR-R05 | If model returns no tool calls, return safe message without fabricated metrics. |
 | FR-R06 | Load env via `python-dotenv` (`.env` not committed). |
-| FR-R07 | Before each `query_rows` execution, if the user did not name a year, inject `Year=date.today().year` into tool `filters` (same rules as FR-E15); skip for ticket-ID-only lookups; return tool error JSON when current year has no rows in scope. |
+| FR-R07 | Before each `query_rows` execution, if the user did not name a year, inject `Year=date.today().year` into tool `filters` via `year_scope.apply_default_year_to_spec` (**same rules as FR-E15**, including charts and any future aggregates). Skip for ticket-ID-only lookups; return tool error JSON when current year has no rows in scope. |
 
 ### 3.6 Application (`app.py`)
 
@@ -110,14 +120,16 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-A03 | Sidebar uploader + row count + column catalog. |
 | FR-A04 | Chat input; example pills when no messages and data loaded. |
 | FR-A05 | Warn if user sends message without data. |
+| FR-A06 | When `router.answer` returns `ChartResponse`, render `summary` as markdown and `figure` with `st.pyplot`; persist both in session message history for scroll-back. |
 
 ## 4. Data rules
 
 1. **Numbers from query only** on all answer paths that report metrics (local and LLM-after-tool).
 2. **SLA / MTTR compliance %:** numerator = count where `SLA_Status` is `Meet SLA`; denominator = count in scope after all filters (week, year, vendor, …); exclude no rows from denominator unless product adds explicit exclude rules (e.g. `Exclude_MTTR`) in a future version.
 3. **Week format** in cleaned data: `W01` … `W52` style strings as in source tracker.
-4. **Year format:** integer column; sample tracker contains **2025** and **2026**.
-5. **MTTR_Hours** is the canonical measure for mean MTTR questions (derived from `MTTR_NSA` in Excel).
+4. **Year format:** integer column; sample tracker contains **2025** and **2026**. Duplicate `Week` labels across years require FR-E15 / FR-R07 whenever year is omitted.
+5. **Default year module:** `src/year_scope.py` is the only place that decides implicit `Year`; do not duplicate logic in new modules.
+6. **MTTR_Hours** is the canonical measure for mean MTTR questions (derived from `MTTR_NSA` in Excel).
 
 ## 5. Non-functional requirements
 
@@ -129,7 +141,16 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | NFR-04 | i18n | Replies follow user language on LLM path; local messages mixed ID/EN as implemented. |
 | NFR-05 | Portability | Python 3.11+; dependencies in `requirements.txt`. |
 
-## 6. External interfaces
+## 6. User documentation (deliverables)
+
+| Document | Audience | Content |
+|----------|----------|---------|
+| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | Plain-language guide: scope, year rule, examples, charts, vendors |
+| `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet |
+| `docs/USER_GUIDE.md` | Admins / developers | Install, env, engine and year-scope technical detail |
+| PRD §4.3.1 / USER_GUIDE | Product + engineering | Default calendar year and chart capabilities (source of truth) |
+
+## 7. External interfaces
 
 | Interface | Protocol |
 |-----------|----------|
@@ -138,13 +159,16 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | Excel | File upload bytes or path to local `.xlsx` |
 | PostgreSQL | **Future** — not implemented in v1 |
 
-## 7. Traceability matrix (modules)
+## 8. Traceability matrix (modules)
 
 | Module | FR IDs |
 |--------|--------|
 | load.py | FR-L01–L07 |
 | schema.py | FR-S01–S07 |
 | query.py | FR-Q01–Q05 |
-| engine.py | FR-E01–E14 (incl. compliance) |
-| router.py | FR-R01–R06 |
-| app.py | FR-A01–A05 |
+| year_scope.py | FR-E15, FR-R07 |
+| engine.py | FR-E01–E16, compliance, chart dispatch |
+| charts.py | FR-E17–E21 |
+| chart_response.py | FR-E20 |
+| router.py | FR-R01–R07 |
+| app.py | FR-A01–A06 |

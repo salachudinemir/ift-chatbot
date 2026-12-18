@@ -57,6 +57,17 @@ Manual filtering is slow and error-prone; generic chatbots invent numbers. This 
 | **MTTR compliance %** | Local rule engine: Meet SLA ÷ tickets in scope; filters week, **year** (`2025` / `2026`), month, vendor, region, etc. |
 | Ticket lookup | Patterns `INC-########-#` or `TT####-#` against customer/vendor ticket columns |
 | Column catalog | Sidebar shows allowed column names and dtypes for the loaded file |
+| **Week-range charts (chat)** | Local matplotlib charts: **ticket trend** (bar, counts per Week) and **MTTR compliance trend** (line, % per Week, dashed **95%** reference). Week range e.g. `W36–W49`; optional vendor filters; numbers from `run_query` only. |
+
+### 4.3.1 Default calendar year (all features)
+
+**Single rule for product and engineering:** If the user does **not** name a calendar year (`20xx`, `tahun 20xx`, `year 20xx`), every metric path—counts, Top N, MTTR mean, compliance %, multi-vendor breakdowns, **charts**, and LLM `query_rows`—scopes data to **`Year = date.today().year` only** (server clock). The assistant **must not** mix years (e.g. 2025 + 2026) in one answer.
+
+- **Implementation:** `src/year_scope.py` (`apply_default_year_filters`, `apply_default_year_to_spec`, `question_has_explicit_year`).
+- **Requirements:** SRS **FR-E15** (local engine), **FR-R07** (LLM tool path).
+- **Exceptions:** Ticket lookup by `INC-…` / `TT…` (no year filter). Skip when the workbook has no `Year` column.
+- **UX:** Replies and chart captions show **`Tahun yyyy`**. Historical analysis requires an explicit year (e.g. `tahun 2025`, `W49 tahun 2025`).
+- **New features:** Any future capability that aggregates tickets MUST call the same year helpers before `run_query`; do not re-document ad hoc per feature.
 
 ### 4.4 MTTR compliance (product definition)
 
@@ -69,7 +80,7 @@ Compliance % = (count of tickets where SLA_Status = "Meet SLA") / (total tickets
 - **Scope** is defined by the user’s question (e.g. all data, a specific **Week** such as `W49`, **Year** such as `2026`, **Vendor**, **Month**).
 - The same **Week** label can appear in more than one **Year** (e.g. W49 in 2025 and W49 in 2026). If the user says `tahun 2026`, **Year must be applied** so counts are not merged across years.
 - Raw workbook values for SLA are **normalized on load** to `Meet SLA` or `Exceed SLA` where recognized (see `load.py`).
-- **Local phrases (no OpenAI required):** questions mentioning `compliance`, `kepatuhan`, `meet sla`, or `sla` + `persen` / `%` trigger `_compliance` in `engine.py` (two `run_query` counts).
+- **Local phrases (no OpenAI required):** questions mentioning `compliance`, `kepatuhan`, `meet sla`, or `sla` + `persen` / `%` trigger `_compliance` in `engine.py` (two `run_query` counts). Week-range **compliance trend charts** use the same meet/total rule per Week (see USER_GUIDE chart examples).
 - **Answer format:** scope is visible in the reply, e.g. `MTTR Compliance Week W49, Tahun 2026: 95.2% (296/311 tiket Meet SLA)`.
 
 ## 5. Future scope (roadmap)

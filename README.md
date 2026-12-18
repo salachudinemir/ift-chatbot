@@ -4,14 +4,21 @@ Natural-language chat over **IFT master tracker** incident data (Excel today; Po
 
 **Repository:** [github.com/salachudinemir/ift-chatbot](https://github.com/salachudinemir/ift-chatbot)
 
+### Panduan untuk semua user
+
+**[docs/PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md)** — cara pakai chat, aturan tahun, contoh pertanyaan, grafik (Bahasa Indonesia, non-teknis).  
+Cheat sheet: [docs/QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md).
+
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
+| [docs/PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md) | **Panduan utama** untuk operator, vendor, analyst |
+| [docs/QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md) | Referensi cepat satu halaman |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Instalasi lokal, env vars, detail teknis engine |
 | [docs/PRD.md](docs/PRD.md) | Product requirements (text chat now, voice + DB future) |
 | [docs/SRS.md](docs/SRS.md) | Software requirements and module traceability |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Current design and future voice/data layers |
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Run locally, env vars, example questions |
 | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | Tracker columns and SLA/MTTR rules |
 
 ## Quick start
@@ -44,6 +51,8 @@ src/
   schema.py         # Column / agg whitelist
   query.py          # Filter & aggregate runner
   engine.py         # Local NL patterns
+  charts.py         # Week-range ticket/compliance charts
+  year_scope.py     # Default calendar year when omitted
   router.py         # Local first, then LLM
 docs/               # PRD, SRS, architecture, guides
 ```
