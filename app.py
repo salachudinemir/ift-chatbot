@@ -1,5 +1,6 @@
 """Upload a tracker workbook and ask questions about its rows."""
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -16,8 +17,19 @@ st.caption("All metrics and incident statistics provided by this assistant are d
 DEFAULT_FILE = Path(__file__).with_name("Master_Tracker_Analysis.xlsx")
 
 
+_LOOKUP_HEADER_RE = re.compile(r"^Ditemukan \d+ (?:Ticket|Tiket) untuk ")
+
+
+def _is_lookup_reply(text: str) -> bool:
+    first_line = text.split("\n", 1)[0]
+    return bool(_LOOKUP_HEADER_RE.match(first_line))
+
+
 def _assistant_text_markdown(text: str) -> str:
-    """Streamlit markdown collapses single newlines; use hard breaks for lookup-style replies."""
+    """Streamlit markdown collapses single newlines; use hard breaks for multiline replies."""
+    if _is_lookup_reply(text):
+        lines = [line for line in text.splitlines() if line.strip()]
+        return "\n".join(f"{line}  " for line in lines)
     return "\n".join(f"{line}  " if line else "" for line in text.splitlines())
 
 

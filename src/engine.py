@@ -299,9 +299,9 @@ def _lookup(frame: pd.DataFrame, ticket: str) -> str:
     count = result["row_count"]
     noun = "Ticket" if count == 1 else "Tiket"
     parts = [f"Ditemukan {count} {noun} untuk {ticket}:"]
-    blocks = ["\n\n".join(_lookup_field_lines(row)) for row in result["records"]]
-    parts.append("\n\n".join(block for block in blocks if block))
-    return "\n\n".join(parts)
+    blocks = ["\n".join(_lookup_field_lines(row)) for row in result["records"]]
+    parts.append("\n".join(block for block in blocks if block))
+    return "\n".join(parts)
 
 
 def _filters(
