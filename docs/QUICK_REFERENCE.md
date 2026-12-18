@@ -22,19 +22,25 @@ Multi-vendor: `untuk Famika dan Sentratel` · koma · `dan` / `and`
 
 ---
 
-## Contoh chat (copy-paste)
+## Contoh perintah resmi (copy-paste)
 
 ```
 Berapa jumlah tiket?
 Berapa jumlah tiket W49
+Berapa jumlah tiket di W49 untuk Famika Mandau dan Sentratel?
 Top 5 vendor terbanyak
 Berapa MTTR compliance di W49?
-Berapa total TT di W49 untuk Famika dan Sentratel
+Berapa MTTR compliance di W49 untuk Famika Mandau dan Sentratel?
 Grafik trend tiket W36 sampai W49
+Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel
 Grafik MTTR compliance W36 sampai W49
+Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
 MTTR compliance W49 tahun 2025
-INC-20250101-1
+MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
+INC-20261203-00004272
 ```
+
+¹ Tanpa tahun → tahun berjalan (**2026**). ² **Famika Mandau** = Famika + Mandau. ³ Baris terakhir = lookup tiket.
 
 ---
 

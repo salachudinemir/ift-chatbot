@@ -41,6 +41,34 @@ Di jawaban dan grafik, Anda akan melihat keterangan **`Tahun yyyy`** agar scope 
 **Kapan harus menulis tahun lama?**  
 Saat Anda ingin laporan **2025** atau tahun sebelumnya, selalu sertakan: `tahun 2025`, `W49 tahun 2025`, dan sejenisnya.
 
+## Contoh perintah resmi
+
+Daftar perintah uji dan referensi standar (salin-tempel ke kotak chat):
+
+```
+Berapa jumlah tiket?
+Berapa jumlah tiket W49
+Berapa jumlah tiket di W49 untuk Famika Mandau dan Sentratel?
+Top 5 vendor terbanyak
+Berapa MTTR compliance di W49?
+Berapa MTTR compliance di W49 untuk Famika Mandau dan Sentratel?
+Grafik trend tiket W36 sampai W49
+Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel
+Grafik MTTR compliance W36 sampai W49
+Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
+MTTR compliance W49 tahun 2025
+MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
+INC-20261203-00004272
+```
+
+| Catatan | Arti |
+|--------|------|
+| Tanpa tahun | Scope **tahun berjalan** (mis. **2026** pada server saat ini). |
+| **Famika Mandau** | Dua vendor sekaligus: **Famika** dan **Mandau** (bukan satu nama vendor). |
+| Baris terakhir (`INC-…`) | **Lookup tiket** — cari di seluruh file, tanpa filter tahun otomatis. |
+
+Penjelasan per kategori: bagian di bawah.
+
 ## Contoh pertanyaan
 
 ### Jumlah tiket & filter umum

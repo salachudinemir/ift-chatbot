@@ -152,9 +152,10 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 
 | Document | Audience | Content |
 |----------|----------|---------|
-| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | Plain-language guide: scope, year rule, examples, charts, vendors |
-| `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet |
-| `docs/USER_GUIDE.md` | Admins / developers | Install, env, engine and year-scope technical detail |
+| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | Plain-language guide: scope, year rule, **Contoh perintah resmi**, charts, vendors |
+| `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
+| `docs/USER_GUIDE.md` | Admins / developers | Install, env, canonical commands, engine and year-scope technical detail |
+| SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
 | PRD §4.3.1 / USER_GUIDE | Product + engineering | Default calendar year and chart capabilities (source of truth) |
 
 ## 7. External interfaces
@@ -179,3 +180,31 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | chart_response.py | FR-E20 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
+
+## Appendix A — Contoh perintah resmi (acceptance examples)
+
+Canonical user commands for validation, demos, and documentation. Unless a row names a year or is ticket lookup, **FR-E15** applies (current calendar year only, e.g. 2026).
+
+| # | Example command | Primary FR |
+|---|-----------------|------------|
+| 1 | `Berapa jumlah tiket?` | FR-E15, FR-E09 (global count) |
+| 2 | `Berapa jumlah tiket W49` | FR-E02, FR-E15 |
+| 3 | `Berapa jumlah tiket di W49 untuk Famika Mandau dan Sentratel?` | FR-E02, FR-E16, FR-E15 |
+| 4 | `Top 5 vendor terbanyak` | FR-E05, FR-E06, FR-E15 |
+| 5 | `Berapa MTTR compliance di W49?` | FR-E10–E14, FR-E02, FR-E15 |
+| 6 | `Berapa MTTR compliance di W49 untuk Famika Mandau dan Sentratel?` | FR-E10–E14, FR-E16 |
+| 7 | `Grafik trend tiket W36 sampai W49` | FR-E17, FR-E18, FR-E15 |
+| 8 | `Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel` | FR-E17, FR-E18, FR-E16 |
+| 9 | `Grafik MTTR compliance W36 sampai W49` | FR-E17, FR-E19, FR-E10–E11 |
+| 10 | `Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel` | FR-E17, FR-E19, FR-E16 |
+| 11 | `MTTR compliance W49 tahun 2025` | FR-E14, FR-E10–E14 |
+| 12 | `MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel` | FR-E14, FR-E16 |
+| 13 | `INC-20261203-00004272` | FR-E01, FR-E22, FR-E23 (no FR-E15) |
+
+**Notes:**
+
+- Omitting year → **current calendar year** only (FR-E15, FR-R07).
+- **Famika Mandau** in one phrase → vendors **Famika** and **Mandau** (FR-E16).
+- Row 13 is **ticket lookup** by `CUST_TT_Number`; searches full loaded workbook.
+
+User docs: `docs/PANDUAN_PENGGUNA.md` (§ Contoh perintah resmi), `docs/QUICK_REFERENCE.md`, `docs/USER_GUIDE.md`.
