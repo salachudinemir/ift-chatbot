@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-import re
-
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.figure import Figure
 
+from src.chart_period import (
+    ChartPeriod,
+    apply_month_scope_filters,
+    period_scope_suffix,
+    resolve_chart_period,
+)
 from src.chart_response import ChartResponse
 from src.engine import _filters, _normalize, _scope_label, _vendor_in_values
 from src.link_avail import (
@@ -21,12 +25,6 @@ from src.query import QueryError, run_query
 from src.mttr_sa_nsa import mttr_duration_chart, parse_mttr_duration_chart_kind
 from src.year_scope import apply_default_year_filters
 
-WEEK_RANGE_RE = re.compile(
-    r"\b(?:w|week)\s*0*(\d{1,2})\s*(?:-|–|—|sampai|s/d|sd|to)\s*(?:w|week)?\s*0*(\d{1,2})\b",
-    re.IGNORECASE,
-)
-WEEK_TOKEN_RE = re.compile(r"\b(?:w|week)\s*0*(\d{1,2})\b", re.IGNORECASE)
-
 CHART_HINTS = ("grafik", "chart", "graph", "plot")
 TICKET_TREND_HINTS = ("trend", "tren")
 TICKET_COUNT_HINTS = ("tiket", "ticket", "tt")
@@ -39,33 +37,39 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
     if not question or not _wants_chart(question):
         return None
 
-    weeks = _parse_week_range(question)
-    if not weeks:
-        return (
-            "Untuk grafik, sebutkan rentang minggu, mis. W36 sampai W49 atau W36-W49."
-        )
-
     chart_kind = _chart_kind(question)
     if chart_kind is None:
         return (
-            "Jenis grafik tidak jelas. Contoh: grafik trend tiket W36-W49, "
-            "grafik MTTR compliance W36 sampai W49, grafik MTTR SA & NSA W40-W49, "
+            "Jenis grafik tidak jelas. Contoh: grafik trend tiket W36-W49 atau Jul-Nov, "
+            "grafik MTTR compliance W36 sampai W49, grafik MTTR SA & NSA Jul - Nov, "
             "atau grafik trend link availability W36 sampai W49 Java."
         )
 
     base_filters, year_notice = apply_default_year_filters(
-        frame, question, _filters(frame, question, include_single_week=False)
+        frame,
+        question,
+        _filters(frame, question, include_single_week=False, include_single_month=False),
     )
     if year_notice:
         return year_notice
 
+    period_resolved = resolve_chart_period(
+        frame, question, base_filters, chart_kind=chart_kind
+    )
+    if isinstance(period_resolved, str):
+        return period_resolved
+    period: ChartPeriod = period_resolved
+    scoped_filters = apply_month_scope_filters(base_filters, period)
+
     if chart_kind == "ticket_trend":
-        return _ticket_trend_chart(frame, weeks, base_filters, question)
+        return _ticket_trend_chart(frame, period, scoped_filters)
     if chart_kind == "link_availability":
-        return _link_availability_trend_chart(frame, weeks, base_filters, question)
+        return _link_availability_trend_chart(frame, period, scoped_filters, question)
     if chart_kind in ("mttr_sa", "mttr_nsa", "mttr_sa_nsa"):
-        return mttr_duration_chart(frame, weeks, base_filters, question, chart_kind)
-    return _compliance_trend_chart(frame, weeks, base_filters, question)
+        return mttr_duration_chart(
+            frame, period, scoped_filters, question, chart_kind
+        )
+    return _compliance_trend_chart(frame, period, scoped_filters)
 
 
 def _wants_chart(question: str) -> bool:
@@ -110,61 +114,67 @@ def _chart_kind(question: str) -> str | None:
     return None
 
 
-def _parse_week_range(question: str) -> list[str] | None:
-    match = WEEK_RANGE_RE.search(question)
-    if match:
-        start, end = int(match.group(1)), int(match.group(2))
-        return _weeks_between(start, end)
-    nums = [int(m.group(1)) for m in WEEK_TOKEN_RE.finditer(question)]
-    if len(nums) >= 2:
-        return _weeks_between(min(nums), max(nums))
-    return None
-
-
-def _weeks_between(start: int, end: int) -> list[str]:
-    if start > end:
-        start, end = end, start
-    return [f"W{n:02d}" for n in range(start, end + 1)]
-
-
-def _week_title_span(weeks: list[str]) -> str:
-    def short(label: str) -> str:
-        return f"W{int(label[1:])}"
-
-    return f"{short(weeks[0])} - {short(weeks[-1])}"
-
-
 def _ticket_trend_chart(
     frame: pd.DataFrame,
-    weeks: list[str],
+    period: ChartPeriod,
     base_filters: list[dict],
-    question: str,
 ) -> ChartResponse | str:
-    counts: list[int] = []
-    for week in weeks:
-        filters = list(base_filters) + [{"column": "Week", "op": "eq", "value": week}]
+    if period.axis == "month":
         try:
-            result = run_query(frame, {"filters": filters, "agg": {"fn": "count"}})
-            counts.append(int(result["records"][0]["Ticket_Count"]))
+            labels, counts = _series_by_month(frame, base_filters, period.buckets)
         except QueryError as exc:
             return str(exc)
-
-    span = _week_title_span(weeks)
-    fig = _plot_ticket_trend(weeks, counts, span, _chart_caption(base_filters))
+        span = period.month_title_span()
+        xlab, title_span = "Month", span
+    else:
+        try:
+            labels, counts = _series_by_week(frame, base_filters, period.weeks)
+        except QueryError as exc:
+            return str(exc)
+        span = period.week_title_span()
+        xlab, title_span = "Week", span
+    fig = _plot_ticket_trend(labels, counts, title_span, _chart_caption(base_filters), xlab)
     summary = _chart_summary(
-        f"Ticket trend {span}",
+        f"Ticket trend {title_span}",
         base_filters,
-        extra=f"Total tiket di rentang: {sum(counts)}.",
+        extra=f"Total tiket di rentang: {sum(counts)}.{period_scope_suffix(period)}",
     )
     return ChartResponse(summary=summary, figure=fig)
 
 
+def _series_by_week(
+    frame: pd.DataFrame, base_filters: list[dict], weeks: list[str]
+) -> tuple[list[str], list[int]]:
+    counts: list[int] = []
+    for week in weeks:
+        filters = list(base_filters) + [{"column": "Week", "op": "eq", "value": week}]
+        result = run_query(frame, {"filters": filters, "agg": {"fn": "count"}})
+        counts.append(int(result["records"][0]["Ticket_Count"]))
+    labels = [f"W{int(w[1:])}" for w in weeks]
+    return labels, counts
+
+
+def _series_by_month(
+    frame: pd.DataFrame, base_filters: list[dict], months: list[str]
+) -> tuple[list[str], list[int]]:
+    counts: list[int] = []
+    for month in months:
+        filters = list(base_filters) + [{"column": "Month", "op": "eq", "value": month}]
+        try:
+            result = run_query(frame, {"filters": filters, "agg": {"fn": "count"}})
+        except QueryError as exc:
+            raise
+        counts.append(int(result["records"][0]["Ticket_Count"]))
+    return months, counts
+
+
 def _link_availability_trend_chart(
     frame: pd.DataFrame,
-    weeks: list[str],
+    period: ChartPeriod,
     base_filters: list[dict],
     question: str,
 ) -> ChartResponse | str:
+    weeks = period.weeks
     band = parse_link_avail_band(question)
     if band is None:
         return (
@@ -178,7 +188,7 @@ def _link_availability_trend_chart(
     pcts, link_count = computed
 
     cfg = BAND_CONFIG[band]
-    span = _week_title_span(weeks)
+    span = period.week_title_span()
     caption = _link_avail_caption(base_filters, cfg["summary_label"], link_count)
     fig = _plot_link_availability_trend(
         weeks,
@@ -194,7 +204,8 @@ def _link_availability_trend_chart(
         f"{cfg['title']} {span}",
         _link_avail_display_filters(base_filters),
         extra=f"Rata-rata availability di rentang: {avg}% "
-        f"(denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu dari data tracker).",
+        f"(denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu dari data tracker)."
+        f"{period_scope_suffix(period)}",
     )
     return ChartResponse(summary=summary, figure=fig)
 
@@ -214,50 +225,71 @@ def _link_avail_caption(base_filters: list[dict], band_label: str, link_count: i
 
 def _compliance_trend_chart(
     frame: pd.DataFrame,
-    weeks: list[str],
+    period: ChartPeriod,
     base_filters: list[dict],
-    question: str,
 ) -> ChartResponse | str:
     if "SLA_Status" not in frame.columns:
         return "Kolom SLA_Status tidak ada di file yang dimuat."
 
-    pcts: list[float] = []
     meets: list[int] = []
     totals: list[int] = []
-    for week in weeks:
-        filters = list(base_filters) + [{"column": "Week", "op": "eq", "value": week}]
-        try:
-            total = int(
-                run_query(frame, {"filters": filters, "agg": {"fn": "count"}})["records"][
-                    0
-                ]["Ticket_Count"]
-            )
-            meet = int(
-                run_query(
-                    frame,
-                    {
-                        "filters": filters
-                        + [{"column": "SLA_Status", "op": "eq", "value": "Meet SLA"}],
-                        "agg": {"fn": "count"},
-                    },
-                )["records"][0]["Ticket_Count"]
-            )
-        except QueryError as exc:
-            return str(exc)
-        totals.append(total)
-        meets.append(meet)
-        pcts.append(round(meet / total * 100, 1) if total else 0.0)
+    pcts: list[float] = []
 
-    span = _week_title_span(weeks)
-    fig = _plot_compliance_trend(weeks, pcts, span, _chart_caption(base_filters))
+    if period.axis == "month":
+        labels = list(period.buckets)
+        for month in labels:
+            filters = list(base_filters) + [{"column": "Month", "op": "eq", "value": month}]
+            try:
+                total, meet = _compliance_counts(frame, filters)
+            except QueryError as exc:
+                return str(exc)
+            totals.append(total)
+            meets.append(meet)
+            pcts.append(round(meet / total * 100, 1) if total else 0.0)
+        span = period.month_title_span()
+        xlab = "Month"
+    else:
+        labels = [f"W{int(w[1:])}" for w in period.weeks]
+        for week in period.weeks:
+            filters = list(base_filters) + [{"column": "Week", "op": "eq", "value": week}]
+            try:
+                total, meet = _compliance_counts(frame, filters)
+            except QueryError as exc:
+                return str(exc)
+            totals.append(total)
+            meets.append(meet)
+            pcts.append(round(meet / total * 100, 1) if total else 0.0)
+        span = period.week_title_span()
+        xlab = "Week"
+
+    fig = _plot_compliance_trend(labels, pcts, span, _chart_caption(base_filters), xlab)
     avg = round(sum(pcts) / len(pcts), 1) if pcts else 0.0
     summary = _chart_summary(
         f"MTTR compliance trend {span}",
         base_filters,
         extra=f"Rata-rata compliance di rentang: {avg}% "
-        f"(Meet SLA {sum(meets)}/{sum(totals)} tiket).",
+        f"(Meet SLA {sum(meets)}/{sum(totals)} tiket).{period_scope_suffix(period)}",
     )
     return ChartResponse(summary=summary, figure=fig)
+
+
+def _compliance_counts(frame: pd.DataFrame, filters: list[dict]) -> tuple[int, int]:
+    total = int(
+        run_query(frame, {"filters": filters, "agg": {"fn": "count"}})["records"][0][
+            "Ticket_Count"
+        ]
+    )
+    meet = int(
+        run_query(
+            frame,
+            {
+                "filters": filters
+                + [{"column": "SLA_Status", "op": "eq", "value": "Meet SLA"}],
+                "agg": {"fn": "count"},
+            },
+        )["records"][0]["Ticket_Count"]
+    )
+    return total, meet
 
 
 def _chart_caption(base_filters: list[dict]) -> str:
@@ -276,13 +308,12 @@ def _chart_summary(title: str, base_filters: list[dict], extra: str) -> str:
 
 
 def _plot_ticket_trend(
-    weeks: list[str], counts: list[int], span: str, caption: str
+    labels: list[str], counts: list[int], span: str, caption: str, xlab: str = "Week"
 ) -> Figure:
-    labels = [f"W{int(w[1:])}" for w in weeks]
     fig, ax = plt.subplots(figsize=(10, 5))
     bars = ax.bar(labels, counts, color="#1f77b4")
     ax.set_title(f"Ticket Trend {span}")
-    ax.set_xlabel("Week")
+    ax.set_xlabel(xlab)
     ax.set_ylabel("Total Ticket")
     ax.tick_params(axis="x", rotation=45 if len(labels) > 8 else 0)
     for bar, value in zip(bars, counts):
@@ -300,14 +331,13 @@ def _plot_ticket_trend(
 
 
 def _plot_compliance_trend(
-    weeks: list[str], pcts: list[float], span: str, caption: str
+    labels: list[str], pcts: list[float], span: str, caption: str, xlab: str = "Week"
 ) -> Figure:
-    labels = [f"W{int(w[1:])}" for w in weeks]
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.plot(labels, pcts, marker="o", color="#d62728", linewidth=2)
     ax.axhline(95, color="#d62728", linestyle="--", linewidth=1.5, label="Reference 95%")
     ax.set_title(f"MTTR Compliance {span}")
-    ax.set_xlabel("Week")
+    ax.set_xlabel(xlab)
     ax.set_ylabel("Compliance %")
     y_min = max(82, min(pcts) - 2) if pcts else 82
     y_max = min(98, max(pcts) + 2) if pcts else 98

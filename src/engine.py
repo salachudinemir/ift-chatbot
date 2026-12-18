@@ -193,19 +193,51 @@ def _compliance(frame: pd.DataFrame, filters: list[dict]) -> str:
     return "\n".join(lines)
 
 
+_MONTH_SCOPE_ORDER = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
+def _month_scope_label(month_filter: dict) -> str:
+    op = month_filter.get("op")
+    value = month_filter.get("value")
+    if op == "in" and isinstance(value, list) and value:
+        idx = {name: i for i, name in enumerate(_MONTH_SCOPE_ORDER)}
+        ordered = sorted((str(v) for v in value), key=lambda m: idx.get(m, 99))
+        if len(ordered) == 1:
+            return ordered[0]
+        return f"{ordered[0]} - {ordered[-1]}"
+    if value is not None:
+        return str(value)
+    return ""
+
+
 def _compliance_scope(filters: list[dict]) -> str:
     if not filters:
         return ""
     parts: list[str] = []
     week = next((f["value"] for f in filters if f.get("column") == "Week"), None)
     year = next((f["value"] for f in filters if f.get("column") == "Year"), None)
-    month = next((f["value"] for f in filters if f.get("column") == "Month"), None)
+    month_filter = next((f for f in filters if f.get("column") == "Month"), None)
     if week:
         parts.append(f"Week {week}")
     if year is not None:
         parts.append(f"Tahun {year}")
-    if month:
-        parts.append(f"Bulan {month}")
+    if month_filter:
+        label = _month_scope_label(month_filter)
+        if label:
+            parts.append(f"Bulan {label}")
     for item in filters:
         col = item.get("column")
         if col in ("Week", "Year", "Month"):
@@ -311,7 +343,11 @@ def _lookup(frame: pd.DataFrame, ticket: str) -> str:
 
 
 def _filters(
-    frame: pd.DataFrame, question: str, *, include_single_week: bool = True
+    frame: pd.DataFrame,
+    question: str,
+    *,
+    include_single_week: bool = True,
+    include_single_month: bool = True,
 ) -> list[dict]:
     filters: list[dict] = []
     if include_single_week:
@@ -320,10 +356,11 @@ def _filters(
             filters.append(
                 {"column": "Week", "op": "eq", "value": f"W{int(week.group(1)):02d}"}
             )
-    for token, month in MONTHS.items():
-        if re.search(rf"\b{re.escape(token)}\b", question):
-            filters.append({"column": "Month", "op": "eq", "value": month})
-            break
+    if include_single_month:
+        for token, month in MONTHS.items():
+            if re.search(rf"\b{re.escape(token)}\b", question):
+                filters.append({"column": "Month", "op": "eq", "value": month})
+                break
     year = re.search(r"\b(20\d{2})\b", question)
     if year and "Year" in frame.columns:
         filters.append({"column": "Year", "op": "eq", "value": int(year.group(1))})

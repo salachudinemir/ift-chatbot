@@ -14,7 +14,7 @@ Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
 - **Kepatuhan MTTR** (persentase tiket yang **Meet SLA**)
 - **Rata-rata durasi MTTR SA** (kolom `MTTR_SA`, acuan **4:00**) dan **MTTR NSA** (kolom `MTTR_NSA`, acuan **8:00**) — **terpisah**, tidak dicampur lewat filter `NSA_SA`
 - **Detail satu tiket** jika Anda tahu nomornya (`INC-…` atau `TT…`)
-- **Grafik trend** jumlah tiket atau kepatuhan MTTR per minggu (rentang minggu, mis. W36–W49)
+- **Grafik trend** jumlah tiket atau kepatuhan MTTR per **minggu** (rentang `W36–W49`) atau per **bulan** (rentang `Jul–Nov`, kolom `Month` di Excel)
 
 Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, aplikasi bisa meminta bantuan model—tetap **hanya dengan data dari file Anda**.
 
@@ -40,6 +40,30 @@ Di jawaban dan grafik, Anda akan melihat keterangan **`Tahun yyyy`** agar scope 
 
 **Kapan harus menulis tahun lama?**  
 Saat Anda ingin laporan **2025** atau tahun sebelumnya, selalu sertakan: `tahun 2025`, `W49 tahun 2025`, dan sejenisnya.
+
+## Minggu dan bulan (kolom Week / Month)
+
+Data tracker punya kolom **`Week`** (mis. `W49`) dan **`Month`** (singkatan Inggris tiga huruf: `Jan` … `Dec`). Hampir semua pertanyaan yang memakai **minggu** punya padanan **bulan**:
+
+| Anda maksud | Tulis minggu (contoh) | Tulis bulan (contoh setara) |
+|-------------|------------------------|-----------------------------|
+| Satu periode | `W49`, `week 49`, `minggu 49` | `November`, `Nov`, `bulan 11` |
+| Rentang | `W36 sampai W49`, `W36-W49`, `w36 w49` | `Jul - Nov`, `Juli sampai November`, `bulan 7-11` |
+| Riwayat tahun lama | `W49 tahun 2025` | `MTTR compliance November tahun 2025` |
+
+**Cara sistem membaca nama bulan:** `Jan`/`Januari`/`January`, `Jul`/`Juli`/`July`, `Nov`/`November`, `Agu`/`Agustus`, `Mei`, `Okt`/`Oktober`, `Des`/`Desember`, dan angka `bulan 7` … `bulan 12`.
+
+| Fitur | Filter teks (minggu **atau** bulan) | Grafik — sumbu waktu |
+|-------|-------------------------------------|----------------------|
+| Jumlah tiket, Top N | Ya | — |
+| Kepatuhan MTTR % (teks) | Ya | — |
+| Rata-rata MTTR SA / NSA (teks) | Ya (satu minggu **atau** satu bulan) | — |
+| Grafik **trend tiket** | Ya | Rentang **minggu** → batang per minggu; rentang **bulan** → batang per bulan (`Jul` … `Nov`) |
+| Grafik **kepatuhan MTTR %** | Ya | Sama: per minggu atau per bulan |
+| Grafik **link availability** | Ya | Selalu **per minggu**; jika Anda tulis rentang bulan, sistem memilih minggu yang ada di data untuk bulan itu dan menulis **`minggu W26 - W48`** (contoh) di ringkasan |
+| Grafik **MTTR SA / NSA / keduanya** | Ya | Selalu **per minggu**; rentang bulan → minggu turunan + ringkasan **`Bulan Jul - Nov, minggu W26 - W48`** |
+
+Grafik berbasis minggu **selalu** menyebut rentang minggu di judul/ringkasan (`W40 - W49` atau `W26 - W48`). Jika Anda memulai dari bulan, rentang bulan juga disebut.
 
 ## Contoh perintah resmi
 
@@ -70,6 +94,19 @@ Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
 INC-20261203-00004272
 ```
 
+**Setara bulan** (copy-paste untuk latihan rentang `Month`):
+
+```
+Berapa jumlah tiket November
+Berapa jumlah tiket Jul - Nov untuk Famika Mandau dan Sentratel
+Berapa MTTR compliance November
+Berapa MTTR compliance Jul - Nov untuk Famika Mandau dan Sentratel
+Grafik trend tiket Jul - Nov
+Grafik MTTR compliance Jul - Nov
+Grafik trend link availability Jul - Nov Java
+Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel
+```
+
 ### Catatan singkat per kategori
 
 | Kategori | Perintah (urut di atas) | Catatan |
@@ -81,6 +118,7 @@ INC-20261203-00004272
 | **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. |
 | **Grafik MTTR SA / NSA (jam)** | 17–19 | Rata-rata jam per minggu dari kolom `MTTR_SA` / `MTTR_NSA` **hanya tiket dengan nilai &gt; 0** (bukan filter `NSA_SA`); oranye SA, biru NSA; acuan **4:00** / **8:00**. |
 | **Lookup tiket** | 20 | `INC-…` / `TT…` — cari **seluruh file**, tanpa filter tahun otomatis. |
+| **Setara bulan** (blok di atas) | — | Filter `Month`; grafik tiket/compliance **per bulan**; MTTR & link availability **per minggu** dengan minggu turunan + teks `Bulan …, minggu W…`. |
 
 | Aturan umum | Arti |
 |-------------|------|
@@ -98,11 +136,15 @@ Penjelasan lebih rinci per topik: bagian di bawah.
 |-------------------|-------------------|
 | `Berapa jumlah tiket?` | Total tiket **tahun berjalan** |
 | `Berapa jumlah tiket week 49?` / `W49` | Tiket minggu W49, **tahun berjalan** |
+| `Berapa jumlah tiket November` / `Nov` / `bulan 11` | Tiket bulan **Nov**, **tahun berjalan** |
+| `Berapa jumlah tiket Jul - Nov` | Tiket bulan **Jul** sampai **Nov** (inklusif), tahun berjalan |
 | `Jumlah tiket zone Java` | Filter zona Java, tahun berjalan |
 | `Top 5 vendor terbanyak` | 5 vendor dengan tiket terbanyak, tahun berjalan |
 | `Berapa MTTR NSA di W43?` | Rata-rata **MTTR_NSA** hanya tiket W43 dengan nilai **&gt; 0** (tanpa filter `NSA_SA`); jawaban menyebut `dari N tiket` = pembagian rata-rata |
 | `Berapa MTTR SA di W43?` | Rata-rata **MTTR_SA** hanya tiket dengan **MTTR_SA &gt; 0** (bisa jauh lebih sedikit dari total tiket minggu itu) |
 | `Rata-rata MTTR NSA untuk Famika di W43` | MTTR NSA + filter vendor |
+| `Berapa MTTR NSA di November?` | Rata-rata MTTR NSA seluruh tiket **bulan Nov** (nilai &gt; 0), tahun berjalan |
+| `Berapa MTTR SA dan NSA di Jul - Nov` | Dua baris metrik untuk rentang bulan |
 
 ### Rata-rata durasi MTTR SA / NSA (jam)
 
@@ -185,6 +227,18 @@ Contoh nilai per minggu pada batang (scope sama): **W40** 4:58 (286 tiket), **W4
 
 Grafik ini **bukan** kepatuhan MTTR % — hanya rata-rata **durasi** dari kolom Excel, terpisah per metrik.
 
+#### 6. `Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel`
+
+Padanan **bulan** dari contoh minggu #5. Sumbu X tetap **minggu**; sistem mengambil semua minggu yang punya baris di **Jul–Nov** (tahun berjalan), lalu menulis rentang minggu di ringkasan.
+
+**Teks ringkasan (caption) di panel chat (contoh data 2026):**
+
+```
+**MTTR SA & NSA Jul - Nov (W26 - W48) trend** Tahun 2026, Bulan Jul - Nov, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20; MTTR_NSA: 5:08 (jumlah tiket dengan nilai > 0 per minggu: …; mean per minggu dari kolom Excel). (Bulan Jul - Nov, minggu W26 - W48)
+```
+
+Angka `W26 - W48` mengikuti **data Anda** (bukan kalender tetap). Tulis `tahun 2025` jika scope bukan tahun berjalan.
+
 ### Kepatuhan MTTR (Meet SLA)
 
 **Kepatuhan** = (tiket dengan status **Meet SLA**) ÷ (semua tiket dalam scope) × 100%.
@@ -194,6 +248,8 @@ Grafik ini **bukan** kepatuhan MTTR % — hanya rata-rata **durasi** dari kolom 
 | `Berapa MTTR compliance di W49?` | Minggu W49, **tahun berjalan** |
 | `MTTR compliance W49 tahun 2025` | W49, **hanya 2025** |
 | `Compliance W49 untuk Famika dan Sentratel` | W49, tahun berjalan, **kedua vendor** itu |
+| `Berapa MTTR compliance November?` | Seluruh tiket **bulan Nov**, tahun berjalan |
+| `MTTR compliance Jul - Nov tahun 2025` | Rentang bulan, **hanya 2025** |
 
 ### Beberapa vendor sekaligus
 
@@ -224,8 +280,14 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | Batang oranye + acuan **4:00**; caption & contoh angka: [§ Contoh perintah dan jawaban (MTTR SA/NSA)](#contoh-perintah-dan-jawaban-mttr-sa-nsa) |
 | `Grafik MTTR NSA W40 - W49 untuk vendor …` | Batang biru + acuan **8:00**; lihat bagian yang sama |
 | `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` | Batang bertumpuk oranye/biru; lihat bagian yang sama |
+| `Grafik trend tiket Jul - Nov` | Batang per **bulan** (Jul … Nov), tahun berjalan |
+| `Grafik MTTR compliance Jul - Nov` | Garis kepatuhan per **bulan** + acuan 95% |
+| `Grafik trend link availability Jul - Nov Java` | Batang per **minggu** (minggu turunan); ringkasan menyebut `Bulan Jul - Nov, minggu W…` |
+| `Grafik MTTR SA & NSA Jul - Nov untuk vendor …` | Batang per minggu + judul `Jul - Nov (W… - W…)`; [contoh lengkap](#6-grafik-mttr-sa--nsa-jul---nov-untuk-vendor-famika-mandau-dan-sentratel) |
 
-Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
+**Rentang minggu:** `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
+
+**Rentang bulan:** `Jul - Nov`, `Juli sampai November`, `bulan 7-11`, atau dua nama bulan dalam satu kalimat. Grafik tiket & kepatuhan memakai sumbu **bulan**; MTTR durasi & link availability memakai sumbu **minggu** dengan minggu yang diambil dari data untuk bulan tersebut.
 
 Rumus dan pemetaan Circle/Zone: [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md).
 
@@ -264,9 +326,9 @@ Baris kosong di data tidak ditampilkan. Jika tidak ditemukan: `Tiket … tidak a
 
 ## Tips singkat
 
-- Sebut **minggu** jelas: `W49`, `week 49`, atau `minggu 49`.
+- Sebut **minggu** jelas: `W49`, `week 49`, atau `minggu 49`; atau **bulan**: `November`, `Nov`, `Jul - Nov`, `bulan 7-11`.
 - Untuk data **tahun lalu**, selalu tambahkan **tahun**.
-- Untuk **grafik**, sertakan **rentang minggu** (minimal dua minggu atau format W36–W49).
+- Untuk **grafik**, sertakan **rentang minggu** (`W36–W49`) **atau rentang bulan** (`Jul - Nov`). Grafik mingguan menampilkan rentang `W… - W…` di ringkasan.
 - Gunakan **nama vendor resmi** atau ejaan yang dekat; sistem mencocokkan ke label di file.
 - Setelah **ganti file Excel**, riwayat chat direset—unggah ulang lalu tanya lagi.
 
@@ -276,7 +338,7 @@ Baris kosong di data tidak ditampilkan. Jika tidak ditemukan: `Tiket … tidak a
 |---------|--------|
 | "Belum ada data" | Unggah file `.xlsx` di samping atau letakkan file default di folder aplikasi |
 | Angka terasa "gabungan tahun" | Pastikan Anda tidak lupa menulis `tahun 2025` jika yang dimaksud bukan tahun berjalan |
-| Grafik tidak muncul | Pastikan ada kata **grafik** / **trend** dan rentang minggu (W36–W49) |
+| Grafik tidak muncul | Pastikan ada kata **grafik** / **trend** dan rentang **minggu** (W36–W49) atau **bulan** (Jul–Nov) |
 | Pertanyaan di luar pola | Ulangi dengan kata kunci: jumlah, vendor, W49, compliance, MTTR, nomor tiket; atau hubungi TI untuk OpenAI |
 | SLA aneh | Pastikan kolom status SLA di Excel sudah standar (Meet / Exceed); loader menormalkan label umum |
 

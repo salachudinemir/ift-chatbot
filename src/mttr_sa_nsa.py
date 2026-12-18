@@ -10,6 +10,7 @@ import pandas as pd
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter
 
+from src.chart_period import ChartPeriod, period_scope_suffix
 from src.chart_response import ChartResponse
 from src.engine import _scope_label, _vendor_in_values
 from src.query import QueryError, run_query
@@ -231,11 +232,12 @@ def answer_mttr_duration_mean(
 
 def mttr_duration_chart(
     frame: pd.DataFrame,
-    weeks: list[str],
+    period: ChartPeriod,
     base_filters: list[dict],
     question: str,
     kind: MttrDurationKind,
 ) -> ChartResponse | str:
+    weeks = period.weeks
     if kind in ("mttr_sa", "mttr_sa_nsa") and "MTTR_SA_Hours" not in frame.columns:
         return "Kolom MTTR_SA tidak ada di file yang dimuat."
     if kind in ("mttr_nsa", "mttr_sa_nsa") and "MTTR_Hours" not in frame.columns:
@@ -265,26 +267,30 @@ def mttr_duration_chart(
     except QueryError as exc:
         return str(exc)
 
-    span = _week_title_span(weeks)
+    span = period.week_title_span()
     caption = _chart_caption(chart_filters)
+    scope_suffix = period_scope_suffix(period)
 
     if kind == "mttr_sa":
         fig = _plot_mttr_single(sa_hours, weeks, span, caption, label="MTTR SA", color=SA_COLOR, ref=REF_SA_HOURS, ref_label="Reference 4:00 (SA)")
         title_key = f"MTTR SA {span}"
-        extra = _duration_summary_extra("MTTR_SA", sa_hours, sa_counts)
+        extra = _duration_summary_extra("MTTR_SA", sa_hours, sa_counts) + scope_suffix
     elif kind == "mttr_nsa":
         fig = _plot_mttr_single(nsa_hours, weeks, span, caption, label="MTTR NSA", color=NSA_COLOR, ref=REF_TOTAL_HOURS, ref_label="Reference 8:00")
         title_key = f"MTTR NSA {span}"
-        extra = _duration_summary_extra("MTTR_NSA", nsa_hours, nsa_counts)
+        extra = _duration_summary_extra("MTTR_NSA", nsa_hours, nsa_counts) + scope_suffix
     else:
         fig = _plot_mttr_stacked(sa_hours, nsa_hours, weeks, span, caption)
         title_key = f"MTTR SA & NSA {span}"
+        if period.months and period.week_source == "from_months":
+            title_key = f"MTTR SA & NSA {period.month_title_span()} ({span})"
         ticket_n = max(sum(sa_counts), sum(nsa_counts))
         extra = (
             f"Rata-rata kolom MTTR_SA di rentang: {hours_to_hmm_label(_series_mean(sa_hours))}; "
             f"MTTR_NSA: {hours_to_hmm_label(_series_mean(nsa_hours))} "
             f"(jumlah tiket dengan nilai > 0 per minggu: {ticket_n}; "
             f"mean per minggu dari kolom Excel)."
+            + scope_suffix
         )
 
     summary = _chart_summary(f"{title_key} trend", chart_filters, extra=extra)

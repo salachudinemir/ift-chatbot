@@ -223,6 +223,36 @@ def main() -> None:
     assert "Vendor:" in link_vendor_nj.summary
     print("OK link availability multi-vendor Non Java")
 
+    month_mttr_q = (
+        "Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel"
+    )
+    month_mttr = try_chart_answer(frame, month_mttr_q)
+    assert isinstance(month_mttr, ChartResponse), month_mttr
+    assert "Bulan Jul - Nov" in month_mttr.summary
+    assert "minggu W26 - W48" in month_mttr.summary or "minggu W" in month_mttr.summary
+    assert "W26 - W48" in month_mttr.summary
+    _assert_mttr_chart_hmm(month_mttr)
+    print(f"OK MTTR Jul-Nov month scope: {month_mttr.summary[:100]}…")
+
+    ticket_month = try_chart_answer(frame, "Grafik trend tiket Jul - Nov")
+    assert isinstance(ticket_month, ChartResponse)
+    assert "Ticket trend Jul - Nov" in ticket_month.summary
+    assert ticket_month.figure.axes[0].get_xlabel() == "Month"
+    print("OK ticket trend Jul-Nov month axis")
+
+    comp_month = try_chart_answer(frame, "Grafik MTTR compliance Jul - Nov")
+    assert isinstance(comp_month, ChartResponse)
+    assert "compliance trend Jul - Nov" in comp_month.summary
+    assert comp_month.figure.axes[0].get_xlabel() == "Month"
+    print("OK compliance trend Jul-Nov month axis")
+
+    link_month = try_chart_answer(
+        frame, "Grafik trend link availability Jul - Nov Java"
+    )
+    assert isinstance(link_month, ChartResponse)
+    assert "minggu" in link_month.summary.lower()
+    print("OK link availability Jul-Nov derives weeks")
+
     print("smoke_charts: all passed")
 
 

@@ -25,7 +25,8 @@ src/schema.py       → Column and aggregation whitelist
 src/query.py        → Filter / group / aggregate runner (no eval)
 src/year_scope.py   → Default Year=current calendar year when omitted
 src/engine.py       → Pattern-based NL → query spec → formatted reply
-src/charts.py       → Week-range ticket/compliance matplotlib charts
+src/charts.py       → Week/month ticket/compliance matplotlib charts
+src/chart_period.py → Week & month range parsing for charts
 src/chart_response.py → ChartResponse(summary, figure) for UI
 src/router.py       → Local first; optional OpenAI tool-calling fallback
 ```
@@ -111,6 +112,8 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E27 | **MTTR SA/NSA duration charts:** `Grafik MTTR SA` / `MTTR NSA` / `MTTR SA & NSA` + week range; per Week mean `MTTR_SA_Hours` (kolom `MTTR_SA`) and/or mean `MTTR_Hours` (kolom `MTTR_NSA`) **only on tickets where that column > 0**—scope is Week/Year/Vendor/… filters **without** `NSA_SA`; stacked bars (orange SA, blue NSA), y-axis `h:mm`, references **4:00** SA and **8:00** total; optional multi-vendor (FR-E16). Chart text does not treat `NSA_SA` as an implicit filter from phrases like “MTTR NSA”. | Implemented |
 | FR-E29 | **MTTR SA/NSA duration text:** `Berapa MTTR SA` / `MTTR NSA` (+ Week, vendor, year, …); same means as FR-E27 (`MTTR_SA_Hours` / `MTTR_Hours` on rows with value **> 0** only)—**not** `NSA_SA` from NL “NSA”; reply states count in denominator (e.g. `dari 329 tiket`); labels **MTTR SA** / **MTTR NSA**; durations **`h:mm`** when ≥ 1 hour, else **minutes only**; references **4:00** / **8:00**; no `NSA_SA=NSA` in duration phrasing. Both metrics in one question when user asks SA & NSA. | Implemented |
 | FR-E28 | **Link availability multi-vendor:** same `Vendor` op `in` parsing as counts (`vendor …`, `untuk vendor …`, Famika Mandau phrase); denominator = distinct `IFT_Segment_ID` on fact rows after Vendor + Year + band circles (not global MFD). | Implemented |
+| FR-E30 | **Month scope (text):** parse single month or range (`Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `Nov`) → filter `Month` eq or `in`; scope label `Bulan Jul - Nov` (not raw list). Same default year rules as week (FR-E15). | Implemented (`engine._filters`, `chart_period`) |
+| FR-E31 | **Month scope (charts):** charts accept month range when week range absent; ticket & compliance trend use **month axis** (one bucket per month); MTTR duration & link availability derive sorted distinct `Week` from scoped data and summary includes **`Bulan …`** and **`minggu Wn - Wm`**. Explicit week range still wins. Chart path disables single-month NL filter duplication (`include_single_month=False`). | Implemented (`src/chart_period.py`, `charts.py`, `mttr_sa_nsa.py`) |
 
 ### 3.5 Router (`router.py`)
 

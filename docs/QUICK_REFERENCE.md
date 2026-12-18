@@ -14,6 +14,8 @@ Cetak atau simpan satu halaman ini di meja kerja.
 
 Jawaban menampilkan **`Tahun yyyy`**.
 
+**Minggu & bulan:** `W49` = minggu; `November` / `Nov` / `bulan 11` = bulan (kolom `Month`). Rentang: `W36–W49` atau `Jul - Nov`. Tabel lengkap fitur + grafik: [PANDUAN § Minggu dan bulan](PANDUAN_PENGGUNA.md#minggu-dan-bulan-kolom-week--month).
+
 ---
 
 ## Empat vendor resmi
@@ -49,6 +51,8 @@ Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
 INC-20261203-00004272
 ```
 
+**Setara bulan:** [PANDUAN § Setara bulan](PANDUAN_PENGGUNA.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
+
 | # | Kelompok |
 |---|----------|
 | 1–4 | Jumlah tiket, W49, multi-vendor, Top 5 |
@@ -63,14 +67,14 @@ INC-20261203-00004272
 
 ## Grafik (ringkas)
 
-| Jenis | Contoh singkat |
-|-------|----------------|
-| Trend tiket | `Grafik trend tiket W36 sampai W49` |
-| Kepatuhan MTTR | `Grafik MTTR compliance W36–W49` (+ garis acuan 95%) |
-| Link availability | `… Java` (≥99,7%) / `… Non Java` (≥99,5%) + `vendor …` |
-| MTTR SA / NSA | `Grafik MTTR SA …` (4:00) · `NSA …` (8:00) · `SA & NSA …` (bertumpuk) |
+| Jenis | Minggu (contoh) | Bulan (contoh setara) |
+|-------|-----------------|------------------------|
+| Trend tiket | `Grafik trend tiket W36 sampai W49` | `Grafik trend tiket Jul - Nov` (sumbu bulan) |
+| Kepatuhan MTTR | `Grafik MTTR compliance W36–W49` | `Grafik MTTR compliance Jul - Nov` (sumbu bulan) |
+| Link availability | `… W36–W49 Java` | `… Jul - Nov Java` (sumbu minggu turunan + teks `minggu W…`) |
+| MTTR SA / NSA | `Grafik MTTR SA W40–W49 …` | `Grafik MTTR SA & NSA Jul - Nov …` (sumbu minggu + `Bulan …, minggu W…`) |
 
-Tambahkan `tahun 2025` jika bukan tahun berjalan.
+Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [PANDUAN § Grafik di chat](PANDUAN_PENGGUNA.md#grafik-di-chat).
 
 ---
 
