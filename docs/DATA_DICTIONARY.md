@@ -38,8 +38,8 @@ Source references: `src/schema.py`, `src/load.py`, and sample file `Master_Track
 
 | Column | Source (Excel) | Unit | Notes |
 |--------|----------------|------|-------|
-| `MTTR_Hours` | `MTTR_NSA` | Hours | Derived in `clean_frame`; Excel duration or numeric day fraction × 24 |
-| `MTTR_SA_Hours` | `MTTR_SA` | Hours | Mean MTTR for `NSA_SA=SA` tickets; MTTR SA/NSA weekly charts |
+| `MTTR_Hours` | `MTTR_NSA` | Hours | Derived in `clean_frame`; Excel duration or numeric day fraction × 24; weekly MTTR NSA chart series (mean per Week, all tickets in scope) |
+| `MTTR_SA_Hours` | `MTTR_SA` | Hours | Parsed duration from `MTTR_SA`; weekly MTTR SA chart series (mean per Week, all tickets in scope) |
 | `NOC_Response_Minutes` | `NOC_Response_Time` | Minutes | Hours × 60 from same duration logic |
 | `Exclude_MTTR` | `Exclude_MTTR` | Flag/number | Numeric coercion |
 
@@ -72,7 +72,7 @@ Columns present in `Master_Tracker_Analysis.xlsx` (63 columns) include:
 | `Cut_Address`, `Cut_Lat`, `Cut_Long` | Not whitelisted for query v1 |
 | `Severity_Alarm`, `Link_Status`, `TT_Status` | Operational; not whitelisted v1 |
 | `MTTR_NSA` | **Source** for `MTTR_Hours` |
-| `MTTR_SA` | **Source** for `MTTR_SA_Hours` (charts / mean on SA slice) |
+| `MTTR_SA` | **Source** for `MTTR_SA_Hours` (MTTR SA weekly chart mean, not `NSA_SA` filter) |
 | `Downtime` | Duration of link downtime per ticket; used **only** by Link Availability weekly charts (`src/link_avail.py`), not in `run_query` aggregates |
 | `IFT_Segment_ID` | Segment/link ID; inventory proxy (distinct count per year × 168 h/week) for link-hours denominator when no separate MFD file is loaded |
 | `SLA_Target`, `SLA_Category` | Reference; compliance uses `SLA_Status` |

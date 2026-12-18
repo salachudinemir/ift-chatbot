@@ -15,7 +15,9 @@ from src.charts import try_chart_answer
 from src.engine import answer as local_answer
 from src.load import load_excel
 from src.query import run_query
-from src.year_scope import question_has_explicit_year
+from src.engine import _filters
+from src.year_scope import apply_default_year_filters, question_has_explicit_year
+from src.mttr_sa_nsa import _mean_mttr_hours, _mttr_chart_filters
 
 
 def main() -> None:
@@ -130,7 +132,25 @@ def main() -> None:
         assert isinstance(result, ChartResponse), (question, result)
         assert result.figure is not None
         assert f"Tahun {cy}" in result.summary
+        assert "NSA_SA=" not in result.summary
         print(f"OK MTTR duration chart: {question[:55]}")
+
+    stacked_q = (
+        "Grafik MTTR SA & NSA W40 - W50 untuk vendor Famika Mandau dan Sentratel"
+    )
+    stacked = try_chart_answer(frame, stacked_q)
+    assert isinstance(stacked, ChartResponse), stacked
+    assert "NSA_SA=" not in stacked.summary
+    weeks_w40_w50 = [f"W{w:02d}" for w in range(40, 51)]
+    base_filters, _ = apply_default_year_filters(
+        frame, stacked_q, _filters(frame, stacked_q, include_single_week=False)
+    )
+    chart_filters = _mttr_chart_filters(base_filters)
+    sa_w40, _ = _mean_mttr_hours(frame, "W40", chart_filters, column="MTTR_SA_Hours")
+    nsa_w40, _ = _mean_mttr_hours(frame, "W40", chart_filters, column="MTTR_Hours")
+    assert sa_w40 > 0, sa_w40
+    assert nsa_w40 > 0, nsa_w40
+    print(f"OK MTTR stacked W40-W50 (W40 SA={sa_w40:.4f}h NSA={nsa_w40:.4f}h)")
 
     link_vendor = try_chart_answer(
         frame,

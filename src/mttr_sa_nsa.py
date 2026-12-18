@@ -62,12 +62,11 @@ def _mean_mttr_hours(
     week: str,
     base_filters: list[dict],
     *,
-    nsa_sa: str,
     column: str,
 ) -> tuple[float, int]:
+    """Mean duration column for the week (all tickets in scope; no NSA_SA slice)."""
     filters = list(base_filters) + [
         {"column": "Week", "op": "eq", "value": week},
-        {"column": "NSA_SA", "op": "eq", "value": nsa_sa},
     ]
     try:
         count = int(
@@ -88,6 +87,11 @@ def _mean_mttr_hours(
         raise
 
 
+def _mttr_chart_filters(base_filters: list[dict]) -> list[dict]:
+    """Drop NSA_SA filters inferred from chart phrases like 'MTTR NSA'."""
+    return [item for item in base_filters if item.get("column") != "NSA_SA"]
+
+
 def mttr_duration_chart(
     frame: pd.DataFrame,
     weeks: list[str],
@@ -95,12 +99,12 @@ def mttr_duration_chart(
     question: str,
     kind: MttrDurationKind,
 ) -> ChartResponse | str:
-    if "NSA_SA" not in frame.columns:
-        return "Kolom NSA_SA tidak ada di file yang dimuat."
     if kind in ("mttr_sa", "mttr_sa_nsa") and "MTTR_SA_Hours" not in frame.columns:
         return "Kolom MTTR_SA tidak ada di file yang dimuat."
     if kind in ("mttr_nsa", "mttr_sa_nsa") and "MTTR_Hours" not in frame.columns:
         return "Kolom MTTR_NSA / MTTR_Hours tidak ada di file yang dimuat."
+
+    chart_filters = _mttr_chart_filters(base_filters)
 
     sa_hours: list[float] = []
     nsa_hours: list[float] = []
@@ -111,13 +115,13 @@ def mttr_duration_chart(
         for week in weeks:
             if kind in ("mttr_sa", "mttr_sa_nsa"):
                 sa, sa_n = _mean_mttr_hours(
-                    frame, week, base_filters, nsa_sa="SA", column="MTTR_SA_Hours"
+                    frame, week, chart_filters, column="MTTR_SA_Hours"
                 )
                 sa_hours.append(sa)
                 sa_counts.append(sa_n)
             if kind in ("mttr_nsa", "mttr_sa_nsa"):
                 nsa, nsa_n = _mean_mttr_hours(
-                    frame, week, base_filters, nsa_sa="NSA", column="MTTR_Hours"
+                    frame, week, chart_filters, column="MTTR_Hours"
                 )
                 nsa_hours.append(nsa)
                 nsa_counts.append(nsa_n)
@@ -125,26 +129,27 @@ def mttr_duration_chart(
         return str(exc)
 
     span = _week_title_span(weeks)
-    caption = _chart_caption(base_filters)
+    caption = _chart_caption(chart_filters)
 
     if kind == "mttr_sa":
         fig = _plot_mttr_single(sa_hours, weeks, span, caption, label="MTTR SA", color=SA_COLOR, ref=REF_SA_HOURS, ref_label="Reference 4:00 (SA)")
         title_key = f"MTTR SA {span}"
-        extra = _duration_summary_extra("SA", sa_hours, sa_counts)
+        extra = _duration_summary_extra("MTTR_SA", sa_hours, sa_counts)
     elif kind == "mttr_nsa":
         fig = _plot_mttr_single(nsa_hours, weeks, span, caption, label="MTTR NSA", color=NSA_COLOR, ref=REF_TOTAL_HOURS, ref_label="Reference 8:00")
         title_key = f"MTTR NSA {span}"
-        extra = _duration_summary_extra("NSA", nsa_hours, nsa_counts)
+        extra = _duration_summary_extra("MTTR_NSA", nsa_hours, nsa_counts)
     else:
         fig = _plot_mttr_stacked(sa_hours, nsa_hours, weeks, span, caption)
         title_key = f"MTTR SA & NSA {span}"
+        ticket_n = max(sum(sa_counts), sum(nsa_counts))
         extra = (
-            f"Rata-rata SA di rentang: {hours_to_hmm(_series_mean(sa_hours))} "
-            f"({sum(sa_counts)} tiket SA); NSA: {hours_to_hmm(_series_mean(nsa_hours))} "
-            f"({sum(nsa_counts)} tiket NSA)."
+            f"Rata-rata kolom MTTR_SA di rentang: {hours_to_hmm(_series_mean(sa_hours))}; "
+            f"MTTR_NSA: {hours_to_hmm(_series_mean(nsa_hours))} "
+            f"({ticket_n} tiket dalam scope, mean per minggu dari kolom Excel)."
         )
 
-    summary = _chart_summary(f"{title_key} trend", base_filters, extra=extra)
+    summary = _chart_summary(f"{title_key} trend", chart_filters, extra=extra)
     return ChartResponse(summary=summary, figure=fig)
 
 
@@ -154,10 +159,10 @@ def _series_mean(values: list[float]) -> float:
     return sum(values) / len(values)
 
 
-def _duration_summary_extra(kind: str, hours: list[float], counts: list[int]) -> str:
+def _duration_summary_extra(column_label: str, hours: list[float], counts: list[int]) -> str:
     return (
-        f"Rata-rata MTTR {kind} di rentang: {hours_to_hmm(_series_mean(hours))} "
-        f"({sum(counts)} tiket {kind} dalam scope)."
+        f"Rata-rata kolom {column_label} di rentang: {hours_to_hmm(_series_mean(hours))} "
+        f"({sum(counts)} tiket dalam scope, mean per minggu dari kolom Excel)."
     )
 
 
