@@ -60,8 +60,8 @@ Data tracker punya kolom **`Week`** (mis. `W49`) dan **`Month`** (singkatan Ingg
 | Rata-rata MTTR SA / NSA (teks) | Ya (satu minggu **atau** satu bulan) | — |
 | Grafik **trend tiket** | Ya | Rentang **minggu** → batang per minggu; rentang **bulan** → batang per bulan (`Jul` … `Nov`) |
 | Grafik **kepatuhan MTTR %** | Ya | Sama: per minggu atau per bulan |
-| Grafik **link availability** | Ya | Selalu **per minggu**; jika Anda tulis rentang bulan, sistem memilih minggu yang ada di data untuk bulan itu dan menulis **`minggu W26 - W48`** (contoh) di ringkasan |
-| Grafik **MTTR SA / NSA / keduanya** | Ya | Selalu **per minggu**; rentang bulan → minggu turunan + ringkasan **`Bulan Jul - Nov, minggu W26 - W48`** |
+| Grafik **link availability** | Ya | Rentang **minggu** → batang per minggu; rentang **bulan** → batang per bulan (`Jul` … `Nov`); ringkasan bisa menyebut **`data minggu W26 - W48`** |
+| Grafik **MTTR SA / NSA / keduanya** | Ya | Sama: per minggu atau per bulan; rentang bulan → judul **`MTTR SA & NSA Jul - Nov`**, sumbu X bulan |
 
 Grafik berbasis minggu **selalu** menyebut rentang minggu di judul/ringkasan (`W40 - W49` atau `W26 - W48`). Jika Anda memulai dari bulan, rentang bulan juga disebut.
 
@@ -118,7 +118,7 @@ Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel
 | **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. |
 | **Grafik MTTR SA / NSA (jam)** | 17–19 | Rata-rata jam per minggu dari kolom `MTTR_SA` / `MTTR_NSA` **hanya tiket dengan nilai &gt; 0** (bukan filter `NSA_SA`); oranye SA, biru NSA; acuan **4:00** / **8:00**. |
 | **Lookup tiket** | 20 | `INC-…` / `TT…` — cari **seluruh file**, tanpa filter tahun otomatis. |
-| **Setara bulan** (blok di atas) | — | Filter `Month`; grafik tiket/compliance **per bulan**; MTTR & link availability **per minggu** dengan minggu turunan + teks `Bulan …, minggu W…`. |
+| **Setara bulan** (blok di atas) | — | Filter `Month`; semua grafik trend rentang bulan memakai sumbu **bulan**; ringkasan bisa menyertakan rentang minggu data (`data minggu W…`). |
 
 | Aturan umum | Arti |
 |-------------|------|
@@ -229,15 +229,17 @@ Grafik ini **bukan** kepatuhan MTTR % — hanya rata-rata **durasi** dari kolom 
 
 #### 6. `Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel`
 
-Padanan **bulan** dari contoh minggu #5. Sumbu X tetap **minggu**; sistem mengambil semua minggu yang punya baris di **Jul–Nov** (tahun berjalan), lalu menulis rentang minggu di ringkasan.
+Padanan **bulan** dari contoh minggu #5. Sumbu X = **bulan** (**Jul**, **Aug**, **Sep**, **Oct**, **Nov**) — **5 batang**, bukan satu batang per minggu. Ringkasan dapat menyebut rentang minggu data (`data minggu W26 - W48`).
+
+**Jenis grafik:** batang **bertumpuk** per **bulan** — oranye SA, biru NSA (nilai = rata-rata tiket dengan kolom &gt; 0 dalam bulan itu).
 
 **Teks ringkasan (caption) di panel chat (contoh data 2026):**
 
 ```
-**MTTR SA & NSA Jul - Nov (W26 - W48) trend** Tahun 2026, Bulan Jul - Nov, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20; MTTR_NSA: 5:08 (jumlah tiket dengan nilai > 0 per minggu: …; mean per minggu dari kolom Excel). (Bulan Jul - Nov, minggu W26 - W48)
+**MTTR SA & NSA Jul - Nov trend** Tahun 2026, Bulan Jul - Nov, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20; MTTR_NSA: 5:08 (jumlah tiket dengan nilai > 0 per bulan: …; mean per bulan dari kolom Excel). (per bulan Jul - Nov, data minggu W26 - W48)
 ```
 
-Angka `W26 - W48` mengikuti **data Anda** (bukan kalender tetap). Tulis `tahun 2025` jika scope bukan tahun berjalan.
+Angka `W26 - W48` mengikuti **minggu yang ada di data** untuk bulan Jul–Nov (bukan sumbu grafik). Tulis `tahun 2025` jika scope bukan tahun berjalan.
 
 ### Kepatuhan MTTR (Meet SLA)
 
@@ -282,12 +284,12 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` | Batang bertumpuk oranye/biru; lihat bagian yang sama |
 | `Grafik trend tiket Jul - Nov` | Batang per **bulan** (Jul … Nov), tahun berjalan |
 | `Grafik MTTR compliance Jul - Nov` | Garis kepatuhan per **bulan** + acuan 95% |
-| `Grafik trend link availability Jul - Nov Java` | Batang per **minggu** (minggu turunan); ringkasan menyebut `Bulan Jul - Nov, minggu W…` |
-| `Grafik MTTR SA & NSA Jul - Nov untuk vendor …` | Batang per minggu + judul `Jul - Nov (W… - W…)`; [contoh lengkap](#6-grafik-mttr-sa--nsa-jul---nov-untuk-vendor-famika-mandau-dan-sentratel) |
+| `Grafik trend link availability Jul - Nov Java` | Batang per **bulan** (Jul … Nov); ringkasan bisa menyebut `data minggu W…` |
+| `Grafik MTTR SA & NSA Jul - Nov untuk vendor …` | Batang per **bulan**; judul `MTTR SA & NSA Jul - Nov`; [contoh lengkap](#6-grafik-mttr-sa--nsa-jul---nov-untuk-vendor-famika-mandau-dan-sentratel) |
 
 **Rentang minggu:** `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
 
-**Rentang bulan:** `Jul - Nov`, `Juli sampai November`, `bulan 7-11`, atau dua nama bulan dalam satu kalimat. Grafik tiket & kepatuhan memakai sumbu **bulan**; MTTR durasi & link availability memakai sumbu **minggu** dengan minggu yang diambil dari data untuk bulan tersebut.
+**Rentang bulan:** `Jul - Nov`, `Juli sampai November`, `bulan 7-11`, atau dua nama bulan dalam satu kalimat. Semua grafik trend memakai sumbu **bulan**; ringkasan bisa mencantumkan rentang minggu data (`data minggu Wn - Wm`).
 
 Rumus dan pemetaan Circle/Zone: [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md).
 

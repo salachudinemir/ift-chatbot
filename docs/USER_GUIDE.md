@@ -97,13 +97,13 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 |-------|----------------|---------------|
 | **Ticket trend** | `grafik`, `chart`, or `ticket trend` + **week or month range** | Blue vertical bars per **Week** or **Month** (FR-E31). Week: title `Ticket Trend W36 - W49`. Month: `Ticket Trend Jul - Nov`, X = `Jul` … `Nov`. |
 | **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week or month range | Red line per Week or Month; dashed **95%** reference. Titles `MTTR Compliance W36 - W49` or `MTTR Compliance Jul - Nov`. |
-| **Link availability trend** | `grafik trend link availability` + week or month range + **Java** or **Non Java** | Always **per Week**; month input resolves to distinct weeks in data (summary `Bulan …, minggu Wn - Wm`). Green bars, references **≥99.7%** / **≥99.5%**. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
-| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | Always **per Week**; month input → derived weeks + summary `Bulan …, minggu Wn - Wm`. Means on rows with value **&gt; 0** only (no `NSA_SA`). Stacked chart, `h:mm`, references **4:00** / **8:00**. |
+| **Link availability trend** | `grafik trend link availability` + week or month range + **Java** or **Non Java** | **Week** or **Month** axis (FR-E31). Month: `Link Availability … Jul - Nov`, X = `Jul` … `Nov`; caption may note underlying week span (`data minggu Wn - Wm`). Green bars, references **≥99.7%** / **≥99.5%**. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
+| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | **Week** or **Month** axis; month → title `MTTR SA & NSA Jul - Nov`, X = bulan. Means on rows with value **&gt; 0** only (no `NSA_SA`). Stacked chart, `h:mm`, references **4:00** / **8:00**. |
 | **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. See [PANDUAN § MTTR SA/NSA](PANDUAN_PENGGUNA.md#rata-rata-durasi-mttr-sa--nsa-jam). |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
-**Month range syntax (when no week range):** `Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `November` / `bulan 11`. Explicit week range **wins** over month. Ticket/compliance charts bucket by **Month**; link availability and MTTR duration charts bucket by **Week** derived from scoped data (SRS **FR-E30**, **FR-E31**).
+**Month range syntax (when no week range):** `Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `November` / `bulan 11`. Explicit week range **wins** over month. All trend charts bucket by **Month** when the user gives a month range; summary may note **`data minggu Wn - Wm`** for the underlying week filter (SRS **FR-E30**, **FR-E31**).
 
 **Optional vendors:** same as count queries — `untuk Famika dan Sentratel`, comma lists, etc.
 

@@ -17,6 +17,7 @@ from src.engine import _filters, _normalize, _scope_label, _vendor_in_values
 from src.link_avail import (
     BAND_CONFIG,
     HOURS_PER_WEEK,
+    compute_monthly_series,
     compute_weekly_series,
     parse_link_avail_band,
     wants_link_availability_chart,
@@ -174,7 +175,6 @@ def _link_availability_trend_chart(
     base_filters: list[dict],
     question: str,
 ) -> ChartResponse | str:
-    weeks = period.weeks
     band = parse_link_avail_band(question)
     if band is None:
         return (
@@ -182,29 +182,48 @@ def _link_availability_trend_chart(
             "Grafik trend link availability W36 sampai W49 Java."
         )
 
-    computed = compute_weekly_series(frame, weeks, band, base_filters)
-    if isinstance(computed, str):
-        return computed
-    pcts, link_count = computed
-
     cfg = BAND_CONFIG[band]
-    span = period.week_title_span()
+    if period.axis == "month":
+        computed = compute_monthly_series(frame, period.buckets, band, base_filters)
+        if isinstance(computed, str):
+            return computed
+        pcts, link_count = computed
+        labels = list(period.buckets)
+        span = period.month_title_span()
+        xlab = "Month"
+        denom_note = (
+            f"denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu "
+            f"× minggu unik per bulan dari data tracker"
+        )
+    else:
+        weeks = period.weeks
+        computed = compute_weekly_series(frame, weeks, band, base_filters)
+        if isinstance(computed, str):
+            return computed
+        pcts, link_count = computed
+        labels = [f"W{int(w[1:])}" for w in weeks]
+        span = period.week_title_span()
+        xlab = "Week"
+        denom_note = (
+            f"denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu dari data tracker"
+        )
+
     caption = _link_avail_caption(base_filters, cfg["summary_label"], link_count)
     fig = _plot_link_availability_trend(
-        weeks,
+        labels,
         pcts,
         span,
         caption,
         title=cfg["title"],
         reference=cfg["reference"],
         ref_label=cfg["ref_label"],
+        xlab=xlab,
     )
     avg = round(sum(pcts) / len(pcts), 2) if pcts else 0.0
     summary = _chart_summary(
         f"{cfg['title']} {span}",
         _link_avail_display_filters(base_filters),
-        extra=f"Rata-rata availability di rentang: {avg}% "
-        f"(denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu dari data tracker)."
+        extra=f"Rata-rata availability di rentang: {avg}% ({denom_note})."
         f"{period_scope_suffix(period)}",
     )
     return ChartResponse(summary=summary, figure=fig)
@@ -362,7 +381,7 @@ def _plot_compliance_trend(
 
 
 def _plot_link_availability_trend(
-    weeks: list[str],
+    labels: list[str],
     pcts: list[float],
     span: str,
     caption: str,
@@ -370,13 +389,13 @@ def _plot_link_availability_trend(
     title: str,
     reference: float,
     ref_label: str,
+    xlab: str = "Week",
 ) -> Figure:
-    labels = [f"W{int(w[1:])}" for w in weeks]
     fig, ax = plt.subplots(figsize=(10, 5))
     bars = ax.bar(labels, pcts, color="#1a9850", edgecolor="#146b38", linewidth=0.6)
     ax.axhline(reference, color="#d62728", linestyle="--", linewidth=1.5, label=ref_label)
     ax.set_title(f"{title} {span}")
-    ax.set_xlabel("Week")
+    ax.set_xlabel(xlab)
     ax.set_ylabel("Availability %")
     y_floor = 98.0
     y_ceil = 100.0

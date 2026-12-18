@@ -64,6 +64,7 @@ class ChartPeriod:
     buckets: list[str]
     months: tuple[str, ...]
     week_source: Literal["explicit", "from_months", "none"]
+    derived_week_span: str = ""
 
     @property
     def weeks(self) -> list[str]:
@@ -98,6 +99,8 @@ class ChartPeriod:
                 parts.append(f"minggu {_week_title_span(self.buckets)}")
         elif self.axis == "month" and self.buckets:
             parts.append(f"per bulan {_month_title_span(self.buckets)}")
+            if self.derived_week_span:
+                parts.append(f"data minggu {self.derived_week_span}")
         return ", ".join(parts)
 
 
@@ -184,25 +187,20 @@ def resolve_chart_period(
             "atau rentang bulan (mis. Jul - Nov atau bulan 7-11)."
         )
 
-    if chart_kind in ("ticket_trend", "compliance"):
-        return ChartPeriod(
-            axis="month",
-            buckets=list(months),
-            months=tuple(months),
-            week_source="none",
-        )
-
     derived, err = _weeks_in_month_scope(frame, base_filters, months)
     if err:
         return err
+    week_span = _week_title_span(derived) if derived else ""
     if not derived:
         scope = _month_title_span(months)
         return f"Tidak ada minggu di data untuk Bulan {scope} dengan filter yang dipilih."
+
     return ChartPeriod(
-        axis="week",
-        buckets=derived,
+        axis="month",
+        buckets=list(months),
         months=tuple(months),
         week_source="from_months",
+        derived_week_span=week_span,
     )
 
 

@@ -229,10 +229,13 @@ def main() -> None:
     month_mttr = try_chart_answer(frame, month_mttr_q)
     assert isinstance(month_mttr, ChartResponse), month_mttr
     assert "Bulan Jul - Nov" in month_mttr.summary
-    assert "minggu W26 - W48" in month_mttr.summary or "minggu W" in month_mttr.summary
-    assert "W26 - W48" in month_mttr.summary
+    assert month_mttr.figure.axes[0].get_xlabel() == "Month"
+    month_ticks = [t.get_text() for t in month_mttr.figure.axes[0].get_xticklabels()]
+    assert month_ticks == ["Jul", "Aug", "Sep", "Oct", "Nov"], month_ticks
+    assert len(month_ticks) == 5
+    assert "data minggu W26 - W48" in month_mttr.summary or "minggu W26 - W48" in month_mttr.summary
     _assert_mttr_chart_hmm(month_mttr)
-    print(f"OK MTTR Jul-Nov month scope: {month_mttr.summary[:100]}…")
+    print(f"OK MTTR Jul-Nov month axis (5 bars): {month_mttr.summary[:100]}…")
 
     ticket_month = try_chart_answer(frame, "Grafik trend tiket Jul - Nov")
     assert isinstance(ticket_month, ChartResponse)
@@ -250,8 +253,11 @@ def main() -> None:
         frame, "Grafik trend link availability Jul - Nov Java"
     )
     assert isinstance(link_month, ChartResponse)
-    assert "minggu" in link_month.summary.lower()
-    print("OK link availability Jul-Nov derives weeks")
+    assert link_month.figure.axes[0].get_xlabel() == "Month"
+    link_ticks = [t.get_text() for t in link_month.figure.axes[0].get_xticklabels()]
+    assert link_ticks == ["Jul", "Aug", "Sep", "Oct", "Nov"], link_ticks
+    assert "data minggu" in link_month.summary.lower() or "minggu W" in link_month.summary
+    print("OK link availability Jul-Nov month axis")
 
     print("smoke_charts: all passed")
 

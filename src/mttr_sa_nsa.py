@@ -1,4 +1,4 @@
-"""Weekly MTTR SA / NSA duration charts (mean hours per Week)."""
+"""MTTR SA / NSA duration charts (mean hours per Week or Month)."""
 
 from __future__ import annotations
 
@@ -99,14 +99,15 @@ def _positive_mttr_filters(base_filters: list[dict], column: str) -> list[dict]:
 
 def _mean_mttr_hours(
     frame: pd.DataFrame,
-    week: str,
+    bucket: str,
     base_filters: list[dict],
     *,
     column: str,
+    bucket_column: str = "Week",
 ) -> tuple[float, int]:
-    """Mean duration column for the week (tickets with value > 0 only; no NSA_SA slice)."""
+    """Mean duration for bucket (Week or Month); tickets with value > 0 only."""
     filters = _positive_mttr_filters(
-        list(base_filters) + [{"column": "Week", "op": "eq", "value": week}],
+        list(base_filters) + [{"column": bucket_column, "op": "eq", "value": bucket}],
         column,
     )
     try:
@@ -237,13 +238,15 @@ def mttr_duration_chart(
     question: str,
     kind: MttrDurationKind,
 ) -> ChartResponse | str:
-    weeks = period.weeks
     if kind in ("mttr_sa", "mttr_sa_nsa") and "MTTR_SA_Hours" not in frame.columns:
         return "Kolom MTTR_SA tidak ada di file yang dimuat."
     if kind in ("mttr_nsa", "mttr_sa_nsa") and "MTTR_Hours" not in frame.columns:
         return "Kolom MTTR_NSA / MTTR_Hours tidak ada di file yang dimuat."
 
     chart_filters = _mttr_chart_filters(base_filters)
+    by_month = period.axis == "month"
+    buckets = period.buckets
+    bucket_column = "Month" if by_month else "Week"
 
     sa_hours: list[float] = []
     nsa_hours: list[float] = []
@@ -251,45 +254,78 @@ def mttr_duration_chart(
     nsa_counts: list[int] = []
 
     try:
-        for week in weeks:
+        for bucket in buckets:
             if kind in ("mttr_sa", "mttr_sa_nsa"):
                 sa, sa_n = _mean_mttr_hours(
-                    frame, week, chart_filters, column="MTTR_SA_Hours"
+                    frame,
+                    bucket,
+                    chart_filters,
+                    column="MTTR_SA_Hours",
+                    bucket_column=bucket_column,
                 )
                 sa_hours.append(sa)
                 sa_counts.append(sa_n)
             if kind in ("mttr_nsa", "mttr_sa_nsa"):
                 nsa, nsa_n = _mean_mttr_hours(
-                    frame, week, chart_filters, column="MTTR_Hours"
+                    frame,
+                    bucket,
+                    chart_filters,
+                    column="MTTR_Hours",
+                    bucket_column=bucket_column,
                 )
                 nsa_hours.append(nsa)
                 nsa_counts.append(nsa_n)
     except QueryError as exc:
         return str(exc)
 
-    span = period.week_title_span()
+    span = period.month_title_span() if by_month else period.week_title_span()
+    xlab = "Month" if by_month else "Week"
+    labels = list(buckets) if by_month else [f"W{int(w[1:])}" for w in buckets]
     caption = _chart_caption(chart_filters)
     scope_suffix = period_scope_suffix(period)
+    bucket_phrase = "bulan" if by_month else "minggu"
 
     if kind == "mttr_sa":
-        fig = _plot_mttr_single(sa_hours, weeks, span, caption, label="MTTR SA", color=SA_COLOR, ref=REF_SA_HOURS, ref_label="Reference 4:00 (SA)")
+        fig = _plot_mttr_single(
+            sa_hours,
+            labels,
+            span,
+            caption,
+            label="MTTR SA",
+            color=SA_COLOR,
+            ref=REF_SA_HOURS,
+            ref_label="Reference 4:00 (SA)",
+            xlab=xlab,
+        )
         title_key = f"MTTR SA {span}"
-        extra = _duration_summary_extra("MTTR_SA", sa_hours, sa_counts) + scope_suffix
+        extra = _duration_summary_extra(
+            "MTTR_SA", sa_hours, sa_counts, bucket_phrase=bucket_phrase
+        ) + scope_suffix
     elif kind == "mttr_nsa":
-        fig = _plot_mttr_single(nsa_hours, weeks, span, caption, label="MTTR NSA", color=NSA_COLOR, ref=REF_TOTAL_HOURS, ref_label="Reference 8:00")
+        fig = _plot_mttr_single(
+            nsa_hours,
+            labels,
+            span,
+            caption,
+            label="MTTR NSA",
+            color=NSA_COLOR,
+            ref=REF_TOTAL_HOURS,
+            ref_label="Reference 8:00",
+            xlab=xlab,
+        )
         title_key = f"MTTR NSA {span}"
-        extra = _duration_summary_extra("MTTR_NSA", nsa_hours, nsa_counts) + scope_suffix
+        extra = _duration_summary_extra(
+            "MTTR_NSA", nsa_hours, nsa_counts, bucket_phrase=bucket_phrase
+        ) + scope_suffix
     else:
-        fig = _plot_mttr_stacked(sa_hours, nsa_hours, weeks, span, caption)
+        fig = _plot_mttr_stacked(sa_hours, nsa_hours, labels, span, caption, xlab=xlab)
         title_key = f"MTTR SA & NSA {span}"
-        if period.months and period.week_source == "from_months":
-            title_key = f"MTTR SA & NSA {period.month_title_span()} ({span})"
         ticket_n = max(sum(sa_counts), sum(nsa_counts))
         extra = (
             f"Rata-rata kolom MTTR_SA di rentang: {hours_to_hmm_label(_series_mean(sa_hours))}; "
             f"MTTR_NSA: {hours_to_hmm_label(_series_mean(nsa_hours))} "
-            f"(jumlah tiket dengan nilai > 0 per minggu: {ticket_n}; "
-            f"mean per minggu dari kolom Excel)."
+            f"(jumlah tiket dengan nilai > 0 per {bucket_phrase}: {ticket_n}; "
+            f"mean per {bucket_phrase} dari kolom Excel)."
             + scope_suffix
         )
 
@@ -303,16 +339,23 @@ def _series_mean(values: list[float]) -> float:
     return sum(values) / len(values)
 
 
-def _duration_summary_extra(column_label: str, hours: list[float], counts: list[int]) -> str:
+def _duration_summary_extra(
+    column_label: str,
+    hours: list[float],
+    counts: list[int],
+    *,
+    bucket_phrase: str = "minggu",
+) -> str:
     return (
         f"Rata-rata kolom {column_label} di rentang: {hours_to_hmm_label(_series_mean(hours))} "
-        f"(jumlah tiket dengan nilai > 0 per minggu: {sum(counts)}; mean per minggu dari kolom Excel)."
+        f"(jumlah tiket dengan nilai > 0 per {bucket_phrase}: {sum(counts)}; "
+        f"mean per {bucket_phrase} dari kolom Excel)."
     )
 
 
 def _plot_mttr_single(
     values: list[float],
-    weeks: list[str],
+    labels: list[str],
     span: str,
     caption: str,
     *,
@@ -320,13 +363,13 @@ def _plot_mttr_single(
     color: str,
     ref: float,
     ref_label: str,
+    xlab: str = "Week",
 ) -> Figure:
-    labels = [f"W{int(w[1:])}" for w in weeks]
     fig, ax = plt.subplots(figsize=(10, 5))
     bars = ax.bar(labels, values, color=color, label=label)
     ax.axhline(ref, color="#333333", linestyle="--", linewidth=1.2, label=ref_label)
     ax.set_title(f"{label} {span}")
-    ax.set_xlabel("Week")
+    ax.set_xlabel(xlab)
     ax.set_ylabel(MTTR_DURATION_YLABEL)
     ax.yaxis.set_major_formatter(FuncFormatter(_hours_axis_formatter))
     _set_duration_ylim(ax, values)
@@ -352,11 +395,12 @@ def _plot_mttr_single(
 def _plot_mttr_stacked(
     sa_values: list[float],
     nsa_values: list[float],
-    weeks: list[str],
+    labels: list[str],
     span: str,
     caption: str,
+    *,
+    xlab: str = "Week",
 ) -> Figure:
-    labels = [f"W{int(w[1:])}" for w in weeks]
     fig, ax = plt.subplots(figsize=(10, 5))
     sa_bars = ax.bar(labels, sa_values, color=SA_COLOR, label="MTTR SA")
     nsa_bars = ax.bar(
@@ -372,7 +416,7 @@ def _plot_mttr_stacked(
         label="Reference 8:00 (total)",
     )
     ax.set_title(f"MTTR SA & NSA {span}")
-    ax.set_xlabel("Week")
+    ax.set_xlabel(xlab)
     ax.set_ylabel(MTTR_DURATION_YLABEL)
     ax.yaxis.set_major_formatter(FuncFormatter(_hours_axis_formatter))
     totals = [a + b for a, b in zip(sa_values, nsa_values)]

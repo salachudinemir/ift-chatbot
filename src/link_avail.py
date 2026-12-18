@@ -125,6 +125,31 @@ def link_inventory_count(
     return int(scoped.index.nunique())
 
 
+def monthly_availability_percent(
+    frame: pd.DataFrame,
+    month: str,
+    circles: frozenset[str],
+    link_count: int,
+    filters: list[dict],
+) -> float:
+    if link_count <= 0:
+        return 0.0
+    scoped = apply_chart_filters(frame, filters, skip_columns=_FILTER_SKIP_FOR_BAND)
+    scoped = scoped[scoped["Circle"].isin(circles) & (scoped["Month"] == month)]
+    if "Week" not in scoped.columns or scoped.empty:
+        return 100.0 if scoped.empty else 0.0
+    distinct_weeks = int(scoped["Week"].nunique())
+    if distinct_weeks <= 0:
+        return 0.0
+    link_hours = link_count * HOURS_PER_WEEK * distinct_weeks
+    if "Downtime" not in scoped.columns:
+        return 100.0
+    downtime_total = float(downtime_hours(scoped["Downtime"]).sum(skipna=True))
+    pct = (1.0 - downtime_total / link_hours) * 100.0
+    pct = max(0.0, min(100.0, pct))
+    return round(pct, 2)
+
+
 def weekly_availability_percent(
     frame: pd.DataFrame,
     week: str,
@@ -170,4 +195,35 @@ def compute_weekly_series(
         )
 
     pcts = [weekly_availability_percent(frame, week, circles, link_count, filters) for week in weeks]
+    return pcts, link_count
+
+
+def compute_monthly_series(
+    frame: pd.DataFrame,
+    months: list[str],
+    band: LinkAvailBand,
+    filters: list[dict],
+) -> tuple[list[float], int] | str:
+    if "Circle" not in frame.columns:
+        return "Kolom Circle tidak ada di file yang dimuat."
+    if "Month" not in frame.columns:
+        return "Kolom Month tidak ada di file yang dimuat."
+    if "Downtime" not in frame.columns:
+        return "Kolom Downtime tidak ada di file yang dimuat (diperlukan untuk Link Availability)."
+    year = _year_from_filters(filters)
+    if year is None:
+        return "Tahun scope tidak jelas untuk Link Availability."
+
+    circles = BAND_CONFIG[band]["circles"]
+    link_count = link_inventory_count(frame, circles, year, filters)
+    if link_count <= 0:
+        return (
+            f"Tidak ada data link/inventory untuk {BAND_CONFIG[band]['summary_label']} "
+            f"pada tahun {year} dengan filter aktif."
+        )
+
+    pcts = [
+        monthly_availability_percent(frame, month, circles, link_count, filters)
+        for month in months
+    ]
     return pcts, link_count
