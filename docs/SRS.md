@@ -99,6 +99,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-R04 | System prompt: every number must come from tool; do not invent data. |
 | FR-R05 | If model returns no tool calls, return safe message without fabricated metrics. |
 | FR-R06 | Load env via `python-dotenv` (`.env` not committed). |
+| FR-R07 | Before each `query_rows` execution, if the user did not name a year, inject `Year=date.today().year` into tool `filters` (same rules as FR-E15); skip for ticket-ID-only lookups; return tool error JSON when current year has no rows in scope. |
 
 ### 3.6 Application (`app.py`)
 

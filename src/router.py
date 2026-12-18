@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from src.engine import answer as local_answer
 from src.query import QueryError, run_query
+from src.year_scope import apply_default_year_to_spec
 from src.schema import ALLOWED_AGGS, ALLOWED_COLUMNS, FILTER_OPS, MEAN_COLUMNS
 
 load_dotenv()
@@ -18,6 +19,7 @@ SYSTEM = """You answer questions about a fiber-cut ticket table.
 You must call the query_rows tool for every number, ranking, or ticket lookup.
 Copy figures only from the tool result. If the tool returns no rows, say so.
 Do not invent counts, MTTR, vendors, or causes.
+Unless the user names a calendar year (20xx, tahun 20xx, year 20xx), scope counts and aggregates to the current calendar year only; the server adds Year=current year to tool queries (ticket-ID lookup by INC/TT number is exempt).
 Reply in the same language as the user. Keep the reply short.
 """
 
@@ -101,7 +103,11 @@ def _model_answer(frame: pd.DataFrame, text: str, api_key: str) -> str:
     for call in message.tool_calls:
         try:
             spec = json.loads(call.function.arguments or "{}")
-            payload = run_query(frame, spec)
+            spec, year_notice = apply_default_year_to_spec(frame, text, spec)
+            if year_notice:
+                payload = {"error": year_notice}
+            else:
+                payload = run_query(frame, spec)
         except (json.JSONDecodeError, QueryError) as exc:
             payload = {"error": str(exc)}
         tool_messages.append(

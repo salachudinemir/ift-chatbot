@@ -71,9 +71,9 @@ These patterns are handled without OpenAI:
 
 Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 6” or `W06` → filter `Week=W06`.
 
-### Default calendar year (all local answers)
+### Default calendar year (all answers)
 
-For **every** question handled by the local engine (count, Top N, average MTTR, compliance, grouped breakdowns, zone/circle/region slices, etc.), if you **do not** name a year, the engine applies **`Year` = current calendar year** (`date.today().year` on the server — e.g. **2026** now, **2027** next year with no code change). Replies include **`Tahun yyyy`** in the scope label so the filter is visible.
+**Rule:** If your question does **not** explicitly name a year (`20xx`, `tahun 20xx`, or `year 20xx`), every count, ranking, MTTR average, compliance %, vendor/zone breakdown, and LLM-backed `query_rows` call is scoped to **`Year` = current calendar year** only (`date.today().year` on the server — e.g. **2026** now). The bot never mixes 2025 and 2026 in one answer unless you name the year. Replies show **`Tahun yyyy`** in the scope label.
 
 **Exceptions:** ticket lookup by ID (`INC-…` / `TT…`) searches the full loaded file (no default year). If the workbook has no `Year` column, the default is skipped.
 

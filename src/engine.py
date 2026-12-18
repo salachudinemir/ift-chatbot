@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import re
-from datetime import date
 from difflib import SequenceMatcher
 
 import pandas as pd
 
 from src.query import QueryError, run_query
+from src.year_scope import apply_default_year_filters
 
 MONTHS = {
     "jan": "Jan",
@@ -93,7 +93,9 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
     if ticket:
         return _lookup(frame, ticket)
 
-    filters, year_notice = _apply_default_year(frame, question, _filters(frame, question))
+    filters, year_notice = apply_default_year_filters(
+        frame, question, _filters(frame, question)
+    )
     limit = _top_n(question)
     group = _group(question, filters)
 
@@ -410,47 +412,6 @@ def _format_multi_vendor_count(
     for vendor in vendors:
         lines.append(f"- {vendor}: {by_vendor.get(vendor, 0)}")
     return "\n".join(lines)
-
-
-def _question_has_year(question: str) -> bool:
-    if re.search(r"\b(20\d{2})\b", question):
-        return True
-    if re.search(r"\btahun\s*(20\d{2})\b", question):
-        return True
-    return bool(re.search(r"\byear\s*(20\d{2})\b", question))
-
-
-def _apply_default_year(
-    frame: pd.DataFrame, question: str, filters: list[dict]
-) -> tuple[list[dict], str | None]:
-    if _question_has_year(question):
-        return filters, None
-    if "Year" not in frame.columns:
-        return filters, None
-    if any(item.get("column") == "Year" for item in filters):
-        return filters, None
-
-    current_year = date.today().year
-    years = pd.to_numeric(frame["Year"], errors="coerce").dropna().astype(int)
-    if years.empty:
-        return filters, None
-    if current_year not in set(years):
-        return (
-            filters,
-            f"Tidak ada data untuk tahun {current_year}; sebutkan tahun yang ada di file (mis. tahun 2025).",
-        )
-
-    scoped = list(filters) + [{"column": "Year", "op": "eq", "value": current_year}]
-    try:
-        check = run_query(frame, {"filters": scoped, "agg": {"fn": "count"}})
-    except QueryError:
-        return filters, None
-    if int(check["records"][0]["Ticket_Count"]) == 0:
-        return (
-            filters,
-            f"Tidak ada tiket untuk filter tersebut di tahun {current_year}; coba tahun lain (mis. tahun 2025).",
-        )
-    return scoped, None
 
 
 def _geo_filters(frame: pd.DataFrame, question: str) -> tuple[list[dict], set[str]]:
