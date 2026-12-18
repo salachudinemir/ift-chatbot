@@ -73,6 +73,30 @@ def main() -> None:
     assert isinstance(via_engine, ChartResponse)
     print("OK engine dispatches chart")
 
+    link_cmds = [
+        "Grafik trend link availability W36 sampai W49 Java",
+        "Grafik trend link availability W36 sampai W49 Non Java",
+        "grafik trend link availability w36-w49 java tahun 2025",
+    ]
+    for question in link_cmds:
+        result = try_chart_answer(frame, question)
+        assert isinstance(result, ChartResponse), (question, result)
+        assert result.figure is not None
+        if "2025" in question.lower():
+            assert "Tahun 2025" in result.summary
+        elif "non java" not in question.lower():
+            if "tahun 2025" not in question.lower():
+                assert f"Tahun {cy}" in result.summary or "2025" in question
+        print(f"OK link availability: {question[:50]}")
+
+    link_2025 = try_chart_answer(
+        frame, "Grafik trend link availability W36 sampai W49 Java tahun 2025"
+    )
+    assert isinstance(link_2025, ChartResponse)
+    assert "Tahun 2025" in link_2025.summary
+    assert "JAVA" in link_2025.summary or "Java" in link_2025.summary
+    print("OK link availability explicit 2025 Java")
+
     no_cross_year = local_answer(frame, "ticket trend w36-w49")
     assert isinstance(no_cross_year, ChartResponse)
     scoped_total = int(

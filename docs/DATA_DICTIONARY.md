@@ -71,7 +71,9 @@ Columns present in `Master_Tracker_Analysis.xlsx` (63 columns) include:
 | `Cut_Address`, `Cut_Lat`, `Cut_Long` | Not whitelisted for query v1 |
 | `Severity_Alarm`, `Link_Status`, `TT_Status` | Operational; not whitelisted v1 |
 | `MTTR_NSA` | **Source** for `MTTR_Hours` |
-| `MTTR_SA`, `Downtime` | Not whitelisted v1 |
+| `MTTR_SA` | Not whitelisted v1 |
+| `Downtime` | Duration of link downtime per ticket; used **only** by Link Availability weekly charts (`src/link_avail.py`), not in `run_query` aggregates |
+| `IFT_Segment_ID` | Segment/link ID; inventory proxy (distinct count per year × 168 h/week) for link-hours denominator when no separate MFD file is loaded |
 | `SLA_Target`, `SLA_Category` | Reference; compliance uses `SLA_Status` |
 | `Coordinator_Name`, `Team_Name`, … | Context fields; not whitelisted v1 |
 
@@ -134,6 +136,19 @@ Implementation: `load.py` → `CANONICAL_VENDORS`, `_normalize_vendor`.
 | Metric | `100 * numerator / denominator` |
 
 Scope filters typically use `Week`, `Vendor`, `Month`, `Year`, `Region`, etc.
+
+## 5b. Link availability (weekly charts)
+
+| Field | Rule |
+|-------|------|
+| Formula | `Availability % = (1 − downtime_hours / link_hours) × 100`, clamp 0–100, 2 decimal places |
+| `downtime_hours` | Sum of `Downtime` (timedelta → hours; negative values ignored) for tickets in the week and Circle rollup |
+| `link_hours` | Distinct `IFT_Segment_ID` in scoped calendar year and Circle rollup × **168** hours per week |
+| Java rollup | Circles `JAYA`, `JAVA` |
+| Non Java rollup | Circles `SMTR`, `KSMP` |
+| References | Java ≥ **99.7%**; Non Java ≥ **99.5%** (chart dashed lines) |
+
+Full dashboard spec (IFT week calendar, MFD inventory): [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). Chatbot v1 uses a tracker-based inventory proxy when no MFD sheet is loaded.
 
 ## 6. Ticket ID formats and lookup display (engine)
 

@@ -56,6 +56,8 @@ Grafik trend tiket W36 sampai W49
 Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel
 Grafik MTTR compliance W36 sampai W49
 Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
+Grafik trend link availability W36 sampai W49 Java
+Grafik trend link availability W36 sampai W49 Non Java
 MTTR compliance W49 tahun 2025
 MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
 INC-20261203-00004272
@@ -112,8 +114,13 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik MTTR compliance W36 sampai W49` | Grafik garis: % kepatuhan per minggu + garis acuan **95%** |
 | `compliance trend w36 w49` | Sama |
 | `Grafik trend tiket W36-W49 tahun 2025` | Grafik hanya data **2025** |
+| `Grafik trend link availability W36 sampai W49 Java` | Grafik batang: % ketersediaan link per minggu (**JAYA** + **JAVA**), garis acuan **≥99,7%**, tahun berjalan |
+| `Grafik trend link availability W36 sampai W49 Non Java` | Sama untuk **SMTR** + **KSMP**, garis acuan **≥99,5%** |
+| `Grafik trend link availability W36-W49 Java tahun 2025` | Link availability hanya **2025** |
 
 Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
+
+Rumus dan pemetaan Circle/Zone: [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md).
 
 ### Zona dan region (singkat)
 

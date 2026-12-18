@@ -105,6 +105,9 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E19 | **Compliance trend:** per Week, meet SLA count ÷ total × 100 (FR-E10/11); line chart with point labels, dashed red **95%** reference line labeled `Reference 95%`, title `MTTR Compliance W{n} - W{m}`. | Implemented |
 | FR-E20 | Chart path MUST NOT use LLM; return `ChartResponse` (summary text + matplotlib `Figure`); `app.py` renders via `st.pyplot`. Short text summary includes week span, **`Tahun yyyy`**, vendors when filtered. | Implemented |
 | FR-E21 | Week list sorted numerically; single-week `Week` eq filter from NL parser disabled for charts (`include_single_week=False`) so range is not collapsed to one week. | Implemented |
+| FR-E24 | **Link availability trend:** recognize `grafik` + `link availability` / `link avail` + week range + **Java** or **Non Java**; optional explicit year (FR-E15). | Implemented |
+| FR-E25 | **Link availability formula:** per Week, `Availability % = (1 − downtime_hours / link_hours) × 100`, clamp 0–100, 2 decimals; downtime = sum of `Downtime` in scope; link_hours = distinct `IFT_Segment_ID` inventory proxy per calendar year × **168** h/week (no separate MFD sheet in chatbot v1 — see `docs/LINK_AVAILABILITY.md`). **Java** = circles `JAYA`+`JAVA`; **Non Java** = `SMTR`+`KSMP` (Zone/Circle NL filters stripped for this chart). | Implemented |
+| FR-E26 | **Link availability chart:** vertical bar per week, value labels (2 decimals), y-axis ~98–100%, dashed reference **≥99.7%** (Java) or **≥99.5%** (Non Java); titles `Link Availability JAVA (JAYA & JAVA)` / `Link Availability Non Java (SMTR & KSMP)`. | Implemented |
 
 ### 3.5 Router (`router.py`)
 
@@ -176,7 +179,8 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | query.py | FR-Q01–Q05 |
 | year_scope.py | FR-E15, FR-R07 |
 | engine.py | FR-E01–E23 (incl. E10–E14 compliance), chart dispatch to `charts.py` |
-| charts.py | FR-E17–E21 |
+| charts.py | FR-E17–E21, FR-E24–E26 |
+| link_avail.py | FR-E24–E25 |
 | chart_response.py | FR-E20 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
@@ -200,6 +204,9 @@ Canonical user commands for validation, demos, and documentation. Unless a row n
 | 11 | `MTTR compliance W49 tahun 2025` | FR-E14, FR-E10–E14 |
 | 12 | `MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel` | FR-E14, FR-E16 |
 | 13 | `INC-20261203-00004272` | FR-E01, FR-E22, FR-E23 (no FR-E15) |
+| 14 | `Grafik trend link availability W36 sampai W49 Java` | FR-E24–E26, FR-E15 |
+| 15 | `Grafik trend link availability W36 sampai W49 Non Java` | FR-E24–E26, FR-E15 |
+| 16 | `Grafik trend link availability W36 sampai W49 Java tahun 2025` | FR-E24–E26, FR-E14 |
 
 **Notes:**
 

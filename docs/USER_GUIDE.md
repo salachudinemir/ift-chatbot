@@ -70,6 +70,8 @@ Grafik trend tiket W36 sampai W49
 Grafik trend tiket W36 sampai W49 untuk Famika Mandau dan Sentratel
 Grafik MTTR compliance W36 sampai W49
 Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
+Grafik trend link availability W36 sampai W49 Java
+Grafik trend link availability W36 sampai W49 Non Java
 MTTR compliance W49 tahun 2025
 MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
 INC-20261203-00004272
@@ -99,17 +101,19 @@ These patterns are handled without OpenAI:
 | Ticket lookup | `INC-20250101-1` or `TT2025-1234` — see [Ticket lookup output](#ticket-lookup-output) |
 | **Ticket trend chart** | `Grafik trend tiket W36 sampai W49` / `ticket trend w36-w49` |
 | **Compliance trend chart** | `Grafik MTTR compliance W36 sampai W49` / `compliance trend w36 w49` |
+| **Link availability trend** | `Grafik trend link availability W36 sampai W49 Java` / `… Non Java` |
 
 Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 6” or `W06` → filter `Week=W06`.
 
 ### Charts in chat (local engine)
 
-Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). **All bar heights and compliance points come from `run_query`** on the loaded workbook—the model is not used for chart numbers.
+Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket trend and MTTR compliance use **`run_query`**; link availability uses **`src/link_avail.py`** on `Downtime` and segment IDs. The model is not used for chart numbers.
 
 | Chart | What you ask | What you get |
 |-------|----------------|---------------|
 | **Ticket trend** | `grafik`, `chart`, or `ticket trend` + week range | Blue vertical bars: X = Week, Y = ticket count, value label on each bar. Title e.g. `Ticket Trend W36 - W49`. |
 | **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week range | Red line with markers: compliance % per Week; dashed **95%** line labeled `Reference 95%`. Title e.g. `MTTR Compliance W36 - W49`. |
+| **Link availability trend** | `grafik trend link availability` + week range + **Java** or **Non Java** | Green bars: availability % per Week (2 decimals on bars); dashed reference **≥99.7%** (Java) or **≥99.5%** (Non Java). Titles `Link Availability JAVA (JAYA & JAVA)` / `Link Availability Non Java (SMTR & KSMP)`. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
@@ -145,6 +149,8 @@ The default-year rule is identical to counts and compliance (see below). Charts 
 | `total TT W49 untuk Famika dan Sentratel` | `Week=W49`, `Year=2026`, `Vendor` in Famika + Sentratel |
 | `Grafik trend tiket W36 sampai W49` | Weeks W36–W49, `Year=2026` only; one count per week |
 | `Grafik MTTR compliance W36–W49 tahun 2025` | Weeks W36–W49, `Year=2025` only |
+| `Grafik trend link availability W36–W49 Java` | Weeks W36–W49, Java circles JAYA+JAVA, default year |
+| `Grafik trend link availability W36–W49 Non Java tahun 2025` | Weeks W36–W49, SMTR+KSMP, `Year=2025` only |
 
 Canonical vendor names: **Famika**, **Mandau**, **Lintasarta**, **Sentratel**. List vendors after **`untuk`** or **`vendor`**, separated by **`dan`**, **`and`**, or commas. Each segment is matched by longest whole-word hit (so **Famika Mandau** in one segment means Famika **and** Mandau). Multi-vendor count answers include a **total** and one line per vendor.
 

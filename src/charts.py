@@ -10,6 +10,13 @@ from matplotlib.figure import Figure
 
 from src.chart_response import ChartResponse
 from src.engine import _filters, _normalize, _scope_label, _vendor_in_values
+from src.link_avail import (
+    BAND_CONFIG,
+    HOURS_PER_WEEK,
+    compute_weekly_series,
+    parse_link_avail_band,
+    wants_link_availability_chart,
+)
 from src.query import QueryError, run_query
 from src.year_scope import apply_default_year_filters
 
@@ -40,8 +47,9 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
     chart_kind = _chart_kind(question)
     if chart_kind is None:
         return (
-            "Jenis grafik tidak jelas. Contoh: grafik trend tiket W36-W49 "
-            "atau grafik MTTR compliance W36 sampai W49."
+            "Jenis grafik tidak jelas. Contoh: grafik trend tiket W36-W49, "
+            "grafik MTTR compliance W36 sampai W49, atau grafik trend link availability "
+            "W36 sampai W49 Java."
         )
 
     base_filters, year_notice = apply_default_year_filters(
@@ -52,14 +60,20 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
 
     if chart_kind == "ticket_trend":
         return _ticket_trend_chart(frame, weeks, base_filters, question)
+    if chart_kind == "link_availability":
+        return _link_availability_trend_chart(frame, weeks, base_filters, question)
     return _compliance_trend_chart(frame, weeks, base_filters, question)
 
 
 def _wants_chart(question: str) -> bool:
+    if wants_link_availability_chart(question) and any(h in question for h in CHART_HINTS):
+        return True
     if any(hint in question for hint in CHART_HINTS):
         return True
     if "trend" in question or "tren" in question:
         if any(h in question for h in TICKET_COUNT_HINTS + COMPLIANCE_HINTS):
+            return True
+        if wants_link_availability_chart(question):
             return True
     if "ticket trend" in question or "compliance trend" in question:
         return True
@@ -67,6 +81,8 @@ def _wants_chart(question: str) -> bool:
 
 
 def _chart_kind(question: str) -> str | None:
+    if wants_link_availability_chart(question):
+        return "link_availability"
     if any(h in question for h in COMPLIANCE_HINTS):
         return "compliance"
     if any(h in question for h in TICKET_TREND_HINTS) and any(
@@ -132,6 +148,59 @@ def _ticket_trend_chart(
         extra=f"Total tiket di rentang: {sum(counts)}.",
     )
     return ChartResponse(summary=summary, figure=fig)
+
+
+def _link_availability_trend_chart(
+    frame: pd.DataFrame,
+    weeks: list[str],
+    base_filters: list[dict],
+    question: str,
+) -> ChartResponse | str:
+    band = parse_link_avail_band(question)
+    if band is None:
+        return (
+            "Sebutkan Java atau Non Java untuk grafik link availability, mis. "
+            "Grafik trend link availability W36 sampai W49 Java."
+        )
+
+    computed = compute_weekly_series(frame, weeks, band, base_filters)
+    if isinstance(computed, str):
+        return computed
+    pcts, link_count = computed
+
+    cfg = BAND_CONFIG[band]
+    span = _week_title_span(weeks)
+    caption = _link_avail_caption(base_filters, cfg["summary_label"], link_count)
+    fig = _plot_link_availability_trend(
+        weeks,
+        pcts,
+        span,
+        caption,
+        title=cfg["title"],
+        reference=cfg["reference"],
+        ref_label=cfg["ref_label"],
+    )
+    avg = round(sum(pcts) / len(pcts), 2) if pcts else 0.0
+    summary = _chart_summary(
+        f"{cfg['title']} {span}",
+        _link_avail_display_filters(base_filters),
+        extra=f"Rata-rata availability di rentang: {avg}% "
+        f"(denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu dari data tracker).",
+    )
+    return ChartResponse(summary=summary, figure=fig)
+
+
+def _link_avail_display_filters(base_filters: list[dict]) -> list[dict]:
+    return [f for f in base_filters if f.get("column") not in {"Zone", "Circle"}]
+
+
+def _link_avail_caption(base_filters: list[dict], band_label: str, link_count: int) -> str:
+    scope = _scope_label(_link_avail_display_filters(base_filters)).strip()
+    parts = [band_label]
+    if scope:
+        parts.append(scope)
+    parts.append(f"~{link_count} link (inventory proxy)")
+    return " · ".join(parts)
 
 
 def _compliance_trend_chart(
@@ -246,6 +315,45 @@ def _plot_compliance_trend(
             textcoords="offset points",
             xytext=(0, 8),
             ha="center",
+            fontsize=8,
+        )
+    fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
+    fig.tight_layout(rect=[0, 0.04, 1, 1])
+    return fig
+
+
+def _plot_link_availability_trend(
+    weeks: list[str],
+    pcts: list[float],
+    span: str,
+    caption: str,
+    *,
+    title: str,
+    reference: float,
+    ref_label: str,
+) -> Figure:
+    labels = [f"W{int(w[1:])}" for w in weeks]
+    fig, ax = plt.subplots(figsize=(10, 5))
+    bars = ax.bar(labels, pcts, color="#1a9850", edgecolor="#146b38", linewidth=0.6)
+    ax.axhline(reference, color="#d62728", linestyle="--", linewidth=1.5, label=ref_label)
+    ax.set_title(f"{title} {span}")
+    ax.set_xlabel("Week")
+    ax.set_ylabel("Availability %")
+    y_floor = 98.0
+    y_ceil = 100.0
+    if pcts:
+        y_floor = min(y_floor, min(pcts) - 0.15)
+        y_floor = max(97.5, y_floor)
+    ax.set_ylim(y_floor, y_ceil)
+    ax.legend(loc="lower right")
+    ax.tick_params(axis="x", rotation=45 if len(labels) > 8 else 0)
+    for bar, value in zip(bars, pcts):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height(),
+            f"{value:.2f}",
+            ha="center",
+            va="bottom",
             fontsize=8,
         )
     fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
