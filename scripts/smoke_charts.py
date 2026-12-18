@@ -28,12 +28,10 @@ from src.mttr_sa_nsa import (
 _HMM_TICK = re.compile(r"^\d+:\d{2}$")
 
 
-def _assert_mttr_chart_hmm(chart: ChartResponse, *, expect_sa_subhour: bool = False) -> None:
+def _assert_mttr_chart_hmm(chart: ChartResponse) -> None:
     """Chart summary, Y-axis, and bar labels use [h]:mm], not decimal hours."""
     assert re.search(r"\d+:\d{2}", chart.summary), chart.summary
     assert not re.search(r"\d+\.\d+\s*(jam|hours|h)\b", chart.summary, re.I), chart.summary
-    if expect_sa_subhour:
-        assert "0:01" in chart.summary, chart.summary
     ax = chart.figure.axes[0]
     assert ax.get_ylabel() == MTTR_DURATION_YLABEL, ax.get_ylabel()
     for tick in ax.get_yticklabels():
@@ -159,10 +157,7 @@ def main() -> None:
         assert result.figure is not None
         assert f"Tahun {cy}" in result.summary
         assert "NSA_SA=" not in result.summary
-        _assert_mttr_chart_hmm(
-            result,
-            expect_sa_subhour=question.startswith("Grafik MTTR SA W40"),
-        )
+        _assert_mttr_chart_hmm(result)
         print(f"OK MTTR duration chart: {result.summary[:95]}…")
 
     stacked_q = (
@@ -197,6 +192,7 @@ def main() -> None:
     assert "acuan 8:00" in nsa_text
     assert " jam" not in nsa_text
     assert re.search(r":\d{2}", nsa_text), nsa_text
+    assert "dari 330 tiket" in nsa_text or "dari 329 tiket" in nsa_text, nsa_text
     print(f"OK MTTR NSA text: {nsa_text}")
 
     sa_q = "berapa MTTR SA di W43?"
@@ -206,7 +202,9 @@ def main() -> None:
     assert "MTTR SA" in sa_text
     assert "acuan 4:00" in sa_text
     assert " jam" not in sa_text
-    assert re.search(r"\d+ menit", sa_text), sa_text
+    assert "dari 1 tiket" in sa_text, sa_text
+    assert re.search(r"3:4[0-9]", sa_text), sa_text
+    assert "329 tiket" not in sa_text and "330 tiket" not in sa_text, sa_text
     print(f"OK MTTR SA text: {sa_text}")
 
     link_vendor = try_chart_answer(

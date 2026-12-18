@@ -38,8 +38,8 @@ Source references: `src/schema.py`, `src/load.py`, and sample file `Master_Track
 
 | Column | Source (Excel) | Unit | Notes |
 |--------|----------------|------|-------|
-| `MTTR_Hours` | `MTTR_NSA` | Hours | Derived in `clean_frame`; Excel duration or numeric day fraction × 24; weekly MTTR NSA chart series (mean per Week, all tickets in scope) |
-| `MTTR_SA_Hours` | `MTTR_SA` | Hours | Parsed duration from `MTTR_SA`; weekly MTTR SA chart series (mean per Week, all tickets in scope) |
+| `MTTR_Hours` | `MTTR_NSA` | Hours | Derived in `clean_frame`; weekly MTTR NSA chart/text mean per Week over rows with **MTTR_Hours > 0** in scope |
+| `MTTR_SA_Hours` | `MTTR_SA` | Hours | Parsed duration from `MTTR_SA`; weekly MTTR SA chart/text mean per Week over rows with **MTTR_SA_Hours > 0** in scope |
 | `NOC_Response_Minutes` | `NOC_Response_Time` | Minutes | Hours × 60 from same duration logic |
 | `Exclude_MTTR` | `Exclude_MTTR` | Flag/number | Numeric coercion |
 
@@ -132,8 +132,8 @@ Implementation: `load.py` → `CANONICAL_VENDORS`, `_normalize_vendor`.
 
 | Metric | Source column | Internal mean column | Reference | Scope rule |
 |--------|---------------|----------------------|-----------|------------|
-| **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4 hours** | Mean over **all tickets** matching Week/Year/Vendor/… filters |
-| **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8 hours** | Same; **do not** add `NSA_SA=NSA` when the user says “MTTR NSA” |
+| **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4:00** | Mean over tickets in scope (Week/Year/Vendor/…) **with `MTTR_SA_Hours` > 0**; reply/charts show that count |
+| **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8:00** | Same for **`MTTR_Hours` > 0**; **do not** add `NSA_SA=NSA` when the user says “MTTR NSA” |
 
 Phrases like “berapa MTTR NSA di W43?” map to mean `MTTR_Hours`, not `MTTR_Hours` with `NSA_SA` inferred from the word “NSA”. Implementation: `src/mttr_sa_nsa.py`, `src/engine.py` (`_filters` skips auto-`NSA_SA` on MTTR SA/NSA phrases).
 

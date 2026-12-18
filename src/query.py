@@ -75,6 +75,8 @@ def _apply_filters(frame: pd.DataFrame, filters: list) -> pd.DataFrame:
             mask = series.astype(str).str.casefold().isin(wanted)
         elif op == "contains":
             mask = series.astype(str).str.contains(str(value), case=False, na=False, regex=False)
+        elif op == "gt":
+            mask = pd.to_numeric(series, errors="coerce") > float(value)
         elif op == "gte":
             mask = pd.to_numeric(series, errors="coerce") >= float(value)
         else:

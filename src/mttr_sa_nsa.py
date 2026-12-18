@@ -91,6 +91,11 @@ def _hours_axis_formatter(value: float, _pos) -> str:
     return hours_to_hmm(value)
 
 
+def _positive_mttr_filters(base_filters: list[dict], column: str) -> list[dict]:
+    """Scope filters plus column > 0 (denominator for MTTR SA/NSA means)."""
+    return list(base_filters) + [{"column": column, "op": "gt", "value": 0}]
+
+
 def _mean_mttr_hours(
     frame: pd.DataFrame,
     week: str,
@@ -98,10 +103,11 @@ def _mean_mttr_hours(
     *,
     column: str,
 ) -> tuple[float, int]:
-    """Mean duration column for the week (all tickets in scope; no NSA_SA slice)."""
-    filters = list(base_filters) + [
-        {"column": "Week", "op": "eq", "value": week},
-    ]
+    """Mean duration column for the week (tickets with value > 0 only; no NSA_SA slice)."""
+    filters = _positive_mttr_filters(
+        list(base_filters) + [{"column": "Week", "op": "eq", "value": week}],
+        column,
+    )
     try:
         count = int(
             run_query(frame, {"filters": filters, "agg": {"fn": "count"}})["records"][0][
@@ -129,10 +135,11 @@ def _mttr_chart_filters(base_filters: list[dict]) -> list[dict]:
 def _mean_mttr_scope(
     frame: pd.DataFrame, chart_filters: list[dict], column: str
 ) -> tuple[float | None, int]:
-    """Mean duration column for all tickets matching scope filters (no NSA_SA slice)."""
+    """Mean duration column for tickets with value > 0 in scope (no NSA_SA slice)."""
+    filters = _positive_mttr_filters(chart_filters, column)
     try:
         count = int(
-            run_query(frame, {"filters": chart_filters, "agg": {"fn": "count"}})["records"][0][
+            run_query(frame, {"filters": filters, "agg": {"fn": "count"}})["records"][0][
                 "Ticket_Count"
             ]
         )
@@ -140,7 +147,7 @@ def _mean_mttr_scope(
             return None, 0
         raw = run_query(
             frame,
-            {"filters": chart_filters, "agg": {"fn": "mean", "column": column}},
+            {"filters": filters, "agg": {"fn": "mean", "column": column}},
         )["records"][0].get(f"mean_{column}")
         if raw is None or (isinstance(raw, float) and pd.isna(raw)):
             return None, count
@@ -167,7 +174,17 @@ def answer_mttr_duration_mean(
         except QueryError as exc:
             return str(exc)
         if sa_count == 0:
-            return f"Tidak ada tiket untuk filter itu, jadi MTTR SA tidak dihitung."
+            scope_n = int(
+                run_query(
+                    frame, {"filters": chart_filters, "agg": {"fn": "count"}}
+                )["records"][0]["Ticket_Count"]
+            )
+            if scope_n == 0:
+                return "Tidak ada tiket untuk filter itu, jadi MTTR SA tidak dihitung."
+            return (
+                f"Rata-rata MTTR SA{scope}: tidak ada tiket dengan MTTR_SA > 0 "
+                f"(dari {scope_n} tiket dalam scope; acuan {REF_SA_LABEL})."
+            )
         if sa_value is None:
             lines.append(
                 f"Rata-rata MTTR SA{scope}: tidak ada nilai kolom MTTR_SA "
@@ -187,7 +204,17 @@ def answer_mttr_duration_mean(
         except QueryError as exc:
             return str(exc)
         if nsa_count == 0:
-            return f"Tidak ada tiket untuk filter itu, jadi MTTR NSA tidak dihitung."
+            scope_n = int(
+                run_query(
+                    frame, {"filters": chart_filters, "agg": {"fn": "count"}}
+                )["records"][0]["Ticket_Count"]
+            )
+            if scope_n == 0:
+                return "Tidak ada tiket untuk filter itu, jadi MTTR NSA tidak dihitung."
+            return (
+                f"Rata-rata MTTR NSA{scope}: tidak ada tiket dengan MTTR_NSA > 0 "
+                f"(dari {scope_n} tiket dalam scope; acuan {REF_TOTAL_LABEL})."
+            )
         if nsa_value is None:
             lines.append(
                 f"Rata-rata MTTR NSA{scope}: tidak ada nilai kolom MTTR_NSA "
@@ -256,7 +283,8 @@ def mttr_duration_chart(
         extra = (
             f"Rata-rata kolom MTTR_SA di rentang: {hours_to_hmm_label(_series_mean(sa_hours))}; "
             f"MTTR_NSA: {hours_to_hmm_label(_series_mean(nsa_hours))} "
-            f"({ticket_n} tiket dalam scope, mean per minggu dari kolom Excel)."
+            f"(jumlah tiket dengan nilai > 0 per minggu: {ticket_n}; "
+            f"mean per minggu dari kolom Excel)."
         )
 
     summary = _chart_summary(f"{title_key} trend", chart_filters, extra=extra)
@@ -272,7 +300,7 @@ def _series_mean(values: list[float]) -> float:
 def _duration_summary_extra(column_label: str, hours: list[float], counts: list[int]) -> str:
     return (
         f"Rata-rata kolom {column_label} di rentang: {hours_to_hmm_label(_series_mean(hours))} "
-        f"({sum(counts)} tiket dalam scope, mean per minggu dari kolom Excel)."
+        f"(jumlah tiket dengan nilai > 0 per minggu: {sum(counts)}; mean per minggu dari kolom Excel)."
     )
 
 

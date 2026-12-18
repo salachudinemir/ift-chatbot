@@ -79,7 +79,7 @@ INC-20261203-00004272
 | **Grafik tiket & compliance** | 7–10 | Rentang minggu `W36 sampai W49` / `W36-W49`; angka dari data, bukan AI. |
 | **Riwayat tahun lama** | 11–12 | Wajib sebut `tahun 2025` / `2025` agar tidak tercampur 2026. |
 | **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. |
-| **Grafik MTTR SA / NSA (jam)** | 17–19 | Rata-rata jam per minggu dari kolom `MTTR_SA` / `MTTR_NSA` (bukan filter `NSA_SA`); oranye SA, biru NSA; acuan **4:00** / **8:00**. |
+| **Grafik MTTR SA / NSA (jam)** | 17–19 | Rata-rata jam per minggu dari kolom `MTTR_SA` / `MTTR_NSA` **hanya tiket dengan nilai &gt; 0** (bukan filter `NSA_SA`); oranye SA, biru NSA; acuan **4:00** / **8:00**. |
 | **Lookup tiket** | 20 | `INC-…` / `TT…` — cari **seluruh file**, tanpa filter tahun otomatis. |
 
 | Aturan umum | Arti |
@@ -100,8 +100,8 @@ Penjelasan lebih rinci per topik: bagian di bawah.
 | `Berapa jumlah tiket week 49?` / `W49` | Tiket minggu W49, **tahun berjalan** |
 | `Jumlah tiket zone Java` | Filter zona Java, tahun berjalan |
 | `Top 5 vendor terbanyak` | 5 vendor dengan tiket terbanyak, tahun berjalan |
-| `Berapa MTTR NSA di W43?` | Rata-rata kolom **MTTR_NSA** untuk semua tiket W43 tahun berjalan (tanpa filter `NSA_SA=NSA`) |
-| `Berapa MTTR SA di W43?` | Rata-rata kolom **MTTR_SA** untuk semua tiket W43 tahun berjalan |
+| `Berapa MTTR NSA di W43?` | Rata-rata **MTTR_NSA** hanya tiket W43 dengan nilai **&gt; 0** (tanpa filter `NSA_SA`); jawaban menyebut `dari N tiket` = pembagian rata-rata |
+| `Berapa MTTR SA di W43?` | Rata-rata **MTTR_SA** hanya tiket dengan **MTTR_SA &gt; 0** (bisa jauh lebih sedikit dari total tiket minggu itu) |
 | `Rata-rata MTTR NSA untuk Famika di W43` | MTTR NSA + filter vendor |
 
 ### Rata-rata durasi MTTR SA / NSA (jam)
@@ -113,12 +113,12 @@ Penjelasan lebih rinci per topik: bagian di bawah.
 | **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4:00** |
 | **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8:00** |
 
-Rata-rata dihitung dari **semua tiket dalam scope** (minggu, tahun, vendor, zona, …)—bukan hanya baris dengan `NSA_SA=SA` atau `NSA_SA=NSA`.
+Rata-rata dihitung dari tiket dalam scope (minggu, tahun, vendor, zona, …) yang punya **nilai durasi &gt; 0** pada kolom metrik tersebut—**bukan** semua tiket minggu itu, dan **bukan** filter `NSA_SA=SA` / `NSA_SA=NSA`. Angka **`dari N tiket`** di jawaban = **N** pembagian rata-rata (tiket dengan nilai &gt; 0).
 
 | Anda ketik (contoh) | Jawaban yang diharapkan (bentuk) |
 |-------------------|----------------------------------|
-| `Berapa MTTR NSA di W43?` | `Rata-rata MTTR NSA Week W43, Tahun 2026: 5:05 (dari N tiket; acuan 8:00).` — format **jam:menit**; **tanpa** teks `NSA_SA=NSA` |
-| `Berapa MTTR SA di W43?` | `Rata-rata MTTR SA Week W43, Tahun 2026: 1 menit (dari N tiket; acuan 4:00).` — jika rata-rata **&lt; 1 jam**, hanya **menit** |
+| `Berapa MTTR NSA di W43?` | `Rata-rata MTTR NSA Week W43, Tahun 2026: 5:05 (dari 330 tiket; acuan 8:00).` — **jam:menit**; **tanpa** `NSA_SA=NSA` |
+| `Berapa MTTR SA di W43?` | `Rata-rata MTTR SA Week W43, Tahun 2026: 3:46 (dari 1 tiket; acuan 4:00).` — contoh ketika hanya satu tiket punya MTTR SA &gt; 0 |
 | `Berapa MTTR SA dan NSA di W43?` | Dua baris: MTTR SA dan MTTR NSA masing-masing |
 
 Gunakan filter `NSA_SA` hanya jika Anda **sengaja** ingin membatasi **jumlah tiket** (mis. hitung tiket SA vs NSA), bukan untuk menghitung rata-rata durasi MTTR SA/NSA.

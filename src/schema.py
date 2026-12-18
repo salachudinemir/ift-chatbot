@@ -46,4 +46,4 @@ ALLOWED_AGGS = ("count", "mean", "nunique")
 
 MEAN_COLUMNS = ("MTTR_Hours", "MTTR_SA_Hours", "NOC_Response_Minutes")
 
-FILTER_OPS = ("eq", "in", "contains", "gte", "lte")
+FILTER_OPS = ("eq", "in", "contains", "gt", "gte", "lte")
