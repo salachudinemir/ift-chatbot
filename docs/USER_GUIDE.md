@@ -57,7 +57,7 @@ The main caption states that metrics are computed from loaded data (not fabricat
 
 ## Contoh perintah resmi (canonical examples)
 
-**Single source of truth:** the full copy-paste list (20 commands), category notes, and Indonesian explanations live only in **[PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi)**. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mirrors the same block for one-page printing. Update **PANDUAN** first when adding or changing chat commands; then sync QUICK_REFERENCE and SRS Appendix A.
+**Single source of truth:** the full copy-paste list (20 commands), **month equivalents** (`Setara bulan`), category notes, and Indonesian explanations live only in **[PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi)** and **[§ Minggu dan bulan](PANDUAN_PENGGUNA.md#minggu-dan-bulan-kolom-week--month)**. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mirrors the same block for one-page printing. Update **PANDUAN** first when adding or changing chat commands; then sync QUICK_REFERENCE and SRS Appendix A.
 
 Engine mapping notes (no duplicate command list here):
 
@@ -75,14 +75,15 @@ These patterns are handled without OpenAI:
 | Top vendors | `Top 5 vendor terbanyak` |
 | MTTR by vendor | `Rata-rata MTTR per vendor` |
 | Week filter | `Berapa jumlah tiket week 6?` / `minggu 6` / `W49` |
+| Month filter | `Berapa jumlah tiket November?` / `Nov` / `bulan 11` / `Jul - Nov` (column `Month`; SRS **FR-E30**) |
 | Year filter | Explicit: `… januari 2025`, `… tahun 2026`, or any `20xx` in the question |
 | Zone / Circle / Region | `jumlah tiket zone Java`, `compliance circle JAVA`, `tiket region JBRO`, `Region Jawa` → **Zone Java** |
 | MTTR compliance | `Berapa MTTR compliance di W49` (current year implied) or `… W49 tahun 2025` |
 | Week + multiple vendors | `Berapa total TT di W49 untuk Famika dan Sentratel` → `Week=W49`, default year, union of listed vendors; answer shows **total** plus `Vendor=…` per vendor. Colloquial **Famika Mandau** (without `dan` between them) resolves to **Famika** and **Mandau**. |
 | Week + multi-vendor compliance | `Berapa MTTR Compliance di W49 untuk Famika dan Sentratel?` → combined % plus `Vendor=…` per-vendor lines |
 | Ticket lookup | `INC-20250101-1` or `TT2025-1234` — see [Ticket lookup output](#ticket-lookup-output) |
-| **Ticket trend chart** | `Grafik trend tiket W36 sampai W49` / `ticket trend w36-w49` |
-| **Compliance trend chart** | `Grafik MTTR compliance W36 sampai W49` / `compliance trend w36 w49` |
+| **Ticket trend chart** | `Grafik trend tiket W36 sampai W49` / `Grafik trend tiket Jul - Nov` (month axis) |
+| **Compliance trend chart** | `Grafik MTTR compliance W36 sampai W49` / `Grafik MTTR compliance Jul - Nov` (month axis) |
 | **Link availability trend** | `Grafik trend link availability W36 sampai W49 Java` / `… Non Java` |
 | **MTTR SA / NSA duration** | `Grafik MTTR SA W40-W49` / `Grafik MTTR NSA …` / `Grafik MTTR SA & NSA …` (+ optional vendors) |
 
@@ -94,24 +95,28 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 
 | Chart | What you ask | What you get |
 |-------|----------------|---------------|
-| **Ticket trend** | `grafik`, `chart`, or `ticket trend` + week range | Blue vertical bars: X = Week, Y = ticket count, value label on each bar. Title e.g. `Ticket Trend W36 - W49`. |
-| **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week range | Red line with markers: compliance % per Week; dashed **95%** line labeled `Reference 95%`. Title e.g. `MTTR Compliance W36 - W49`. |
-| **Link availability trend** | `grafik trend link availability` + week range + **Java** or **Non Java** | Green bars: availability % per Week (2 decimals on bars); dashed reference **≥99.7%** (Java) or **≥99.5%** (Non Java). Titles `Link Availability JAVA (JAYA & JAVA)` / `Link Availability Non Java (SMTR & KSMP)`. Optional multi-vendor: `vendor Famika Mandau Sentratel` or `untuk vendor …` (denominator = distinct `IFT_Segment_ID` on filtered fact rows). See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
-| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `Grafik MTTR NSA …` / `Grafik MTTR SA & NSA …` + week range | Per Week: mean `MTTR_SA_Hours` / `MTTR_Hours` **only where &gt; 0** (vendor/year/week scope; no `NSA_SA`). Stacked chart: orange SA + blue NSA, y-axis `h:mm`, dashed **4:00** (SA) and **8:00** (total), segment labels. |
+| **Ticket trend** | `grafik`, `chart`, or `ticket trend` + **week or month range** | Blue vertical bars per **Week** or **Month** (FR-E31). Week: title `Ticket Trend W36 - W49`. Month: `Ticket Trend Jul - Nov`, X = `Jul` … `Nov`. |
+| **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week or month range | Red line per Week or Month; dashed **95%** reference. Titles `MTTR Compliance W36 - W49` or `MTTR Compliance Jul - Nov`. |
+| **Link availability trend** | `grafik trend link availability` + week or month range + **Java** or **Non Java** | Always **per Week**; month input resolves to distinct weeks in data (summary `Bulan …, minggu Wn - Wm`). Green bars, references **≥99.7%** / **≥99.5%**. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
+| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | Always **per Week**; month input → derived weeks + summary `Bulan …, minggu Wn - Wm`. Means on rows with value **&gt; 0** only (no `NSA_SA`). Stacked chart, `h:mm`, references **4:00** / **8:00**. |
 | **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. See [PANDUAN § MTTR SA/NSA](PANDUAN_PENGGUNA.md#rata-rata-durasi-mttr-sa--nsa-jam). |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
+**Month range syntax (when no week range):** `Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `November` / `bulan 11`. Explicit week range **wins** over month. Ticket/compliance charts bucket by **Month**; link availability and MTTR duration charts bucket by **Week** derived from scoped data (SRS **FR-E30**, **FR-E31**).
+
 **Optional vendors:** same as count queries — `untuk Famika dan Sentratel`, comma lists, etc.
 
-Each chart includes a short **text summary** (week span, filters) and an italic **caption** under the plot with scope (including **`Tahun yyyy`**).
+Each chart includes a short **text summary** (week and/or month span, filters) and an italic **caption** under the plot with scope (including **`Tahun yyyy`**).
 
 #### Chart examples: implied current year vs explicit year
 
 | Command | Year scope |
 |---------|------------|
 | `Grafik trend tiket W36 sampai W49` | **`Year` = current calendar year only** (e.g. Tahun 2026) |
+| `Grafik trend tiket Jul - Nov` | Months Jul–Nov, default year; **month axis** |
 | `Grafik MTTR compliance W36–W49` | Same default year |
+| `Grafik MTTR compliance Jul - Nov` | Months Jul–Nov, default year; **month axis** |
 | `ticket trend w36-w49 vendor Famika, Mandau` | Default year + listed vendors |
 | `grafik trend tiket W36-W49 tahun 2025` | **`Year = 2025` only** (historical) |
 | `Grafik MTTR compliance W36 sampai W49 tahun 2026` | **`Year = 2026` only** |
@@ -133,7 +138,9 @@ The default-year rule is identical to counts and compliance (see below). Charts 
 | `compliance W49 Region Jawa` | `Week=W49`, `Year=2026`, `Zone=Java` |
 | `total TT W49 untuk Famika dan Sentratel` | `Week=W49`, `Year=2026`, `Vendor` in Famika + Sentratel |
 | `Grafik trend tiket W36 sampai W49` | Weeks W36–W49, `Year=2026` only; one count per week |
+| `Grafik trend tiket Jul - Nov` | Months Jul–Nov, `Year=2026` only; one count per month |
 | `Grafik MTTR compliance W36–W49 tahun 2025` | Weeks W36–W49, `Year=2025` only |
+| `Grafik trend link availability Jul - Nov Java` | Distinct weeks in Jul–Nov data, Java, default year |
 | `Grafik trend link availability W36–W49 Java` | Weeks W36–W49, Java circles JAYA+JAVA, default year |
 | `Grafik trend link availability W36–W49 Non Java tahun 2025` | Weeks W36–W49, SMTR+KSMP, `Year=2025` only |
 

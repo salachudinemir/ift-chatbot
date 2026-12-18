@@ -80,7 +80,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E03 | Month tokens (ID/EN) → `Month` filter; 4-digit year → `Year` filter. |
 | FR-E04 | Substring / alias / fuzzy match for Vendor, Zone, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame; explicit `region`/`zone`/`circle` prefixes; `Region Jawa` → Zone Java. |
 | FR-E16 | After `vendor` / `untuk`, parse multiple vendor names separated by `dan` / `and` / comma; resolve each segment (whole-word, fuzzy); filter with `Vendor` op `in`; combined count and compliance answers + per-vendor breakdown when two or more named. |
-| FR-E15 | **Default calendar year (all local intents):** If the user does **not** explicitly name a year (`20xx`, `tahun 20xx`, `year 20xx`), add `Year=date.today().year` before aggregation for count, Top N, mean MTTR, compliance, **week-range charts**, geo/vendor/week/month filters, and global totals. Never mix multiple years in one answer unless the user named a year. Implemented in `src/year_scope.py` (`apply_default_year_filters`). Skip when `Year` column missing; skip for ticket-ID lookup. Show `Tahun yyyy` in scope labels and chart captions. Clear message when current year has no rows in scope. **All new local features MUST reuse this helper** — see also FR-R07. |
+| FR-E15 | **Default calendar year (all local intents):** If the user does **not** explicitly name a year (`20xx`, `tahun 20xx`, `year 20xx`), add `Year=date.today().year` before aggregation for count, Top N, mean MTTR, compliance, **week/month-range charts**, geo/vendor/week/month filters, and global totals. Never mix multiple years in one answer unless the user named a year. Implemented in `src/year_scope.py` (`apply_default_year_filters`). Skip when `Year` column missing; skip for ticket-ID lookup. Show `Tahun yyyy` in scope labels and chart captions. Clear message when current year has no rows in scope. **All new local features MUST reuse this helper** — see also FR-R07. |
 | FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
 | FR-E06 | Group-by hints: vendor, region, circle, category, root cause, month, week. |
 | FR-E07 | MTTR mean when question mentions rata/average/mttr and `mttr` in text. |
@@ -97,11 +97,11 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E13 | Reply includes scope label: `Week {Wnn}`, `Tahun {yyyy}`, `Bulan {Mon}`, plus other active filters (vendor, region, …). | Implemented (`_compliance_scope`) |
 | FR-E14 | When user specifies a calendar year (`20xx`), add `Year` filter together with week/month/vendor filters; required because duplicate `Week` values exist across years (e.g. 2025 and 2026). | Implemented (`_filters`) |
 
-**Week-range charts (local engine, `src/charts.py`):**
+**Week/month-range charts (local engine, `src/charts.py`, `src/chart_period.py`):**
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| FR-E17 | Recognize chart intents: `grafik` / `chart` / `graph` / `plot`, `ticket trend` / `grafik trend tiket`, `MTTR compliance` trend / `compliance trend`, with week range `W36-W49`, `W36 sampai W49`, or two+ week tokens. | Implemented |
+| FR-E17 | Recognize chart intents: `grafik` / `chart` / `graph` / `plot`, `ticket trend` / `grafik trend tiket`, `MTTR compliance` trend / `compliance trend`, with week range `W36-W49`, `W36 sampai W49`, or two+ week tokens; or **month range** when no week range (`Jul - Nov`, `bulan 7-11`) — see FR-E31. | Implemented |
 | FR-E18 | **Ticket trend:** per Week in range, `run_query` count with scope filters + `Year` (FR-E15) + optional vendors (same multi-vendor parsing as counts); vertical bar chart, value labels, title `Ticket Trend W{n} - W{m}`. | Implemented |
 | FR-E19 | **Compliance trend:** per Week, meet SLA count ÷ total × 100 (FR-E10/11); line chart with point labels, dashed red **95%** reference line labeled `Reference 95%`, title `MTTR Compliance W{n} - W{m}`. | Implemented |
 | FR-E20 | Chart path MUST NOT use LLM; return `ChartResponse` (summary text + matplotlib `Figure`); `app.py` renders via `st.pyplot`. Short text summary includes week span, **`Tahun yyyy`**, vendors when filtered. | Implemented |
