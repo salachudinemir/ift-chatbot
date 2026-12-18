@@ -12,6 +12,9 @@ from src.schema import BRIEF_COLUMNS, FILTER_COLUMNS, LOOKUP_COLUMNS
 
 EXCEL_EPOCH = pd.Timestamp("1899-12-30")
 
+CANONICAL_VENDORS = ("Famika", "Mandau", "Lintasarta", "Sentratel")
+_VENDOR_CANONICAL_MAP = {name.casefold(): name for name in CANONICAL_VENDORS}
+
 
 def load_excel(source: str | Path | BytesIO | bytes) -> pd.DataFrame:
     if isinstance(source, bytes):
@@ -43,6 +46,8 @@ def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
         data["SLA_Status"] = data["SLA_Status"].map(_normalize_sla_status)
     if "Zone" in data.columns:
         data["Zone"] = data["Zone"].map(_normalize_zone)
+    if "Vendor" in data.columns:
+        data["Vendor"] = data["Vendor"].map(_normalize_vendor)
 
     data = data.dropna(how="all")
     return data.reset_index(drop=True)
@@ -94,6 +99,24 @@ def _normalize_zone(value: str | None) -> str | None:
         return "Java"
     if key in {"non-java", "non java", "nonjawa", "non jawa"}:
         return "Non Java"
+    return value
+
+
+def _normalize_vendor(value: str | None) -> str | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    key = re.sub(r"\s+", " ", str(value).casefold()).strip()
+    if not key or key == "nan":
+        return None
+    if key in _VENDOR_CANONICAL_MAP:
+        return _VENDOR_CANONICAL_MAP[key]
+    compact_aliases = {
+        "lintas arta": "Lintasarta",
+        "lntasarta": "Lintasarta",
+        "sentra tel": "Sentratel",
+    }
+    if key in compact_aliases:
+        return compact_aliases[key]
     return value
 
 

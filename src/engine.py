@@ -54,6 +54,7 @@ TICKET_RE = re.compile(r"\b(INC-\d{8}-\d+|TT\d{4}-\d+)\b", re.IGNORECASE)
 TOP_RE = re.compile(r"\b(?:top|teratas)\s*(\d{1,2})\b", re.IGNORECASE)
 WEEK_RE = re.compile(r"\b(?:w|week|minggu)\s*0*(\d{1,2})\b", re.IGNORECASE)
 VENDOR_LIST_RE = re.compile(r"(?:\buntuk\s+)?\bvendor\s+(.+)$", re.IGNORECASE)
+UNTUK_TAIL_RE = re.compile(r"\buntuk\s+(.+)$", re.IGNORECASE)
 VENDOR_SPLIT_RE = re.compile(r"\s+(?:dan|and)\s+|,\s*", re.IGNORECASE)
 REGION_JAVA_RE = re.compile(r"\b(?:region|regional)\s+(jawa|java)\b", re.IGNORECASE)
 GEO_PREFIX_RES = (
@@ -271,8 +272,10 @@ def _filters(frame: pd.DataFrame, question: str) -> list[dict]:
 
 
 def _vendor_filter_specs(frame: pd.DataFrame, question: str) -> list[dict]:
-    """Build Vendor filter(s) from explicit multi-vendor lists or a single substring match."""
+    """Build Vendor filter(s) from explicit multi-vendor lists or whole-word vendor mentions."""
     vendors = _resolve_vendors_from_question(frame, question)
+    if not vendors:
+        vendors = _vendors_as_whole_words(frame, question)
     if vendors:
         return [_vendor_filter_for_labels(vendors)]
     match = _dimension_value_match(frame, "Vendor", question)
@@ -298,51 +301,92 @@ def _vendor_in_values(filters: list[dict]) -> list[str] | None:
     return None
 
 
-def _resolve_vendors_from_question(frame: pd.DataFrame, question: str) -> list[str] | None:
+def _vendor_blob_from_question(question: str) -> str | None:
     match = VENDOR_LIST_RE.search(question)
-    if not match:
-        return None
-    blob = re.sub(r"[?.!,;:]+$", "", match.group(1)).strip()
+    if match:
+        blob = match.group(1)
+    else:
+        tail = UNTUK_TAIL_RE.search(question)
+        if not tail:
+            return None
+        blob = tail.group(1)
+        if re.match(r"^\s*vendor\s+", blob, re.IGNORECASE):
+            blob = re.sub(r"^\s*vendor\s+", "", blob, flags=re.IGNORECASE)
+    blob = re.sub(r"[?.!,;:]+$", "", blob).strip()
+    return blob or None
+
+
+def _resolve_vendors_from_question(frame: pd.DataFrame, question: str) -> list[str] | None:
+    blob = _vendor_blob_from_question(question)
     if not blob:
+        return None
+    if not _blob_looks_like_vendor_list(frame, blob):
         return None
     phrases = [p.strip() for p in VENDOR_SPLIT_RE.split(blob) if p.strip()]
     if not phrases:
         return None
     resolved: list[str] = []
     for phrase in phrases:
-        label = _resolve_vendor_phrase(frame, phrase)
-        if not label:
+        segment_vendors = _resolve_vendor_segment(frame, phrase)
+        if not segment_vendors:
             return None
-        if label not in resolved:
-            resolved.append(label)
+        for label in segment_vendors:
+            if label not in resolved:
+                resolved.append(label)
     return resolved if resolved else None
 
 
-def _resolve_vendor_phrase(frame: pd.DataFrame, phrase: str) -> str | None:
+def _blob_looks_like_vendor_list(frame: pd.DataFrame, blob: str) -> bool:
+    if VENDOR_SPLIT_RE.search(blob):
+        return True
+    return bool(_resolve_vendor_segment(frame, blob))
+
+
+def _resolve_vendor_segment(frame: pd.DataFrame, phrase: str) -> list[str]:
+    """Map one list segment to one or more canonical vendor labels (longest whole-word matches)."""
     values = _distinct_values(frame, "Vendor")
     phrase_norm = re.sub(r"\s+", " ", phrase.casefold()).strip()
     if not phrase_norm:
-        return None
+        return []
+    whole_word = _vendor_labels_as_whole_words(phrase_norm, values)
+    if whole_word:
+        return whole_word
     for label in values:
         if label.casefold() == phrase_norm:
-            return label
-    prefix_matches = [label for label in values if phrase_norm.startswith(label.casefold())]
-    if prefix_matches:
-        return max(prefix_matches, key=len)
-    if phrase_norm in {v.casefold() for v in values}:
-        return next(v for v in values if v.casefold() == phrase_norm)
-    contained = [label for label in values if label.casefold() in phrase_norm]
-    if len(contained) == 1:
-        return contained[0]
-    if len(contained) > 1:
-        return max(contained, key=len)
-    return _resolve_dimension_value(frame, "Vendor", phrase, values=values, fuzzy_threshold=0.65)
+            return [label]
+    fuzzy = _resolve_dimension_value(
+        frame, "Vendor", phrase, values=values, fuzzy_threshold=0.72
+    )
+    return [fuzzy] if fuzzy else []
+
+
+def _vendor_labels_as_whole_words(text: str, values: list[str]) -> list[str]:
+    hits: list[tuple[int, str]] = []
+    for label in values:
+        match = re.search(rf"(?<!\w){re.escape(label.casefold())}(?!\w)", text)
+        if match:
+            hits.append((match.start(), label))
+    hits.sort(key=lambda item: item[0])
+    return [label for _, label in hits]
+
+
+def _vendors_as_whole_words(frame: pd.DataFrame, question: str) -> list[str]:
+    """All known vendor labels mentioned as whole words (longest labels checked first)."""
+    values = _distinct_values(frame, "Vendor")
+    return _vendor_labels_as_whole_words(question, values)
+
+
+def _resolve_vendor_phrase(frame: pd.DataFrame, phrase: str) -> str | None:
+    segment = _resolve_vendor_segment(frame, phrase)
+    if len(segment) == 1:
+        return segment[0]
+    return None
 
 
 def _compliance_per_vendor_lines(
     frame: pd.DataFrame, filters: list[dict], vendors: list[str]
 ) -> list[str]:
-    lines = ["Per vendor:"]
+    lines: list[str] = []
     meet_extra = [{"column": "SLA_Status", "op": "eq", "value": "Meet SLA"}]
     for vendor in vendors:
         vendor_filters = _filters_with_single_vendor(filters, vendor)
@@ -359,13 +403,13 @@ def _compliance_per_vendor_lines(
                 )["records"][0]["Ticket_Count"]
             )
         except QueryError as exc:
-            lines.append(f"- {vendor}: {exc}")
+            lines.append(f"Vendor={vendor}: {exc}")
             continue
         if total == 0:
-            lines.append(f"- {vendor}: tidak ada tiket")
+            lines.append(f"Vendor={vendor}: tidak ada tiket")
             continue
         pct = round(meet / total * 100, 1)
-        lines.append(f"- {vendor}: {pct}% ({meet}/{total} tiket Meet SLA)")
+        lines.append(f"Vendor={vendor}: {pct}% ({meet}/{total} tiket Meet SLA)")
     return lines
 
 
@@ -402,15 +446,14 @@ def _format_multi_vendor_count(
         return str(exc)
     total = int(total_result["records"][0]["Ticket_Count"])
     scope = _scope_label(filters)
-    lines = [f"Jumlah tiket{scope}: {total}."]
-    lines.append("Per vendor:")
+    lines = [f"Jumlah tiket{scope} — total: {total}."]
     by_vendor = {
         row["Vendor"]: int(row["Ticket_Count"])
         for row in breakdown["records"]
         if row.get("Vendor") is not None
     }
     for vendor in vendors:
-        lines.append(f"- {vendor}: {by_vendor.get(vendor, 0)}")
+        lines.append(f"Vendor={vendor}: {by_vendor.get(vendor, 0)}.")
     return "\n".join(lines)
 
 
@@ -440,6 +483,11 @@ def _geo_filters(frame: pd.DataFrame, question: str) -> tuple[list[dict], set[st
 
 def _dimension_value_match(frame: pd.DataFrame, column: str, question: str) -> str | None:
     values = _distinct_values(frame, column)
+    if column == "Vendor":
+        mentioned = _vendors_as_whole_words(frame, question)
+        if len(mentioned) == 1:
+            return mentioned[0]
+        return None
     if column in {"Zone", "Circle", "Region"}:
         return _best_geo_substring(question, column, values)
     for label in values:

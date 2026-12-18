@@ -19,7 +19,7 @@ Source references: `src/schema.py`, `src/load.py`, and sample file `Master_Track
 
 | Column | Description | Example values |
 |--------|-------------|----------------|
-| `Vendor` | Maintenance vendor / partner | Distinct names in tracker |
+| `Vendor` | Maintenance vendor / partner | **`Famika`**, **`Mandau`**, **`Lintasarta`**, **`Sentratel`** (normalized on load; colloquial “Famika Mandau” in chat means both Famika and Mandau when no `dan` separates them) |
 | `Month` | Month label | `Jan` … `Dec` |
 | `Year` | Calendar year (nullable **Int64** after load; not text-cleaned) | `2025`, `2026` |
 | `Week` | Reporting week (string, zero-padded) | `W01` … `W52` — **not unique across years** (e.g. W49 in 2025 and W49 in 2026) |
@@ -108,6 +108,21 @@ On load, common variants map to:
 | Other | Original text after `_clean_text` |
 
 Implementation: `load.py` → `_normalize_zone` after text columns are cleaned.
+
+## 4c. Vendor normalization
+
+Canonical vendor labels (local sample workbook):
+
+| Stored value |
+|--------------|
+| `Famika` |
+| `Mandau` |
+| `Lintasarta` |
+| `Sentratel` |
+
+On load, `Vendor` is matched case-insensitively to these four; a few spaced/typo aliases (e.g. `Lintas Arta` → `Lintasarta`) map to the canonical name. Other spellings are left unchanged for visibility in data QA.
+
+Implementation: `load.py` → `CANONICAL_VENDORS`, `_normalize_vendor`.
 
 ## 5. MTTR compliance calculation
 
