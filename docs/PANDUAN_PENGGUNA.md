@@ -58,6 +58,10 @@ Grafik MTTR compliance W36 sampai W49
 Grafik MTTR compliance W36 sampai W49 untuk Famika Mandau dan Sentratel
 Grafik trend link availability W36 sampai W49 Java
 Grafik trend link availability W36 sampai W49 Non Java
+Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel
+Grafik MTTR SA W40 - W49
+Grafik MTTR NSA W40 sampai W49
+Grafik MTTR SA & NSA W40 - W49 untuk Famika Mandau dan Sentratel
 MTTR compliance W49 tahun 2025
 MTTR compliance W49 tahun 2025 untuk Famika Mandau dan Sentratel
 INC-20261203-00004272
@@ -117,6 +121,10 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik trend link availability W36 sampai W49 Java` | Grafik batang: % ketersediaan link per minggu (**JAYA** + **JAVA**), garis acuan **≥99,7%**, tahun berjalan |
 | `Grafik trend link availability W36 sampai W49 Non Java` | Sama untuk **SMTR** + **KSMP**, garis acuan **≥99,5%** |
 | `Grafik trend link availability W36-W49 Java tahun 2025` | Link availability hanya **2025** |
+| `Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel` | Availability per minggu, filter **beberapa vendor** (sama seperti jumlah tiket) |
+| `Grafik MTTR SA W40 - W49 untuk vendor …` | Rata-rata jam **MTTR SA** per minggu (batang oranye, acuan putus-putus **4:00**) |
+| `Grafik MTTR NSA W40 sampai W49` | Rata-rata jam **MTTR NSA** per minggu (batang biru, acuan **8:00**) |
+| `Grafik MTTR SA & NSA W40-W49` | Batang **bertumpuk**: oranye = SA, biru = NSA; label `h:mm`; acuan 4:00 (SA) dan 8:00 (total) |
 
 Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
 

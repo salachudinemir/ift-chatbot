@@ -31,6 +31,8 @@ def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
         data["Date"] = _excel_dates(data["Date"])
     if "MTTR_NSA" in data.columns:
         data["MTTR_Hours"] = _duration_hours(data["MTTR_NSA"])
+    if "MTTR_SA" in data.columns:
+        data["MTTR_SA_Hours"] = _duration_hours(data["MTTR_SA"])
     if "NOC_Response_Time" in data.columns:
         data["NOC_Response_Minutes"] = _duration_hours(data["NOC_Response_Time"]) * 60
     if "Exclude_MTTR" in data.columns:

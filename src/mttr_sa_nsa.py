@@ -1,0 +1,287 @@
+"""Weekly MTTR SA / NSA duration charts (mean hours per Week)."""
+
+from __future__ import annotations
+
+import re
+from typing import Literal
+
+import matplotlib.pyplot as plt
+import pandas as pd
+from matplotlib.figure import Figure
+from matplotlib.ticker import FuncFormatter
+
+from src.chart_response import ChartResponse
+from src.engine import _scope_label, _vendor_in_values
+from src.query import QueryError, run_query
+
+MttrDurationKind = Literal["mttr_sa", "mttr_nsa", "mttr_sa_nsa"]
+
+SA_COLOR = "#ff7f0e"
+NSA_COLOR = "#1f77b4"
+REF_SA_HOURS = 4.0
+REF_TOTAL_HOURS = 8.0
+
+MTTR_SA_NSA_BOTH_RE = re.compile(
+    r"mttr\s+sa\s*(?:&|dan|and|\+)\s*nsa|sa\s*(?:&|dan|and|\+)\s*nsa.*mttr|mttr.*sa\s*(?:&|dan|and|\+)\s*nsa",
+    re.IGNORECASE,
+)
+MTTR_SA_ONLY_RE = re.compile(r"\bmttr\s+sa\b", re.IGNORECASE)
+MTTR_NSA_ONLY_RE = re.compile(r"\bmttr\s+nsa\b", re.IGNORECASE)
+
+
+def parse_mttr_duration_chart_kind(question: str) -> MttrDurationKind | None:
+    """Detect MTTR duration (hours) chart, not compliance %."""
+    compliance_markers = ("compliance", "kepatuhan", "meet sla", "persen", "percent", "%")
+    if any(m in question for m in compliance_markers):
+        return None
+    if MTTR_SA_NSA_BOTH_RE.search(question):
+        return "mttr_sa_nsa"
+    if MTTR_SA_ONLY_RE.search(question):
+        return "mttr_sa"
+    if MTTR_NSA_ONLY_RE.search(question):
+        return "mttr_nsa"
+    return None
+
+
+def hours_to_hmm(hours: float) -> str:
+    if hours is None or (isinstance(hours, float) and pd.isna(hours)):
+        return "0:00"
+    total_minutes = int(round(float(hours) * 60))
+    h, m = divmod(total_minutes, 60)
+    return f"{h}:{m:02d}"
+
+
+def _hours_axis_formatter(value: float, _pos) -> str:
+    if value < 0:
+        return ""
+    return hours_to_hmm(value)
+
+
+def _mean_mttr_hours(
+    frame: pd.DataFrame,
+    week: str,
+    base_filters: list[dict],
+    *,
+    nsa_sa: str,
+    column: str,
+) -> tuple[float, int]:
+    filters = list(base_filters) + [
+        {"column": "Week", "op": "eq", "value": week},
+        {"column": "NSA_SA", "op": "eq", "value": nsa_sa},
+    ]
+    try:
+        count = int(
+            run_query(frame, {"filters": filters, "agg": {"fn": "count"}})["records"][0][
+                "Ticket_Count"
+            ]
+        )
+        if count == 0:
+            return 0.0, 0
+        raw = run_query(
+            frame,
+            {"filters": filters, "agg": {"fn": "mean", "column": column}},
+        )["records"][0].get(f"mean_{column}")
+        if raw is None or (isinstance(raw, float) and pd.isna(raw)):
+            return 0.0, count
+        return round(float(raw), 4), count
+    except QueryError:
+        raise
+
+
+def mttr_duration_chart(
+    frame: pd.DataFrame,
+    weeks: list[str],
+    base_filters: list[dict],
+    question: str,
+    kind: MttrDurationKind,
+) -> ChartResponse | str:
+    if "NSA_SA" not in frame.columns:
+        return "Kolom NSA_SA tidak ada di file yang dimuat."
+    if kind in ("mttr_sa", "mttr_sa_nsa") and "MTTR_SA_Hours" not in frame.columns:
+        return "Kolom MTTR_SA tidak ada di file yang dimuat."
+    if kind in ("mttr_nsa", "mttr_sa_nsa") and "MTTR_Hours" not in frame.columns:
+        return "Kolom MTTR_NSA / MTTR_Hours tidak ada di file yang dimuat."
+
+    sa_hours: list[float] = []
+    nsa_hours: list[float] = []
+    sa_counts: list[int] = []
+    nsa_counts: list[int] = []
+
+    try:
+        for week in weeks:
+            if kind in ("mttr_sa", "mttr_sa_nsa"):
+                sa, sa_n = _mean_mttr_hours(
+                    frame, week, base_filters, nsa_sa="SA", column="MTTR_SA_Hours"
+                )
+                sa_hours.append(sa)
+                sa_counts.append(sa_n)
+            if kind in ("mttr_nsa", "mttr_sa_nsa"):
+                nsa, nsa_n = _mean_mttr_hours(
+                    frame, week, base_filters, nsa_sa="NSA", column="MTTR_Hours"
+                )
+                nsa_hours.append(nsa)
+                nsa_counts.append(nsa_n)
+    except QueryError as exc:
+        return str(exc)
+
+    span = _week_title_span(weeks)
+    caption = _chart_caption(base_filters)
+
+    if kind == "mttr_sa":
+        fig = _plot_mttr_single(sa_hours, weeks, span, caption, label="MTTR SA", color=SA_COLOR, ref=REF_SA_HOURS, ref_label="Reference 4:00 (SA)")
+        title_key = f"MTTR SA {span}"
+        extra = _duration_summary_extra("SA", sa_hours, sa_counts)
+    elif kind == "mttr_nsa":
+        fig = _plot_mttr_single(nsa_hours, weeks, span, caption, label="MTTR NSA", color=NSA_COLOR, ref=REF_TOTAL_HOURS, ref_label="Reference 8:00")
+        title_key = f"MTTR NSA {span}"
+        extra = _duration_summary_extra("NSA", nsa_hours, nsa_counts)
+    else:
+        fig = _plot_mttr_stacked(sa_hours, nsa_hours, weeks, span, caption)
+        title_key = f"MTTR SA & NSA {span}"
+        extra = (
+            f"Rata-rata SA di rentang: {hours_to_hmm(_series_mean(sa_hours))} "
+            f"({sum(sa_counts)} tiket SA); NSA: {hours_to_hmm(_series_mean(nsa_hours))} "
+            f"({sum(nsa_counts)} tiket NSA)."
+        )
+
+    summary = _chart_summary(f"{title_key} trend", base_filters, extra=extra)
+    return ChartResponse(summary=summary, figure=fig)
+
+
+def _series_mean(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    return sum(values) / len(values)
+
+
+def _duration_summary_extra(kind: str, hours: list[float], counts: list[int]) -> str:
+    return (
+        f"Rata-rata MTTR {kind} di rentang: {hours_to_hmm(_series_mean(hours))} "
+        f"({sum(counts)} tiket {kind} dalam scope)."
+    )
+
+
+def _plot_mttr_single(
+    values: list[float],
+    weeks: list[str],
+    span: str,
+    caption: str,
+    *,
+    label: str,
+    color: str,
+    ref: float,
+    ref_label: str,
+) -> Figure:
+    labels = [f"W{int(w[1:])}" for w in weeks]
+    fig, ax = plt.subplots(figsize=(10, 5))
+    bars = ax.bar(labels, values, color=color, label=label)
+    ax.axhline(ref, color="#333333", linestyle="--", linewidth=1.2, label=ref_label)
+    ax.set_title(f"{label} {span}")
+    ax.set_xlabel("Week")
+    ax.set_ylabel("Hours")
+    ax.yaxis.set_major_formatter(FuncFormatter(_hours_axis_formatter))
+    _set_duration_ylim(ax, values)
+    ax.legend(loc="upper right")
+    ax.tick_params(axis="x", rotation=45 if len(labels) > 8 else 0)
+    for bar, value in zip(bars, values):
+        if value <= 0:
+            continue
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height() / 2,
+            hours_to_hmm(value),
+            ha="center",
+            va="center",
+            fontsize=8,
+            color="white" if value > ref / 2 else "black",
+        )
+    fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
+    fig.tight_layout(rect=[0, 0.04, 1, 1])
+    return fig
+
+
+def _plot_mttr_stacked(
+    sa_values: list[float],
+    nsa_values: list[float],
+    weeks: list[str],
+    span: str,
+    caption: str,
+) -> Figure:
+    labels = [f"W{int(w[1:])}" for w in weeks]
+    fig, ax = plt.subplots(figsize=(10, 5))
+    sa_bars = ax.bar(labels, sa_values, color=SA_COLOR, label="MTTR SA")
+    nsa_bars = ax.bar(
+        labels, nsa_values, bottom=sa_values, color=NSA_COLOR, label="MTTR NSA"
+    )
+    ax.axhline(REF_SA_HOURS, color=SA_COLOR, linestyle="--", linewidth=1.2, alpha=0.8, label="Reference 4:00 (SA)")
+    ax.axhline(
+        REF_TOTAL_HOURS,
+        color=NSA_COLOR,
+        linestyle="--",
+        linewidth=1.2,
+        alpha=0.8,
+        label="Reference 8:00 (total)",
+    )
+    ax.set_title(f"MTTR SA & NSA {span}")
+    ax.set_xlabel("Week")
+    ax.set_ylabel("Hours")
+    ax.yaxis.set_major_formatter(FuncFormatter(_hours_axis_formatter))
+    totals = [a + b for a, b in zip(sa_values, nsa_values)]
+    _set_duration_ylim(ax, totals)
+    ax.legend(loc="upper right")
+    ax.tick_params(axis="x", rotation=45 if len(labels) > 8 else 0)
+    for bar, value in zip(sa_bars, sa_values):
+        if value <= 0:
+            continue
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            value / 2,
+            hours_to_hmm(value),
+            ha="center",
+            va="center",
+            fontsize=7,
+            color="white",
+        )
+    for bar, sa, nsa in zip(nsa_bars, sa_values, nsa_values):
+        if nsa <= 0:
+            continue
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            sa + nsa / 2,
+            hours_to_hmm(nsa),
+            ha="center",
+            va="center",
+            fontsize=7,
+            color="white",
+        )
+    fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
+    fig.tight_layout(rect=[0, 0.04, 1, 1])
+    return fig
+
+
+def _set_duration_ylim(ax, heights: list[float]) -> None:
+    peak = max(heights) if heights else REF_TOTAL_HOURS
+    upper = max(REF_TOTAL_HOURS + 1.0, peak * 1.15, 1.0)
+    ax.set_ylim(0, upper)
+
+
+def _week_title_span(weeks: list[str]) -> str:
+    def short(label: str) -> str:
+        return f"W{int(label[1:])}"
+
+    return f"{short(weeks[0])} - {short(weeks[-1])}"
+
+
+def _chart_caption(base_filters: list[dict]) -> str:
+    scope = _scope_label(base_filters).strip()
+    return scope if scope else "Semua data dalam scope filter"
+
+
+def _chart_summary(title: str, base_filters: list[dict], extra: str) -> str:
+    scope = _scope_label(base_filters)
+    vendors = _vendor_in_values(base_filters)
+    lines = [f"**{title}**{scope}."]
+    if vendors:
+        lines.append(f"Vendor: {', '.join(vendors)}.")
+    lines.append(extra)
+    return " ".join(lines)

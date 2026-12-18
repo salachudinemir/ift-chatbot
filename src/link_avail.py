@@ -107,7 +107,10 @@ def link_inventory_count(
     Distinct link count for denominator (link-hours = count × hours per week).
 
     Master_Tracker_Analysis.xlsx has no separate MFD inventory sheet; use distinct
-    IFT_Segment_ID per Circle rollup in the scoped calendar year (tickets imply links).
+    IFT_Segment_ID present on fact rows after chart filters (Vendor, Year, Region, …)
+    and Circle band — i.e. segments that appear in scoped downtime tickets, not a
+    global MFD roll-up. Multi-vendor: ``Vendor`` op ``in`` from the same NL parser
+    as counts/compliance (``vendor Famika Mandau Sentratel``, ``untuk vendor …``).
     """
     scoped = apply_chart_filters(frame, filters, skip_columns=_FILTER_SKIP_FOR_BAND)
     scoped = scoped[scoped["Circle"].isin(circles)]

@@ -18,6 +18,7 @@ from src.link_avail import (
     wants_link_availability_chart,
 )
 from src.query import QueryError, run_query
+from src.mttr_sa_nsa import mttr_duration_chart, parse_mttr_duration_chart_kind
 from src.year_scope import apply_default_year_filters
 
 WEEK_RANGE_RE = re.compile(
@@ -48,8 +49,8 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
     if chart_kind is None:
         return (
             "Jenis grafik tidak jelas. Contoh: grafik trend tiket W36-W49, "
-            "grafik MTTR compliance W36 sampai W49, atau grafik trend link availability "
-            "W36 sampai W49 Java."
+            "grafik MTTR compliance W36 sampai W49, grafik MTTR SA & NSA W40-W49, "
+            "atau grafik trend link availability W36 sampai W49 Java."
         )
 
     base_filters, year_notice = apply_default_year_filters(
@@ -62,6 +63,8 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
         return _ticket_trend_chart(frame, weeks, base_filters, question)
     if chart_kind == "link_availability":
         return _link_availability_trend_chart(frame, weeks, base_filters, question)
+    if chart_kind in ("mttr_sa", "mttr_nsa", "mttr_sa_nsa"):
+        return mttr_duration_chart(frame, weeks, base_filters, question, chart_kind)
     return _compliance_trend_chart(frame, weeks, base_filters, question)
 
 
@@ -83,6 +86,9 @@ def _wants_chart(question: str) -> bool:
 def _chart_kind(question: str) -> str | None:
     if wants_link_availability_chart(question):
         return "link_availability"
+    mttr_duration = parse_mttr_duration_chart_kind(question)
+    if mttr_duration:
+        return mttr_duration
     if any(h in question for h in COMPLIANCE_HINTS):
         return "compliance"
     if any(h in question for h in TICKET_TREND_HINTS) and any(
@@ -94,6 +100,9 @@ def _chart_kind(question: str) -> str | None:
     if "compliance trend" in question:
         return "compliance"
     if any(h in question for h in CHART_HINTS):
+        mttr_duration = parse_mttr_duration_chart_kind(question)
+        if mttr_duration:
+            return mttr_duration
         if "mttr" in question or "sla" in question:
             return "compliance"
         if any(h in question for h in TICKET_COUNT_HINTS):

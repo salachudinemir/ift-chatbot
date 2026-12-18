@@ -25,6 +25,7 @@ FILTER_COLUMNS = (
 
 MEASURE_COLUMNS = (
     "MTTR_Hours",
+    "MTTR_SA_Hours",
     "NOC_Response_Minutes",
     "Exclude_MTTR",
 )
@@ -43,6 +44,6 @@ ALLOWED_COLUMNS = LOOKUP_COLUMNS + FILTER_COLUMNS + MEASURE_COLUMNS + ("Ticket_C
 
 ALLOWED_AGGS = ("count", "mean", "nunique")
 
-MEAN_COLUMNS = ("MTTR_Hours", "NOC_Response_Minutes")
+MEAN_COLUMNS = ("MTTR_Hours", "MTTR_SA_Hours", "NOC_Response_Minutes")
 
 FILTER_OPS = ("eq", "in", "contains", "gte", "lte")

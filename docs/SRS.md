@@ -108,6 +108,8 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E24 | **Link availability trend:** recognize `grafik` + `link availability` / `link avail` + week range + **Java** or **Non Java**; optional explicit year (FR-E15). | Implemented |
 | FR-E25 | **Link availability formula:** per Week, `Availability % = (1 − downtime_hours / link_hours) × 100`, clamp 0–100, 2 decimals; downtime = sum of `Downtime` in scope; link_hours = distinct `IFT_Segment_ID` inventory proxy per calendar year × **168** h/week (no separate MFD sheet in chatbot v1 — see `docs/LINK_AVAILABILITY.md`). **Java** = circles `JAYA`+`JAVA`; **Non Java** = `SMTR`+`KSMP` (Zone/Circle NL filters stripped for this chart). | Implemented |
 | FR-E26 | **Link availability chart:** vertical bar per week, value labels (2 decimals), y-axis ~98–100%, dashed reference **≥99.7%** (Java) or **≥99.5%** (Non Java); titles `Link Availability JAVA (JAYA & JAVA)` / `Link Availability Non Java (SMTR & KSMP)`. | Implemented |
+| FR-E27 | **MTTR SA/NSA duration charts:** `Grafik MTTR SA` / `MTTR NSA` / `MTTR SA & NSA` + week range; per Week mean `MTTR_SA_Hours` (`NSA_SA=SA`) and/or mean `MTTR_Hours` (`NSA_SA=NSA`); stacked bars (orange SA, blue NSA), y-axis `h:mm`, references 4:00 SA and 8:00 total; optional multi-vendor (FR-E16). | Implemented |
+| FR-E28 | **Link availability multi-vendor:** same `Vendor` op `in` parsing as counts (`vendor …`, `untuk vendor …`, Famika Mandau phrase); denominator = distinct `IFT_Segment_ID` on fact rows after Vendor + Year + band circles (not global MFD). | Implemented |
 
 ### 3.5 Router (`router.py`)
 
@@ -179,8 +181,9 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | query.py | FR-Q01–Q05 |
 | year_scope.py | FR-E15, FR-R07 |
 | engine.py | FR-E01–E23 (incl. E10–E14 compliance), chart dispatch to `charts.py` |
-| charts.py | FR-E17–E21, FR-E24–E26 |
-| link_avail.py | FR-E24–E25 |
+| charts.py | FR-E17–E21, FR-E24–E28 |
+| link_avail.py | FR-E24–E25, FR-E28 |
+| mttr_sa_nsa.py | FR-E27 |
 | chart_response.py | FR-E20 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
@@ -207,6 +210,10 @@ Canonical user commands for validation, demos, and documentation. Unless a row n
 | 14 | `Grafik trend link availability W36 sampai W49 Java` | FR-E24–E26, FR-E15 |
 | 15 | `Grafik trend link availability W36 sampai W49 Non Java` | FR-E24–E26, FR-E15 |
 | 16 | `Grafik trend link availability W36 sampai W49 Java tahun 2025` | FR-E24–E26, FR-E14 |
+| 17 | `Grafik MTTR SA W40 - W49 untuk Famika Mandau dan Sentratel` | FR-E27, FR-E16 |
+| 18 | `Grafik MTTR NSA W40 sampai W49` | FR-E27 |
+| 19 | `Grafik MTTR SA & NSA W40 - W49` | FR-E27 |
+| 20 | `Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel` | FR-E24–E26, FR-E28, FR-E16 |
 
 **Notes:**
 

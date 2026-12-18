@@ -102,6 +102,7 @@ These patterns are handled without OpenAI:
 | **Ticket trend chart** | `Grafik trend tiket W36 sampai W49` / `ticket trend w36-w49` |
 | **Compliance trend chart** | `Grafik MTTR compliance W36 sampai W49` / `compliance trend w36 w49` |
 | **Link availability trend** | `Grafik trend link availability W36 sampai W49 Java` / `… Non Java` |
+| **MTTR SA / NSA duration** | `Grafik MTTR SA W40-W49` / `Grafik MTTR NSA …` / `Grafik MTTR SA & NSA …` (+ optional vendors) |
 
 Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 6” or `W06` → filter `Week=W06`.
 
@@ -113,7 +114,8 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 |-------|----------------|---------------|
 | **Ticket trend** | `grafik`, `chart`, or `ticket trend` + week range | Blue vertical bars: X = Week, Y = ticket count, value label on each bar. Title e.g. `Ticket Trend W36 - W49`. |
 | **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week range | Red line with markers: compliance % per Week; dashed **95%** line labeled `Reference 95%`. Title e.g. `MTTR Compliance W36 - W49`. |
-| **Link availability trend** | `grafik trend link availability` + week range + **Java** or **Non Java** | Green bars: availability % per Week (2 decimals on bars); dashed reference **≥99.7%** (Java) or **≥99.5%** (Non Java). Titles `Link Availability JAVA (JAYA & JAVA)` / `Link Availability Non Java (SMTR & KSMP)`. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
+| **Link availability trend** | `grafik trend link availability` + week range + **Java** or **Non Java** | Green bars: availability % per Week (2 decimals on bars); dashed reference **≥99.7%** (Java) or **≥99.5%** (Non Java). Titles `Link Availability JAVA (JAYA & JAVA)` / `Link Availability Non Java (SMTR & KSMP)`. Optional multi-vendor: `vendor Famika Mandau Sentratel` or `untuk vendor …` (denominator = distinct `IFT_Segment_ID` on filtered fact rows). See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
+| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `Grafik MTTR NSA …` / `Grafik MTTR SA & NSA …` + week range | Per Week: mean `MTTR_SA_Hours` on `NSA_SA=SA` and/or mean `MTTR_Hours` on `NSA_SA=NSA`. Stacked chart: orange SA + blue NSA, y-axis `h:mm`, dashed **4:00** (SA) and **8:00** (total), segment labels. |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
