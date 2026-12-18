@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import re
+from datetime import date
+from difflib import SequenceMatcher
+
+import pandas as pd
 
 from src.query import QueryError, run_query
 
@@ -49,7 +53,33 @@ MONTHS = {
 TICKET_RE = re.compile(r"\b(INC-\d{8}-\d+|TT\d{4}-\d+)\b", re.IGNORECASE)
 TOP_RE = re.compile(r"\b(?:top|teratas)\s*(\d{1,2})\b", re.IGNORECASE)
 WEEK_RE = re.compile(r"\b(?:w|week|minggu)\s*0*(\d{1,2})\b", re.IGNORECASE)
+REGION_JAVA_RE = re.compile(r"\b(?:region|regional)\s+(jawa|java)\b", re.IGNORECASE)
+GEO_PREFIX_RES = (
+    (re.compile(r"\b(?:region|regional)\s+([a-z0-9][\w-]*(?:\s+[\w-]+)?)", re.IGNORECASE), "Region"),
+    (re.compile(r"\b(?:zone|zona)\s+([a-z0-9][\w-]*(?:\s+[\w-]+)?)", re.IGNORECASE), "Zone"),
+    (re.compile(r"\b(?:circle|lingkaran)\s+([a-z0-9][\w-]*)", re.IGNORECASE), "Circle"),
+)
 
+COLUMN_ALIASES: dict[str, dict[str, str]] = {
+    "Zone": {
+        "jawa": "Java",
+        "java": "Java",
+        "non java": "Non Java",
+        "non-java": "Non Java",
+        "nonjawa": "Non Java",
+        "non jawa": "Non Java",
+    },
+}
+
+DIMENSION_COLUMNS = (
+    "Vendor",
+    "Zone",
+    "Region",
+    "Circle",
+    "Root_Cause",
+    "Category",
+    "NSA_SA",
+)
 
 def answer(frame: pd.DataFrame, text: str) -> str | None:
     """Return a local answer, or None when the question is not a known pattern."""
@@ -61,9 +91,9 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
     if ticket:
         return _lookup(frame, ticket)
 
-    filters = _filters(frame, question)
+    filters, year_notice = _apply_default_year(frame, question, _filters(frame, question))
     limit = _top_n(question)
-    group = _group(question)
+    group = _group(question, filters)
 
     wants_compliance = _wants_compliance(question)
     wants_mean = any(word in question for word in ("rata", "average", "avg", "mttr"))
@@ -76,6 +106,8 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
     )
 
     if wants_compliance:
+        if year_notice:
+            return year_notice
         return _compliance(frame, filters)
 
     if not (wants_mean or wants_count or wants_rank or filters):
@@ -91,6 +123,8 @@ def answer(frame: pd.DataFrame, text: str) -> str | None:
     else:
         spec["agg"] = {"fn": "count"}
 
+    if year_notice:
+        return year_notice
     try:
         result = run_query(frame, spec)
     except QueryError as exc:
@@ -164,7 +198,9 @@ def _lookup(frame: pd.DataFrame, ticket: str) -> str:
             "Vendor",
             "Month",
             "Year",
+            "Zone",
             "Region",
+            "Circle",
             "Root_Cause",
             "Action_Taken",
             "MTTR_Hours",
@@ -186,7 +222,7 @@ def _lookup(frame: pd.DataFrame, ticket: str) -> str:
 
 
 def _filters(frame: pd.DataFrame, question: str) -> list[dict]:
-    filters = []
+    filters: list[dict] = []
     week = WEEK_RE.search(question)
     if week and "Week" in frame.columns:
         filters.append({"column": "Week", "op": "eq", "value": f"W{int(week.group(1)):02d}"})
@@ -197,24 +233,175 @@ def _filters(frame: pd.DataFrame, question: str) -> list[dict]:
     year = re.search(r"\b(20\d{2})\b", question)
     if year and "Year" in frame.columns:
         filters.append({"column": "Year", "op": "eq", "value": int(year.group(1))})
-    for column in ("Vendor", "Region", "Circle", "Root_Cause", "Category", "NSA_SA"):
-        if column not in frame.columns:
+
+    geo_filters, geo_used = _geo_filters(frame, question)
+    filters.extend(geo_filters)
+
+    for column in DIMENSION_COLUMNS:
+        if column not in frame.columns or column in geo_used:
             continue
-        for raw in frame[column].dropna().unique():
-            label = str(raw).strip()
-            if len(label) < 3:
-                continue
-            if label.casefold() in question:
-                filters.append({"column": column, "op": "eq", "value": label})
-                break
+        match = _dimension_value_match(frame, column, question)
+        if match:
+            filters.append({"column": column, "op": "eq", "value": match})
     return filters
 
 
-def _group(question: str) -> list[str]:
+def _question_has_year(question: str) -> bool:
+    if re.search(r"\b(20\d{2})\b", question):
+        return True
+    if re.search(r"\btahun\s*(20\d{2})\b", question):
+        return True
+    return bool(re.search(r"\byear\s*(20\d{2})\b", question))
+
+
+def _apply_default_year(
+    frame: pd.DataFrame, question: str, filters: list[dict]
+) -> tuple[list[dict], str | None]:
+    if _question_has_year(question):
+        return filters, None
+    if "Year" not in frame.columns:
+        return filters, None
+    if any(item.get("column") == "Year" for item in filters):
+        return filters, None
+
+    current_year = date.today().year
+    years = pd.to_numeric(frame["Year"], errors="coerce").dropna().astype(int)
+    if years.empty:
+        return filters, None
+    if current_year not in set(years):
+        return (
+            filters,
+            f"Tidak ada data untuk tahun {current_year}; sebutkan tahun yang ada di file (mis. tahun 2025).",
+        )
+
+    scoped = list(filters) + [{"column": "Year", "op": "eq", "value": current_year}]
+    try:
+        check = run_query(frame, {"filters": scoped, "agg": {"fn": "count"}})
+    except QueryError:
+        return filters, None
+    if int(check["records"][0]["Ticket_Count"]) == 0:
+        return (
+            filters,
+            f"Tidak ada tiket untuk filter tersebut di tahun {current_year}; coba tahun lain (mis. tahun 2025).",
+        )
+    return scoped, None
+
+
+def _geo_filters(frame: pd.DataFrame, question: str) -> tuple[list[dict], set[str]]:
+    filters: list[dict] = []
+    used: set[str] = set()
+
+    if REGION_JAVA_RE.search(question) and "Zone" in frame.columns:
+        filters.append({"column": "Zone", "op": "eq", "value": "Java"})
+        used.add("Zone")
+
+    for pattern, column in GEO_PREFIX_RES:
+        if column not in frame.columns or column in used:
+            continue
+        match = pattern.search(question)
+        if not match:
+            continue
+        phrase = match.group(1).strip()
+        if column == "Region" and phrase.casefold() in {"jawa", "java"}:
+            continue
+        value = _resolve_dimension_value(frame, column, phrase)
+        if value:
+            filters.append({"column": column, "op": "eq", "value": value})
+            used.add(column)
+    return filters, used
+
+
+def _dimension_value_match(frame: pd.DataFrame, column: str, question: str) -> str | None:
+    values = _distinct_values(frame, column)
+    if column in {"Zone", "Circle", "Region"}:
+        return _best_geo_substring(question, column, values)
+    for label in values:
+        if len(label) < 3:
+            continue
+        if label.casefold() in question:
+            return label
+    return None
+
+
+def _best_geo_substring(question: str, column: str, values: list[str]) -> str | None:
+    hits: list[tuple[str, str]] = []
+    for label in values:
+        if len(label) < 2:
+            continue
+        key = label.casefold()
+        if key in question:
+            hits.append((column, label))
+            continue
+        for alias, target in COLUMN_ALIASES.get(column, {}).items():
+            if alias in question and target == label:
+                hits.append((column, label))
+                break
+    if not hits:
+        for alias, target in COLUMN_ALIASES.get(column, {}).items():
+            if alias in question:
+                return target
+        best_label = None
+        best_score = 0.0
+        for label in values:
+            score = SequenceMatcher(None, label.casefold(), question).ratio()
+            if score > best_score:
+                best_score = score
+                best_label = label
+        if best_label and best_score >= 0.88:
+            return best_label
+        return None
+    if len(hits) == 1:
+        return hits[0][1]
+    return hits[0][1]
+
+
+def _resolve_dimension_value(
+    frame: pd.DataFrame | None,
+    column: str,
+    phrase: str,
+    values: list[str] | None = None,
+    fuzzy_threshold: float = 0.72,
+) -> str | None:
+    if values is None:
+        if frame is None:
+            return None
+        values = _distinct_values(frame, column)
+    phrase_norm = re.sub(r"\s+", " ", phrase.casefold()).strip()
+    aliases = COLUMN_ALIASES.get(column, {})
+    if phrase_norm in aliases:
+        return aliases[phrase_norm]
+    for label in values:
+        if label.casefold() == phrase_norm:
+            return label
+    best_label = None
+    best_score = 0.0
+    for label in values:
+        score = SequenceMatcher(None, phrase_norm, label.casefold()).ratio()
+        if score > best_score:
+            best_score = score
+            best_label = label
+    if best_label and best_score >= fuzzy_threshold:
+        return best_label
+    return None
+
+
+def _distinct_values(frame: pd.DataFrame, column: str) -> list[str]:
+    return sorted(
+        {str(raw).strip() for raw in frame[column].dropna().unique() if str(raw).strip()},
+        key=len,
+        reverse=True,
+    )
+
+
+def _group(question: str, filters: list[dict] | None = None) -> list[str]:
     if any(word in question for word in ("root cause", "penyebab", "rca")):
         return ["Root_Cause"]
-    if "region" in question or "regional" in question:
+    if "zone" in question or "zona" in question:
+        return ["Zone"]
+    if ("region" in question or "regional" in question) and not REGION_JAVA_RE.search(question):
         return ["Region"]
+    if REGION_JAVA_RE.search(question):
+        return ["Zone"] if "per" in question or "tiap" in question else []
     if "circle" in question:
         return ["Circle"]
     if "kategori" in question or "category" in question:
@@ -241,7 +428,8 @@ def _ticket_id(text: str) -> str | None:
 
 
 def _normalize(text: str) -> str:
-    return re.sub(r"\s+", " ", text.casefold()).strip()
+    cleaned = re.sub(r"\s+", " ", text.casefold()).strip()
+    return re.sub(r"[?.!,;:]+$", "", cleaned).strip()
 
 
 def _format(result: dict, spec: dict) -> str:
@@ -251,17 +439,19 @@ def _format(result: dict, spec: dict) -> str:
     if result["kind"] == "count" or (
         len(records) == 1 and "Ticket_Count" in records[0] and len(records[0]) == 1
     ):
-        return f"Jumlah tiket: {records[0]['Ticket_Count']}."
+        scope = _scope_label(spec.get("filters") or [])
+        return f"Jumlah tiket{scope}: {records[0]['Ticket_Count']}."
     if (
         spec.get("agg", {}).get("fn") == "mean"
         and len(records) == 1
         and len(records[0]) == 1
     ):
         value = next(iter(records[0].values()))
-        scope = _filter_label(spec.get("filters") or [])
+        scope = _scope_label(spec.get("filters") or [])
         return f"Rata-rata MTTR{scope}: {value} jam (dari {result['row_count']} tiket)."
     header = ", ".join(records[0].keys())
-    lines = [f"Dari {result['row_count']} baris setelah filter. Kolom: {header}."]
+    scope = _scope_label(spec.get("filters") or [])
+    lines = [f"Dari {result['row_count']} baris setelah filter{scope}. Kolom: {header}."]
     for row in records:
         lines.append("- " + ", ".join(f"{key}={value}" for key, value in row.items()))
     if spec.get("agg", {}).get("fn") == "mean":
@@ -269,8 +459,10 @@ def _format(result: dict, spec: dict) -> str:
     return "\n".join(lines)
 
 
+def _scope_label(filters: list[dict]) -> str:
+    label = _compliance_scope(filters)
+    return label if label else ""
+
+
 def _filter_label(filters: list[dict]) -> str:
-    parts = []
-    for item in filters:
-        parts.append(f"{item.get('column')}={item.get('value')}")
-    return f" ({', '.join(parts)})" if parts else ""
+    return _scope_label(filters)

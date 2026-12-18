@@ -46,7 +46,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | ID | Requirement |
 |----|-------------|
 | FR-S01 | **LOOKUP_COLUMNS:** `CUST_TT_Number`, `Vendor_TT_Number`, `IFT_Segment_ID`. |
-| FR-S02 | **FILTER_COLUMNS:** Vendor, Month, Year, Week, Circle, Region, Serpo, NSA_SA, Category, Root_Cause, Sub_Cause1, Action_Taken, SLA_Status. |
+| FR-S02 | **FILTER_COLUMNS:** Vendor, Month, Year, Week, Zone, Circle, Region, Serpo, NSA_SA, Category, Root_Cause, Sub_Cause1, Action_Taken, SLA_Status. |
 | FR-S03 | **MEASURE_COLUMNS:** MTTR_Hours, NOC_Response_Minutes, Exclude_MTTR. |
 | FR-S04 | **BRIEF_COLUMNS:** selectable on row lookup only (not in aggregate whitelist): CUST_TT_Title, Segment_Name_MFD, Cut_OTDR, Action_Taken, Root_Cause, Chronology. |
 | FR-S05 | **ALLOWED_AGGS:** `count`, `mean`, `nunique`. |
@@ -70,7 +70,8 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-E01 | Ticket ID regex: `INC-\d{8}-\d+` or `TT\d{4}-\d+` → row lookup with brief fields. |
 | FR-E02 | Detect week filter: `week` / `minggu` / `w` + number, or token `w49` / `W49` → `Week` = `W{nn}` (e.g. W06, W49). |
 | FR-E03 | Month tokens (ID/EN) → `Month` filter; 4-digit year → `Year` filter. |
-| FR-E04 | Substring match for Vendor, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame. |
+| FR-E04 | Substring / alias / fuzzy match for Vendor, Zone, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame; explicit `region`/`zone`/`circle` prefixes; `Region Jawa` → Zone Java. |
+| FR-E15 | **Default year (all local intents):** If the user does **not** explicitly name a year (`20xx`, `tahun 20xx`, `year 20xx`), add `Year=date.today().year` for count, Top N, mean MTTR, compliance, geo/vendor/week/month filters, and global totals. Skip when `Year` column missing; skip for ticket-ID lookup. Show `Tahun yyyy` in scope labels. Clear message when current year has no rows in scope. |
 | FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
 | FR-E06 | Group-by hints: vendor, region, circle, category, root cause, month, week. |
 | FR-E07 | MTTR mean when question mentions rata/average/mttr and `mttr` in text. |

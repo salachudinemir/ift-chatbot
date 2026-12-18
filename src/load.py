@@ -41,6 +41,8 @@ def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
 
     if "SLA_Status" in data.columns:
         data["SLA_Status"] = data["SLA_Status"].map(_normalize_sla_status)
+    if "Zone" in data.columns:
+        data["Zone"] = data["Zone"].map(_normalize_zone)
 
     data = data.dropna(how="all")
     return data.reset_index(drop=True)
@@ -82,6 +84,17 @@ def _clean_text(value) -> str | None:
     if not text or text.lower() == "nan":
         return None
     return text
+
+
+def _normalize_zone(value: str | None) -> str | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    key = re.sub(r"\s+", " ", str(value).casefold()).strip()
+    if key in {"java", "jawa"}:
+        return "Java"
+    if key in {"non-java", "non java", "nonjawa", "non jawa"}:
+        return "Non Java"
+    return value
 
 
 def _normalize_sla_status(value: str | None) -> str | None:

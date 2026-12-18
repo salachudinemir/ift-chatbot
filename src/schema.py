@@ -11,6 +11,7 @@ FILTER_COLUMNS = (
     "Month",
     "Year",
     "Week",
+    "Zone",
     "Circle",
     "Region",
     "Serpo",

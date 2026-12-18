@@ -23,8 +23,9 @@ Source references: `src/schema.py`, `src/load.py`, and sample file `Master_Track
 | `Month` | Month label | `Jan` … `Dec` |
 | `Year` | Calendar year (nullable **Int64** after load; not text-cleaned) | `2025`, `2026` |
 | `Week` | Reporting week (string, zero-padded) | `W01` … `W52` — **not unique across years** (e.g. W49 in 2025 and W49 in 2026) |
-| `Circle` | Telecom circle | |
-| `Region` | Region | |
+| `Zone` | Java vs non-Java zone | `Java`, `Non Java` (normalized on load) |
+| `Circle` | Telecom circle | e.g. `JAVA`, `JAYA`, `KSMP`, `SMTR` |
+| `Region` | Region code | e.g. `JBRO`, `NSRO`, `EJBN` |
 | `Serpo` | Service point | |
 | `NSA_SA` | NSA vs SA classification | |
 | `Category` | Incident category | |
@@ -94,6 +95,19 @@ Implementation: `load.py` → `_normalize_sla_status` after text columns are cle
 | **Year** | Parsed with `pd.to_numeric` → `Int64`. Excluded from `_clean_text` so `Year=2026` filters match the column. |
 | **Week** | Normalized string `W{nn}` from NL patterns (`week 49`, `w49`, `W49`). |
 | **Combined** | Compliance and counts should use **both** when the user asks for a week in a specific year, e.g. W49 + 2026 → 311 tickets (local sample), not 368 (W49 all years). |
+| **Default year** | All local-engine answers (except ticket-ID lookup) use **current calendar year** (`date.today().year`) when the user omits a year; scope text shows `Tahun yyyy`. Explicit `20xx` / `tahun 20xx` / `year 20xx` overrides. |
+
+## 4b. Zone normalization
+
+On load, common variants map to:
+
+| Input (case-insensitive) | Stored value |
+|--------------------------|--------------|
+| java, jawa | `Java` |
+| non-java, non java, non jawa | `Non Java` |
+| Other | Original text after `_clean_text` |
+
+Implementation: `load.py` → `_normalize_zone` after text columns are cleaned.
 
 ## 5. MTTR compliance calculation
 
