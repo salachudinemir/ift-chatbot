@@ -96,8 +96,29 @@ Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w4
 
 | Anda ketik | Hasil |
 |----------|--------|
-| `INC-20250101-1` | Detail baris tiket customer (jika ada)—termasuk `Root_Cause`, `Sub_Cause1`, `Action_Taken`, `Rectification_Status`, dan field lain yang terisi |
-| `TT2025-1234` | Detail tiket vendor (jika ada) |
+| `INC-20250101-1` | Ringkasan tiket per baris (maks. 3 baris jika duplikat) |
+| `TT2025-1234` | Sama, dicari di kolom nomor tiket vendor |
+
+Contoh keluaran (satu tiket):
+
+```
+Ditemukan 1 Ticket untuk INC-20261203-00004272:
+📌 Title: [FAMIKA] LINK DOWN AT ...
+🎫 CUST TT Number: INC-20261203-00004272
+🔖 Vendor TT Number: TT2026-1658
+🏢 Vendor: Famika
+📅 Month / Year: Dec 2026
+🗺️ Zone: Non Java
+📍 Region: KRO
+🎯 Circle: KSMP
+🔍 Root Cause: ANIMAL ATTACK
+🔎 Sub Cause: Bitten by Rats
+🛠️ Action Taken: Splicing
+✅ Rectification Status: Temporary
+⏱️ MTTR: 4.87 Hours
+```
+
+Baris kosong di data tidak ditampilkan. Jika tidak ditemukan: `Tiket … tidak ada di data yang dimuat.`
 
 ## Tips singkat
 

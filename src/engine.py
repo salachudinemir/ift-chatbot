@@ -212,6 +212,60 @@ def _compliance_scope(filters: list[dict]) -> str:
     return " " + ", ".join(parts)
 
 
+def _lookup_blank(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, float) and pd.isna(value):
+        return True
+    if isinstance(value, str) and not value.strip():
+        return True
+    return False
+
+
+def _lookup_field_lines(row: dict) -> list[str]:
+    lines: list[str] = []
+
+    def add(emoji_label: str, value: object) -> None:
+        if _lookup_blank(value):
+            return
+        lines.append(f"{emoji_label}: {value}")
+
+    add("📌 Title", row.get("CUST_TT_Title"))
+    add("🎫 CUST TT Number", row.get("CUST_TT_Number"))
+    add("🔖 Vendor TT Number", row.get("Vendor_TT_Number"))
+    add("🏢 Vendor", row.get("Vendor"))
+
+    month, year = row.get("Month"), row.get("Year")
+    if not _lookup_blank(month) or not _lookup_blank(year):
+        period_parts: list[str] = []
+        if not _lookup_blank(month):
+            period_parts.append(str(month).strip())
+        if not _lookup_blank(year):
+            year_text = year
+            if isinstance(year, float) and not pd.isna(year):
+                year_text = int(year)
+            period_parts.append(str(year_text))
+        lines.append(f"📅 Month / Year: {' '.join(period_parts)}")
+
+    add("🗺️ Zone", row.get("Zone"))
+    add("📍 Region", row.get("Region"))
+    add("🎯 Circle", row.get("Circle"))
+    add("🔍 Root Cause", row.get("Root_Cause"))
+    add("🔎 Sub Cause", row.get("Sub_Cause1"))
+    add("🛠️ Action Taken", row.get("Action_Taken"))
+    add("✅ Rectification Status", row.get("Rectification_Status"))
+
+    mttr = row.get("MTTR_Hours")
+    if not _lookup_blank(mttr):
+        try:
+            hours = float(mttr)
+            lines.append(f"⏱️ MTTR: {hours:.2f} Hours")
+        except (TypeError, ValueError):
+            pass
+
+    return lines
+
+
 def _lookup(frame: pd.DataFrame, ticket: str) -> str:
     column = "Vendor_TT_Number" if ticket.upper().startswith("TT") else "CUST_TT_Number"
     if column not in frame.columns:
@@ -242,11 +296,12 @@ def _lookup(frame: pd.DataFrame, ticket: str) -> str:
         return str(exc)
     if result["row_count"] == 0:
         return f"Tiket {ticket} tidak ada di data yang dimuat."
-    lines = [f"Ditemukan {result['row_count']} baris untuk {ticket}."]
-    for row in result["records"]:
-        parts = [f"{key}: {value}" for key, value in row.items() if value not in (None, "")]
-        lines.append("- " + "; ".join(parts))
-    return "\n".join(lines)
+    count = result["row_count"]
+    noun = "Ticket" if count == 1 else "Tiket"
+    parts = [f"Ditemukan {count} {noun} untuk {ticket}:"]
+    blocks = ["\n".join(_lookup_field_lines(row)) for row in result["records"]]
+    parts.append("\n\n".join(block for block in blocks if block))
+    return "\n".join(parts)
 
 
 def _filters(
