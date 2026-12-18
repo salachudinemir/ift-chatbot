@@ -77,11 +77,11 @@ Mean MTTR:
 }
 ```
 
-**Compliance % (logical, two-step today):**
+**Compliance % (`engine._compliance`):**
 
-1. `filters` = scope → `agg` count → `denom`
-2. Add filter `SLA_Status` eq `Meet SLA` → `agg` count → `numer`
-3. `100 * numer / denom` (application or future helper — not in `query.py` v1)
+1. `filters` = scope (week, year, vendor, …) → `agg` count → denominator
+2. Same filters + `SLA_Status` eq `Meet SLA` → `agg` count → numerator
+3. `pct = round(numer / denom * 100, 1)`; scope string from `_compliance_scope` (Week, Tahun, Bulan, other filters)
 
 ## 3. Future voice layer (high level)
 

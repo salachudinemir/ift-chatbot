@@ -39,6 +39,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-L04 | Parse `Date` from Excel serial or string. |
 | FR-L05 | Normalize `SLA_Status` to `Meet SLA` / `Exceed SLA` when aliases match (case-insensitive). |
 | FR-L06 | Expose `column_catalog(frame)` limited to `ALLOWED_COLUMNS` present in frame. |
+| FR-L07 | Coerce `Year` to nullable integer (`Int64`); do **not** run `Year` through `_clean_text` (keeps numeric filters reliable). |
 
 ### 3.2 Schema enforcement (`schema.py`)
 
@@ -67,7 +68,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | ID | Requirement |
 |----|-------------|
 | FR-E01 | Ticket ID regex: `INC-\d{8}-\d+` or `TT\d{4}-\d+` → row lookup with brief fields. |
-| FR-E02 | Detect week filter: `week` / `minggu` / `w` + number → `Week` = `W{nn}` (e.g. W06). |
+| FR-E02 | Detect week filter: `week` / `minggu` / `w` + number, or token `w49` / `W49` → `Week` = `W{nn}` (e.g. W06, W49). |
 | FR-E03 | Month tokens (ID/EN) → `Month` filter; 4-digit year → `Year` filter. |
 | FR-E04 | Substring match for Vendor, Region, Circle, Root_Cause, Category, NSA_SA against distinct values in frame. |
 | FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
@@ -76,13 +77,15 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 | FR-E08 | Return `None` when pattern not recognized (delegates to router LLM path). |
 | FR-E09 | All numeric answers MUST come from `run_query` results only. |
 
-**MTTR / SLA compliance % (product rule, implementation status):**
+**MTTR / SLA compliance % (local engine):**
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| FR-E10 | Compliance % = tickets with `SLA_Status == "Meet SLA"` ÷ tickets in scope × 100. | **Defined** in PRD; **not** a dedicated local pattern in `engine.py` v1. |
-| FR-E11 | Achievable via two `run_query` count operations (meet + total) or LLM tool orchestration. | Supported |
-| FR-E12 | Future: single local intent e.g. “compliance”, “kepatuhan SLA”, “meet sla %” per week/vendor. | Planned |
+| FR-E10 | Compliance % = tickets with `SLA_Status == "Meet SLA"` ÷ tickets in scope × 100; round to 1 decimal. | Implemented (`_compliance`) |
+| FR-E11 | Compute via two `run_query` count calls: all filters for denominator; same filters + `SLA_Status` eq `Meet SLA` for numerator. | Implemented |
+| FR-E12 | Trigger when question includes `compliance` / `kepatuhan`, or `meet sla`, or `sla` with `persen` / `percent` / `%`. | Implemented |
+| FR-E13 | Reply includes scope label: `Week {Wnn}`, `Tahun {yyyy}`, `Bulan {Mon}`, plus other active filters (vendor, region, …). | Implemented (`_compliance_scope`) |
+| FR-E14 | When user specifies a calendar year (`20xx`), add `Year` filter together with week/month/vendor filters; required because duplicate `Week` values exist across years (e.g. 2025 and 2026). | Implemented (`_filters`) |
 
 ### 3.5 Router (`router.py`)
 
@@ -99,7 +102,7 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 
 | ID | Requirement |
 |----|-------------|
-| FR-A01 | Streamlit page title “Ticket chat”; caption that numbers are from loaded Excel. |
+| FR-A01 | Streamlit UI title “IFT - DROC Chatbot”; caption states metrics are computed from loaded data (no fabrication). |
 | FR-A02 | Session state: `frame`, `messages`. |
 | FR-A03 | Sidebar uploader + row count + column catalog. |
 | FR-A04 | Chat input; example pills when no messages and data loaded. |
@@ -108,9 +111,10 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 ## 4. Data rules
 
 1. **Numbers from query only** on all answer paths that report metrics (local and LLM-after-tool).
-2. **SLA compliance %:** numerator = count where `SLA_Status` is `Meet SLA`; denominator = count in scope; exclude no rows from denominator unless product adds explicit exclude rules (e.g. `Exclude_MTTR`) in a future version.
+2. **SLA / MTTR compliance %:** numerator = count where `SLA_Status` is `Meet SLA`; denominator = count in scope after all filters (week, year, vendor, …); exclude no rows from denominator unless product adds explicit exclude rules (e.g. `Exclude_MTTR`) in a future version.
 3. **Week format** in cleaned data: `W01` … `W52` style strings as in source tracker.
-4. **MTTR_Hours** is the canonical measure for mean MTTR questions (derived from `MTTR_NSA` in Excel).
+4. **Year format:** integer column; sample tracker contains **2025** and **2026**.
+5. **MTTR_Hours** is the canonical measure for mean MTTR questions (derived from `MTTR_NSA` in Excel).
 
 ## 5. Non-functional requirements
 
@@ -135,9 +139,9 @@ src/router.py   → Local first; optional OpenAI tool-calling fallback
 
 | Module | FR IDs |
 |--------|--------|
-| load.py | FR-L01–L06 |
+| load.py | FR-L01–L07 |
 | schema.py | FR-S01–S07 |
 | query.py | FR-Q01–Q05 |
-| engine.py | FR-E01–E09, E10–E12 (compliance) |
+| engine.py | FR-E01–E14 (incl. compliance) |
 | router.py | FR-R01–R06 |
 | app.py | FR-A01–A05 |

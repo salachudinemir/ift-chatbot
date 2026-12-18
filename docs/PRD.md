@@ -54,6 +54,7 @@ Manual filtering is slow and error-prone; generic chatbots invent numbers. This 
 | Ticket count | Total or grouped (vendor, region, month, week, etc.) with filters |
 | Top-N | e.g. “Top 5 vendor terbanyak” |
 | MTTR average | Mean `MTTR_Hours` overall or per group, with optional filters (week, month, year, vendor text match) |
+| **MTTR compliance %** | Local rule engine: Meet SLA ÷ tickets in scope; filters week, **year** (`2025` / `2026`), month, vendor, region, etc. |
 | Ticket lookup | Patterns `INC-########-#` or `TT####-#` against customer/vendor ticket columns |
 | Column catalog | Sidebar shows allowed column names and dtypes for the loaded file |
 
@@ -65,9 +66,11 @@ Manual filtering is slow and error-prone; generic chatbots invent numbers. This 
 Compliance % = (count of tickets where SLA_Status = "Meet SLA") / (total tickets in scope) × 100
 ```
 
-- **Scope** is defined by the user’s question (e.g. all data, a specific **Week** such as `W06`, a **Vendor**, **Month**, **Year**).
-- Raw workbook values for SLA are **normalized on load** to `Meet SLA` or `Exceed SLA` where recognized.
-- **v1 note:** There is no dedicated one-shot local phrase for “compliance %” in the rule engine yet; the metric is **defined and supported** via the query layer (`SLA_Status` filter + counts) and via the **LLM + tool** path when API key is configured. A first-class local pattern (e.g. “MTTR compliance minggu 6”) is a near-term product improvement.
+- **Scope** is defined by the user’s question (e.g. all data, a specific **Week** such as `W49`, **Year** such as `2026`, **Vendor**, **Month**).
+- The same **Week** label can appear in more than one **Year** (e.g. W49 in 2025 and W49 in 2026). If the user says `tahun 2026`, **Year must be applied** so counts are not merged across years.
+- Raw workbook values for SLA are **normalized on load** to `Meet SLA` or `Exceed SLA` where recognized (see `load.py`).
+- **Local phrases (no OpenAI required):** questions mentioning `compliance`, `kepatuhan`, `meet sla`, or `sla` + `persen` / `%` trigger `_compliance` in `engine.py` (two `run_query` counts).
+- **Answer format:** scope is visible in the reply, e.g. `MTTR Compliance Week W49, Tahun 2026: 95.2% (296/311 tiket Meet SLA)`.
 
 ## 5. Future scope (roadmap)
 
@@ -88,7 +91,7 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 
 ### 5.3 Enhancements (non-exhaustive)
 
-- Local engine support for **SLA / MTTR compliance %** by week, vendor, month
+- Compliance grouped by vendor/region in one answer; trending across weeks
 - Saved sessions, export of answers, auth for multi-tenant deployment
 - Scheduled Excel → DB sync
 

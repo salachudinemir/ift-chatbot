@@ -36,7 +36,7 @@ def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
         data["Year"] = pd.to_numeric(data["Year"], errors="coerce").astype("Int64")
 
     for column in LOOKUP_COLUMNS + FILTER_COLUMNS + BRIEF_COLUMNS:
-        if column in data.columns:
+        if column in data.columns and column != "Year":
             data[column] = data[column].apply(_clean_text)
 
     if "SLA_Status" in data.columns:

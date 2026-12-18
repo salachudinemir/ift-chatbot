@@ -132,11 +132,24 @@ def _compliance(frame: pd.DataFrame, filters: list[dict]) -> str:
 
 
 def _compliance_scope(filters: list[dict]) -> str:
+    if not filters:
+        return ""
+    parts: list[str] = []
     week = next((f["value"] for f in filters if f.get("column") == "Week"), None)
+    year = next((f["value"] for f in filters if f.get("column") == "Year"), None)
+    month = next((f["value"] for f in filters if f.get("column") == "Month"), None)
     if week:
-        return f" Week {week}"
-    parts = [f"{f.get('column')}={f.get('value')}" for f in filters]
-    return f" ({', '.join(parts)})" if parts else ""
+        parts.append(f"Week {week}")
+    if year is not None:
+        parts.append(f"Tahun {year}")
+    if month:
+        parts.append(f"Bulan {month}")
+    for item in filters:
+        col = item.get("column")
+        if col in ("Week", "Year", "Month"):
+            continue
+        parts.append(f"{col}={item.get('value')}")
+    return " " + ", ".join(parts)
 
 
 def _lookup(frame: pd.DataFrame, ticket: str) -> str:

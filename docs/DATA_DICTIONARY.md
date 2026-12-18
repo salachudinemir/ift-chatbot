@@ -21,8 +21,8 @@ Source references: `src/schema.py`, `src/load.py`, and sample file `Master_Track
 |--------|-------------|----------------|
 | `Vendor` | Maintenance vendor / partner | Distinct names in tracker |
 | `Month` | Month label | `Jan` … `Dec` |
-| `Year` | Calendar year | `2025` |
-| `Week` | Reporting week | `W01` … `W52` |
+| `Year` | Calendar year (nullable **Int64** after load; not text-cleaned) | `2025`, `2026` |
+| `Week` | Reporting week (string, zero-padded) | `W01` … `W52` — **not unique across years** (e.g. W49 in 2025 and W49 in 2026) |
 | `Circle` | Telecom circle | |
 | `Region` | Region | |
 | `Serpo` | Service point | |
@@ -85,7 +85,17 @@ On load, common variants map to:
 
 Sample distribution (local file): ~13.5k Meet SLA, ~1.6k Exceed SLA.
 
-## 4. MTTR compliance calculation
+Implementation: `load.py` → `_normalize_sla_status` after text columns are cleaned; aliases are case-insensitive.
+
+## 4. Year and Week (filtering)
+
+| Topic | Rule |
+|-------|------|
+| **Year** | Parsed with `pd.to_numeric` → `Int64`. Excluded from `_clean_text` so `Year=2026` filters match the column. |
+| **Week** | Normalized string `W{nn}` from NL patterns (`week 49`, `w49`, `W49`). |
+| **Combined** | Compliance and counts should use **both** when the user asks for a week in a specific year, e.g. W49 + 2026 → 311 tickets (local sample), not 368 (W49 all years). |
+
+## 5. MTTR compliance calculation
 
 | Field | Rule |
 |-------|------|
@@ -95,14 +105,14 @@ Sample distribution (local file): ~13.5k Meet SLA, ~1.6k Exceed SLA.
 
 Scope filters typically use `Week`, `Vendor`, `Month`, `Year`, `Region`, etc.
 
-## 5. Ticket ID formats (engine)
+## 6. Ticket ID formats (engine)
 
 | Pattern | Column preferred |
 |---------|------------------|
 | `INC-\d{8}-\d+` | `CUST_TT_Number` |
 | `TT\d{4}-\d+` | `Vendor_TT_Number` |
 
-## 6. Data quality notes
+## 7. Data quality notes
 
 - Text fields: stripped; empty → null.
 - `Year`: integer nullable.

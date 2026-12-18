@@ -1,6 +1,8 @@
 # IFT Incident Ticket Chatbot
 
-Natural-language chat over **IFT master tracker** incident data (Excel today; PostgreSQL planned). Built with **Streamlit** and a restricted query engine so counts, MTTR, and rankings come from loaded data—not invented text.
+Natural-language chat over **IFT master tracker** incident data (Excel today; PostgreSQL planned). Built with **Streamlit** and a restricted query engine so counts, **MTTR compliance %**, MTTR averages, and rankings come from loaded data—not invented text.
+
+**Repository:** [github.com/salachudinemir/ift-chatbot](https://github.com/salachudinemir/ift-chatbot)
 
 ## Documentation
 

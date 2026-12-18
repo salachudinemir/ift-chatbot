@@ -61,26 +61,40 @@ These patterns are handled without OpenAI:
 | Total count | `Berapa jumlah tiket?` |
 | Top vendors | `Top 5 vendor terbanyak` |
 | MTTR by vendor | `Rata-rata MTTR per vendor` |
-| Week filter | `Berapa jumlah tiket week 6?` / `minggu 6` |
-| Month | `Jumlah tiket januari 2025` |
+| Week filter | `Berapa jumlah tiket week 6?` / `minggu 6` / `W49` |
+| Year filter | `… januari 2025`, `… tahun 2026` (any `20xx` in the question) |
+| MTTR compliance | `Berapa MTTR compliance di W49 tahun 2026?` |
 | Ticket lookup | `INC-20250101-1` or `TT2025-1234` |
 
-Week values in data look like `W01`, `W06`, etc. The engine maps “week 6” → `W06`.
+Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 6” or `W06` → filter `Week=W06`.
 
-## MTTR compliance by week
+The tracker includes **Year** values **2025** and **2026**. The same week label can exist in both years—always include **tahun 2025** or **tahun 2026** when you mean one calendar year.
+
+## MTTR compliance (local engine)
 
 **Definition:** percentage of tickets in scope where `SLA_Status` is **Meet SLA**.
 
-Example product questions (may need **OpenAI + API key** until a dedicated local pattern is added):
+```
+Compliance % = (Meet SLA tickets in scope) / (all tickets in scope) × 100
+```
 
-- `Berapa persen MTTR compliance / Meet SLA untuk week 6?`
-- `SLA compliance minggu W06`
+Handled **without OpenAI** when the question mentions compliance / kepatuhan / meet SLA (see PRD).
 
-With OpenAI enabled, the model should call `query_rows` twice (total in week, and total with `SLA_Status = Meet SLA`) and compute the percentage from those counts only.
+| Example question | What gets filtered |
+|------------------|-------------------|
+| `Berapa MTTR compliance di W49 tahun 2026?` | `Week=W49`, `Year=2026` |
+| `MTTR compliance week 49 tahun 2025` | `Week=W49`, `Year=2025` |
+| `MTTR compliance W49` | `Week=W49` only (2025 + 2026 combined) |
+
+**Sample answer shape:**
+
+`MTTR Compliance Week W49, Tahun 2026: 95.2% (296/311 tiket Meet SLA)`
+
+Numbers always come from `run_query` on the loaded workbook (not from model guesswork).
 
 **Manual check (conceptual):**
 
-1. Filter `Week` = `W06` → count = denominator.
+1. Apply scope filters (`Week`, `Year`, vendor, …) → count = denominator.
 2. Same filters + `SLA_Status` = `Meet SLA` → count = numerator.
 3. Compliance % = 100 × numerator / denominator.
 
