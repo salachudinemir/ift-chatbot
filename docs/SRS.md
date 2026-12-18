@@ -109,6 +109,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E25 | **Link availability formula:** per Week, `Availability % = (1 − downtime_hours / link_hours) × 100`, clamp 0–100, 2 decimals; downtime = sum of `Downtime` in scope; link_hours = distinct `IFT_Segment_ID` inventory proxy per calendar year × **168** h/week (no separate MFD sheet in chatbot v1 — see `docs/LINK_AVAILABILITY.md`). **Java** = circles `JAYA`+`JAVA`; **Non Java** = `SMTR`+`KSMP` (Zone/Circle NL filters stripped for this chart). | Implemented |
 | FR-E26 | **Link availability chart:** vertical bar per week, value labels (2 decimals), y-axis ~98–100%, dashed reference **≥99.7%** (Java) or **≥99.5%** (Non Java); titles `Link Availability JAVA (JAYA & JAVA)` / `Link Availability Non Java (SMTR & KSMP)`. | Implemented |
 | FR-E27 | **MTTR SA/NSA duration charts:** `Grafik MTTR SA` / `MTTR NSA` / `MTTR SA & NSA` + week range; per Week mean `MTTR_SA_Hours` (kolom `MTTR_SA`) and/or mean `MTTR_Hours` (kolom `MTTR_NSA`) on all tickets in scope—**not** sliced by `NSA_SA`; stacked bars (orange SA, blue NSA), y-axis `h:mm`, references 4:00 SA and 8:00 total; optional multi-vendor (FR-E16). Chart text does not treat `NSA_SA` as an implicit filter from phrases like “MTTR NSA”. | Implemented |
+| FR-E29 | **MTTR SA/NSA duration text:** `Berapa MTTR SA` / `MTTR NSA` (+ Week, vendor, year, …); mean `MTTR_SA_Hours` or `MTTR_Hours` on all tickets in scope—**not** `NSA_SA` from NL “NSA”; reply labels **MTTR SA** / **MTTR NSA**, references **4 jam** / **8 jam**; no `NSA_SA=NSA` in duration phrasing. Both metrics in one question when user asks SA & NSA. | Implemented |
 | FR-E28 | **Link availability multi-vendor:** same `Vendor` op `in` parsing as counts (`vendor …`, `untuk vendor …`, Famika Mandau phrase); denominator = distinct `IFT_Segment_ID` on fact rows after Vendor + Year + band circles (not global MFD). | Implemented |
 
 ### 3.5 Router (`router.py`)
@@ -141,7 +142,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 3. **Week format** in cleaned data: `W01` … `W52` style strings as in source tracker.
 4. **Year format:** integer column; sample tracker contains **2025** and **2026**. Duplicate `Week` labels across years require FR-E15 / FR-R07 whenever year is omitted.
 5. **Default year module:** `src/year_scope.py` is the only place that decides implicit `Year`; do not duplicate logic in new modules.
-6. **MTTR_Hours** is the canonical measure for mean MTTR questions (derived from `MTTR_NSA` in Excel).
+6. **MTTR SA** mean uses `MTTR_SA_Hours` (`MTTR_SA` in Excel); **MTTR NSA** mean uses `MTTR_Hours` (`MTTR_NSA`). Do not combine via `NSA_SA` filter. Generic “MTTR” without SA/NSA may still mean `MTTR_Hours` (NSA column).
 
 ## 5. Non-functional requirements
 
@@ -183,7 +184,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | engine.py | FR-E01–E23 (incl. E10–E14 compliance), chart dispatch to `charts.py` |
 | charts.py | FR-E17–E21, FR-E24–E28 |
 | link_avail.py | FR-E24–E25, FR-E28 |
-| mttr_sa_nsa.py | FR-E27 |
+| mttr_sa_nsa.py | FR-E27, FR-E29 |
 | chart_response.py | FR-E20 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |

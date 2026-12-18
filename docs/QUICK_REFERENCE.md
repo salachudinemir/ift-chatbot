@@ -80,6 +80,17 @@ Tambahkan `tahun 2025` jika bukan tahun berjalan.
 
 ---
 
+## Rata-rata durasi MTTR SA / NSA
+
+| Metrik | Kolom | Acuan |
+|--------|-------|-------|
+| **MTTR SA** | `MTTR_SA` | **4 jam** |
+| **MTTR NSA** | `MTTR_NSA` | **8 jam** |
+
+Contoh: `Berapa MTTR NSA di W43?` → jawaban memakai label **MTTR NSA**, **bukan** `NSA_SA=NSA`. Detail: [PANDUAN § MTTR SA/NSA](PANDUAN_PENGGUNA.md#rata-rata-durasi-mttr-sa--nsa-jam).
+
+---
+
 ## Lookup tiket (tanpa filter tahun)
 
 `INC-…` atau `TT…` → Title, nomor TT, vendor, bulan/tahun, zona/region/circle, root cause, aksi, status, jam MTTR.

@@ -152,6 +152,24 @@ def main() -> None:
     assert nsa_w40 > 0, nsa_w40
     print(f"OK MTTR stacked W40-W50 (W40 SA={sa_w40:.4f}h NSA={nsa_w40:.4f}h)")
 
+    from src.engine import answer as engine_answer
+
+    nsa_q = "berapa MTTR NSA di W43?"
+    nsa_text = engine_answer(frame, nsa_q)
+    assert isinstance(nsa_text, str), nsa_text
+    assert "NSA_SA=" not in nsa_text
+    assert "MTTR NSA" in nsa_text
+    assert "acuan 8 jam" in nsa_text
+    print(f"OK MTTR NSA text: {nsa_text[:80]}")
+
+    sa_q = "berapa MTTR SA di W43?"
+    sa_text = engine_answer(frame, sa_q)
+    assert isinstance(sa_text, str), sa_text
+    assert "NSA_SA=" not in sa_text
+    assert "MTTR SA" in sa_text
+    assert "acuan 4 jam" in sa_text
+    print(f"OK MTTR SA text: {sa_text[:80]}")
+
     link_vendor = try_chart_answer(
         frame,
         "Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel",

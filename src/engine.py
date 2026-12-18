@@ -133,6 +133,12 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     if multi_vendors and wants_count and not wants_rank and not wants_mean:
         return _format_multi_vendor_count(frame, filters, multi_vendors)
 
+    from src.mttr_sa_nsa import answer_mttr_duration_mean, parse_mttr_duration_chart_kind
+
+    mttr_duration_kind = parse_mttr_duration_chart_kind(question)
+    if wants_mean and mttr_duration_kind:
+        return answer_mttr_duration_mean(frame, filters, mttr_duration_kind)
+
     spec: dict = {"filters": filters, "limit": limit or 10, "sort": "desc"}
     if wants_mean and "mttr" in question:
         spec["agg"] = {"fn": "mean", "column": "MTTR_Hours"}
@@ -329,10 +335,15 @@ def _filters(
     if vendor_filter_list:
         filters.extend(vendor_filter_list)
 
+    from src.mttr_sa_nsa import parse_mttr_duration_chart_kind as _mttr_kind
+
+    mttr_sa_nsa_phrase = _mttr_kind(question) is not None
     for column in DIMENSION_COLUMNS:
         if column not in frame.columns or column in geo_used:
             continue
         if column == "Vendor" and vendor_filter_list:
+            continue
+        if column == "NSA_SA" and mttr_sa_nsa_phrase:
             continue
         match = _dimension_value_match(frame, column, question)
         if match:

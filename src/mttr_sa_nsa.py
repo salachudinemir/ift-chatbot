@@ -92,6 +92,78 @@ def _mttr_chart_filters(base_filters: list[dict]) -> list[dict]:
     return [item for item in base_filters if item.get("column") != "NSA_SA"]
 
 
+def _mean_mttr_scope(
+    frame: pd.DataFrame, chart_filters: list[dict], column: str
+) -> tuple[float | None, int]:
+    """Mean duration column for all tickets matching scope filters (no NSA_SA slice)."""
+    try:
+        count = int(
+            run_query(frame, {"filters": chart_filters, "agg": {"fn": "count"}})["records"][0][
+                "Ticket_Count"
+            ]
+        )
+        if count == 0:
+            return None, 0
+        raw = run_query(
+            frame,
+            {"filters": chart_filters, "agg": {"fn": "mean", "column": column}},
+        )["records"][0].get(f"mean_{column}")
+        if raw is None or (isinstance(raw, float) and pd.isna(raw)):
+            return None, count
+        return round(float(raw), 2), count
+    except QueryError:
+        raise
+
+
+def answer_mttr_duration_mean(
+    frame: pd.DataFrame,
+    base_filters: list[dict],
+    kind: MttrDurationKind,
+) -> str:
+    """Text answer for mean MTTR SA / NSA (same columns as duration charts)."""
+    chart_filters = _mttr_chart_filters(base_filters)
+    scope = _scope_label(chart_filters)
+    lines: list[str] = []
+
+    if kind in ("mttr_sa", "mttr_sa_nsa"):
+        if "MTTR_SA_Hours" not in frame.columns:
+            return "Kolom MTTR_SA tidak ada di file yang dimuat."
+        try:
+            sa_value, sa_count = _mean_mttr_scope(frame, chart_filters, "MTTR_SA_Hours")
+        except QueryError as exc:
+            return str(exc)
+        if sa_count == 0:
+            return f"Tidak ada tiket untuk filter itu, jadi MTTR SA tidak dihitung."
+        if sa_value is None:
+            lines.append(
+                f"Rata-rata MTTR SA{scope}: tidak ada nilai kolom MTTR_SA (dari {sa_count} tiket; acuan 4 jam)."
+            )
+        else:
+            lines.append(
+                f"Rata-rata MTTR SA{scope}: {sa_value} jam (dari {sa_count} tiket; acuan 4 jam)."
+            )
+
+    if kind in ("mttr_nsa", "mttr_sa_nsa"):
+        if "MTTR_Hours" not in frame.columns:
+            return "Kolom MTTR_NSA tidak ada di file yang dimuat."
+        try:
+            nsa_value, nsa_count = _mean_mttr_scope(frame, chart_filters, "MTTR_Hours")
+        except QueryError as exc:
+            return str(exc)
+        if nsa_count == 0:
+            return f"Tidak ada tiket untuk filter itu, jadi MTTR NSA tidak dihitung."
+        if nsa_value is None:
+            lines.append(
+                f"Rata-rata MTTR NSA{scope}: tidak ada nilai kolom MTTR_NSA (dari {nsa_count} tiket; acuan 8 jam)."
+            )
+        else:
+            lines.append(
+                f"Rata-rata MTTR NSA{scope}: {nsa_value} jam (dari {nsa_count} tiket; acuan 8 jam)."
+            )
+
+    return "\n".join(lines)
+
+
 def mttr_duration_chart(
     frame: pd.DataFrame,
     weeks: list[str],

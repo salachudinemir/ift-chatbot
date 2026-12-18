@@ -128,6 +128,17 @@ On load, `Vendor` is matched case-insensitively to these four; a few spaced/typo
 
 Implementation: `load.py` → `CANONICAL_VENDORS`, `_normalize_vendor`.
 
+## 5a. MTTR SA / NSA duration (text & charts)
+
+| Metric | Source column | Internal mean column | Reference | Scope rule |
+|--------|---------------|----------------------|-----------|------------|
+| **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4 hours** | Mean over **all tickets** matching Week/Year/Vendor/… filters |
+| **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8 hours** | Same; **do not** add `NSA_SA=NSA` when the user says “MTTR NSA” |
+
+Phrases like “berapa MTTR NSA di W43?” map to mean `MTTR_Hours`, not `MTTR_Hours` with `NSA_SA` inferred from the word “NSA”. Implementation: `src/mttr_sa_nsa.py`, `src/engine.py` (`_filters` skips auto-`NSA_SA` on MTTR SA/NSA phrases).
+
+User-facing labels: **MTTR SA** / **MTTR NSA**; avoid `NSA_SA=…` in duration answers unless the user explicitly filters ticket class.
+
 ## 5. MTTR compliance calculation
 
 | Field | Rule |
