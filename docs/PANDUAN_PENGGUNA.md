@@ -117,11 +117,73 @@ Rata-rata dihitung dari tiket dalam scope (minggu, tahun, vendor, zona, …) yan
 
 | Anda ketik (contoh) | Jawaban yang diharapkan (bentuk) |
 |-------------------|----------------------------------|
-| `Berapa MTTR NSA di W43?` | `Rata-rata MTTR NSA Week W43, Tahun 2026: 5:05 (dari 330 tiket; acuan 8:00).` — **jam:menit**; **tanpa** `NSA_SA=NSA` |
-| `Berapa MTTR SA di W43?` | `Rata-rata MTTR SA Week W43, Tahun 2026: 3:46 (dari 1 tiket; acuan 4:00).` — contoh ketika hanya satu tiket punya MTTR SA &gt; 0 |
+| `Berapa MTTR NSA di W43?` | Satu baris teks `jam:menit` + `dari N tiket` + `acuan 8:00`; lihat contoh riil di bawah |
+| `Berapa MTTR SA di W43?` | Sama dengan acuan **4:00**; **N** bisa jauh lebih kecil dari total tiket minggu itu |
 | `Berapa MTTR SA dan NSA di W43?` | Dua baris: MTTR SA dan MTTR NSA masing-masing |
 
 Gunakan filter `NSA_SA` hanya jika Anda **sengaja** ingin membatasi **jumlah tiket** (mis. hitung tiket SA vs NSA), bukan untuk menghitung rata-rata durasi MTTR SA/NSA.
+
+### Contoh perintah dan jawaban (MTTR SA/NSA)
+
+Lima perintah berikut ada di [daftar resmi](#contoh-perintah-resmi) (baris 17–19 untuk grafik). Contoh jawaban di bawah dihitung engine dari file tracker contoh (`Master_Tracker_Analysis.xlsx`), scope **tahun berjalan 2026** — Anda **tidak** perlu menulis `tahun 2026` di chat.
+
+#### 1. `berapa MTTR NSA di W43`
+
+Rata-rata kolom **MTTR_NSA** untuk semua tiket **W43 tahun 2026** yang punya nilai **&gt; 0** (tanpa filter `NSA_SA`).
+
+**Jawaban di chat (teks):**
+
+```
+Rata-rata MTTR NSA Week W43, Tahun 2026: 5:05 (dari 330 tiket; acuan 8:00).
+```
+
+#### 2. `berapa MTTR SA di W43`
+
+Rata-rata kolom **MTTR_SA** hanya tiket dengan **MTTR_SA &gt; 0**. Di data contoh, hanya **satu** tiket yang memenuhi syarat itu di W43 meskipun minggu itu ada ratusan tiket secara total.
+
+**Jawaban di chat (teks):**
+
+```
+Rata-rata MTTR SA Week W43, Tahun 2026: 3:46 (dari 1 tiket; acuan 4:00).
+```
+
+#### 3. `Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel`
+
+**Vendor:** **Famika**, **Mandau**, dan **Sentratel** (frasa *Famika Mandau* = dua vendor pertama).
+
+**Jenis grafik:** batang vertikal per minggu (**W40**–**W49**), warna **oranye** = MTTR SA; garis putus-putus acuan **Reference 4:00 (SA)**; label batang dan sumbu Y format **jam:menit** (`h:mm`), bukan desimal jam.
+
+**Teks ringkasan (caption) di panel chat:**
+
+```
+**MTTR SA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20 (jumlah tiket dengan nilai > 0 per minggu: 6; mean per minggu dari kolom Excel).
+```
+
+Contoh nilai per minggu pada batang (Famika + Mandau + Sentratel, 2026): **W40** 2:19 (2 tiket), **W41** 2:29 (1), **W43** 3:46 (1), **W45** 1:48 (1), **W48** 2:57 (1); minggu tanpa tiket dengan MTTR_SA &gt; 0 tidak menampilkan batang bermakna.
+
+#### 4. `Grafik MTTR NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel`
+
+**Jenis grafik:** batang vertikal per minggu, warna **biru** = MTTR NSA; garis acuan **Reference 8:00**; format **jam:menit**.
+
+**Teks ringkasan (caption) di panel chat:**
+
+```
+**MTTR NSA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_NSA di rentang: 5:05 (jumlah tiket dengan nilai > 0 per minggu: 3119; mean per minggu dari kolom Excel).
+```
+
+Contoh nilai per minggu pada batang (scope sama): **W40** 4:58 (286 tiket), **W41** 5:00 (302), **W42** 5:22 (315), **W43** 5:10 (313), **W49** 4:56 (304).
+
+#### 5. `Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel`
+
+**Jenis grafik:** batang **bertumpuk** per minggu — segmen **oranye** = rata-rata MTTR SA, segmen **biru** = rata-rata MTTR NSA; legenda dan label **jam:menit**; acuan **4:00** (SA) dan **8:00** (total/NSA) seperti di dashboard.
+
+**Teks ringkasan (caption) di panel chat:**
+
+```
+**MTTR SA & NSA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20; MTTR_NSA: 5:05 (jumlah tiket dengan nilai > 0 per minggu: 3119; mean per minggu dari kolom Excel).
+```
+
+Grafik ini **bukan** kepatuhan MTTR % — hanya rata-rata **durasi** dari kolom Excel, terpisah per metrik.
 
 ### Kepatuhan MTTR (Meet SLA)
 
@@ -159,9 +221,9 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik trend link availability W36-W49 Java tahun 2025` | Link availability hanya **2025** |
 | `Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel` | Availability per minggu, filter **beberapa vendor** (sama seperti jumlah tiket) |
 | `Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel` | Non Java (**SMTR** + **KSMP**) dengan filter vendor |
-| `Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | Rata-rata jam **MTTR SA** per minggu (batang oranye, acuan **4:00**) |
-| `Grafik MTTR NSA W40 - W49 untuk vendor …` | Rata-rata jam **MTTR NSA** per minggu (batang biru, acuan **8:00**) |
-| `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` | Batang **bertumpuk**: oranye = SA, biru = NSA; label `h:mm`; acuan 4:00 (SA) dan 8:00 (total) |
+| `Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | Batang oranye + acuan **4:00**; caption & contoh angka: [§ Contoh perintah dan jawaban (MTTR SA/NSA)](#contoh-perintah-dan-jawaban-mttr-sa-nsa) |
+| `Grafik MTTR NSA W40 - W49 untuk vendor …` | Batang biru + acuan **8:00**; lihat bagian yang sama |
+| `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` | Batang bertumpuk oranye/biru; lihat bagian yang sama |
 
 Rentang minggu: `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
 

@@ -87,7 +87,7 @@ Tambahkan `tahun 2025` jika bukan tahun berjalan.
 | **MTTR SA** | `MTTR_SA` | **4:00** |
 | **MTTR NSA** | `MTTR_NSA` | **8:00** |
 
-Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N** pembagian. Contoh: `Berapa MTTR NSA di W43?` → label **MTTR NSA**, **bukan** `NSA_SA=NSA`. Detail: [PANDUAN § MTTR SA/NSA](PANDUAN_PENGGUNA.md#rata-rata-durasi-mttr-sa--nsa-jam).
+Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N** pembagian. Contoh teks & grafik (perintah resmi #17–19 + `berapa MTTR … W43`): [PANDUAN § Contoh perintah dan jawaban (MTTR SA/NSA)](PANDUAN_PENGGUNA.md#contoh-perintah-dan-jawaban-mttr-sa-nsa) — mis. `Berapa MTTR NSA di W43?` → `5:05 (dari 330 tiket; acuan 8:00).`, **bukan** filter `NSA_SA=NSA`.
 
 ---
 
