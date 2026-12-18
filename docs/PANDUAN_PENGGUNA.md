@@ -12,7 +12,7 @@ Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
 - Berapa **jumlah tiket** (total atau per vendor, minggu, zona, dll.)
 - **Ranking vendor** (mis. Top 5)
 - **Kepatuhan MTTR** (persentase tiket yang **Meet SLA**)
-- **Rata-rata durasi MTTR SA** (kolom `MTTR_SA`, acuan **4 jam**) dan **MTTR NSA** (kolom `MTTR_NSA`, acuan **8 jam**) — **terpisah**, tidak dicampur lewat filter `NSA_SA`
+- **Rata-rata durasi MTTR SA** (kolom `MTTR_SA`, acuan **4:00**) dan **MTTR NSA** (kolom `MTTR_NSA`, acuan **8:00**) — **terpisah**, tidak dicampur lewat filter `NSA_SA`
 - **Detail satu tiket** jika Anda tahu nomornya (`INC-…` atau `TT…`)
 - **Grafik trend** jumlah tiket atau kepatuhan MTTR per minggu (rentang minggu, mis. W36–W49)
 
@@ -110,15 +110,15 @@ Penjelasan lebih rinci per topik: bagian di bawah.
 
 | Metrik | Kolom Excel | Kolom internal | Acuan dashboard |
 |--------|-------------|----------------|-----------------|
-| **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4 jam** |
-| **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8 jam** |
+| **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4:00** |
+| **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8:00** |
 
 Rata-rata dihitung dari **semua tiket dalam scope** (minggu, tahun, vendor, zona, …)—bukan hanya baris dengan `NSA_SA=SA` atau `NSA_SA=NSA`.
 
 | Anda ketik (contoh) | Jawaban yang diharapkan (bentuk) |
 |-------------------|----------------------------------|
-| `Berapa MTTR NSA di W43?` | `Rata-rata MTTR NSA Week W43, Tahun 2026: 5.09 jam (dari N tiket; acuan 8 jam).` — **tanpa** teks `NSA_SA=NSA` |
-| `Berapa MTTR SA di W43?` | `Rata-rata MTTR SA Week W43, Tahun 2026: … jam (dari N tiket; acuan 4 jam).` |
+| `Berapa MTTR NSA di W43?` | `Rata-rata MTTR NSA Week W43, Tahun 2026: 5:05 (dari N tiket; acuan 8:00).` — format **jam:menit**; **tanpa** teks `NSA_SA=NSA` |
+| `Berapa MTTR SA di W43?` | `Rata-rata MTTR SA Week W43, Tahun 2026: 1 menit (dari N tiket; acuan 4:00).` — jika rata-rata **&lt; 1 jam**, hanya **menit** |
 | `Berapa MTTR SA dan NSA di W43?` | Dua baris: MTTR SA dan MTTR NSA masing-masing |
 
 Gunakan filter `NSA_SA` hanya jika Anda **sengaja** ingin membatasi **jumlah tiket** (mis. hitung tiket SA vs NSA), bukan untuk menghitung rata-rata durasi MTTR SA/NSA.

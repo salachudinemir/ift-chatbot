@@ -20,6 +20,7 @@ SA_COLOR = "#ff7f0e"
 NSA_COLOR = "#1f77b4"
 REF_SA_HOURS = 4.0
 REF_TOTAL_HOURS = 8.0
+MTTR_DURATION_YLABEL = "[h]:mm"
 
 MTTR_SA_NSA_BOTH_RE = re.compile(
     r"mttr\s+sa\s*(?:&|dan|and|\+)\s*nsa|sa\s*(?:&|dan|and|\+)\s*nsa.*mttr|mttr.*sa\s*(?:&|dan|and|\+)\s*nsa",
@@ -49,6 +50,39 @@ def hours_to_hmm(hours: float) -> str:
     total_minutes = int(round(float(hours) * 60))
     h, m = divmod(total_minutes, 60)
     return f"{h}:{m:02d}"
+
+
+def hours_to_hmm_label(hours: float) -> str:
+    """Bar labels and chart summaries: never show 0:00 when duration is positive."""
+    if hours is None or (isinstance(hours, float) and pd.isna(hours)):
+        return "0:00"
+    h = float(hours)
+    if h <= 0:
+        return "0:00"
+    total_minutes = int(round(h * 60))
+    if total_minutes < 1:
+        total_minutes = 1
+    hh, m = divmod(total_minutes, 60)
+    return f"{hh}:{m:02d}"
+
+
+def format_mttr_duration_text(hours: float) -> str:
+    """User-facing duration: h:mm when >= 1 hour, else whole minutes only."""
+    if hours is None or (isinstance(hours, float) and pd.isna(hours)):
+        return "0 menit"
+    h = float(hours)
+    if h <= 0:
+        return "0 menit"
+    if h < 1.0:
+        minutes = int(round(h * 60))
+        if minutes < 1:
+            minutes = 1
+        return f"{minutes} menit"
+    return hours_to_hmm(h)
+
+
+REF_SA_LABEL = hours_to_hmm(REF_SA_HOURS)
+REF_TOTAL_LABEL = hours_to_hmm(REF_TOTAL_HOURS)
 
 
 def _hours_axis_formatter(value: float, _pos) -> str:
@@ -136,11 +170,13 @@ def answer_mttr_duration_mean(
             return f"Tidak ada tiket untuk filter itu, jadi MTTR SA tidak dihitung."
         if sa_value is None:
             lines.append(
-                f"Rata-rata MTTR SA{scope}: tidak ada nilai kolom MTTR_SA (dari {sa_count} tiket; acuan 4 jam)."
+                f"Rata-rata MTTR SA{scope}: tidak ada nilai kolom MTTR_SA "
+                f"(dari {sa_count} tiket; acuan {REF_SA_LABEL})."
             )
         else:
             lines.append(
-                f"Rata-rata MTTR SA{scope}: {sa_value} jam (dari {sa_count} tiket; acuan 4 jam)."
+                f"Rata-rata MTTR SA{scope}: {format_mttr_duration_text(sa_value)} "
+                f"(dari {sa_count} tiket; acuan {REF_SA_LABEL})."
             )
 
     if kind in ("mttr_nsa", "mttr_sa_nsa"):
@@ -154,11 +190,13 @@ def answer_mttr_duration_mean(
             return f"Tidak ada tiket untuk filter itu, jadi MTTR NSA tidak dihitung."
         if nsa_value is None:
             lines.append(
-                f"Rata-rata MTTR NSA{scope}: tidak ada nilai kolom MTTR_NSA (dari {nsa_count} tiket; acuan 8 jam)."
+                f"Rata-rata MTTR NSA{scope}: tidak ada nilai kolom MTTR_NSA "
+                f"(dari {nsa_count} tiket; acuan {REF_TOTAL_LABEL})."
             )
         else:
             lines.append(
-                f"Rata-rata MTTR NSA{scope}: {nsa_value} jam (dari {nsa_count} tiket; acuan 8 jam)."
+                f"Rata-rata MTTR NSA{scope}: {format_mttr_duration_text(nsa_value)} "
+                f"(dari {nsa_count} tiket; acuan {REF_TOTAL_LABEL})."
             )
 
     return "\n".join(lines)
@@ -216,8 +254,8 @@ def mttr_duration_chart(
         title_key = f"MTTR SA & NSA {span}"
         ticket_n = max(sum(sa_counts), sum(nsa_counts))
         extra = (
-            f"Rata-rata kolom MTTR_SA di rentang: {hours_to_hmm(_series_mean(sa_hours))}; "
-            f"MTTR_NSA: {hours_to_hmm(_series_mean(nsa_hours))} "
+            f"Rata-rata kolom MTTR_SA di rentang: {hours_to_hmm_label(_series_mean(sa_hours))}; "
+            f"MTTR_NSA: {hours_to_hmm_label(_series_mean(nsa_hours))} "
             f"({ticket_n} tiket dalam scope, mean per minggu dari kolom Excel)."
         )
 
@@ -233,7 +271,7 @@ def _series_mean(values: list[float]) -> float:
 
 def _duration_summary_extra(column_label: str, hours: list[float], counts: list[int]) -> str:
     return (
-        f"Rata-rata kolom {column_label} di rentang: {hours_to_hmm(_series_mean(hours))} "
+        f"Rata-rata kolom {column_label} di rentang: {hours_to_hmm_label(_series_mean(hours))} "
         f"({sum(counts)} tiket dalam scope, mean per minggu dari kolom Excel)."
     )
 
@@ -255,7 +293,7 @@ def _plot_mttr_single(
     ax.axhline(ref, color="#333333", linestyle="--", linewidth=1.2, label=ref_label)
     ax.set_title(f"{label} {span}")
     ax.set_xlabel("Week")
-    ax.set_ylabel("Hours")
+    ax.set_ylabel(MTTR_DURATION_YLABEL)
     ax.yaxis.set_major_formatter(FuncFormatter(_hours_axis_formatter))
     _set_duration_ylim(ax, values)
     ax.legend(loc="upper right")
@@ -266,7 +304,7 @@ def _plot_mttr_single(
         ax.text(
             bar.get_x() + bar.get_width() / 2,
             bar.get_height() / 2,
-            hours_to_hmm(value),
+            hours_to_hmm_label(value),
             ha="center",
             va="center",
             fontsize=8,
@@ -301,7 +339,7 @@ def _plot_mttr_stacked(
     )
     ax.set_title(f"MTTR SA & NSA {span}")
     ax.set_xlabel("Week")
-    ax.set_ylabel("Hours")
+    ax.set_ylabel(MTTR_DURATION_YLABEL)
     ax.yaxis.set_major_formatter(FuncFormatter(_hours_axis_formatter))
     totals = [a + b for a, b in zip(sa_values, nsa_values)]
     _set_duration_ylim(ax, totals)
@@ -313,7 +351,7 @@ def _plot_mttr_stacked(
         ax.text(
             bar.get_x() + bar.get_width() / 2,
             value / 2,
-            hours_to_hmm(value),
+            hours_to_hmm_label(value),
             ha="center",
             va="center",
             fontsize=7,
@@ -325,7 +363,7 @@ def _plot_mttr_stacked(
         ax.text(
             bar.get_x() + bar.get_width() / 2,
             sa + nsa / 2,
-            hours_to_hmm(nsa),
+            hours_to_hmm_label(nsa),
             ha="center",
             va="center",
             fontsize=7,

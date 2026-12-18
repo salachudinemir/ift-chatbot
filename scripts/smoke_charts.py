@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -17,7 +18,32 @@ from src.load import load_excel
 from src.query import run_query
 from src.engine import _filters
 from src.year_scope import apply_default_year_filters, question_has_explicit_year
-from src.mttr_sa_nsa import _mean_mttr_hours, _mttr_chart_filters
+from src.mttr_sa_nsa import (
+    MTTR_DURATION_YLABEL,
+    _mean_mttr_hours,
+    _mttr_chart_filters,
+    hours_to_hmm_label,
+)
+
+_HMM_TICK = re.compile(r"^\d+:\d{2}$")
+
+
+def _assert_mttr_chart_hmm(chart: ChartResponse, *, expect_sa_subhour: bool = False) -> None:
+    """Chart summary, Y-axis, and bar labels use [h]:mm], not decimal hours."""
+    assert re.search(r"\d+:\d{2}", chart.summary), chart.summary
+    assert not re.search(r"\d+\.\d+\s*(jam|hours|h)\b", chart.summary, re.I), chart.summary
+    if expect_sa_subhour:
+        assert "0:01" in chart.summary, chart.summary
+    ax = chart.figure.axes[0]
+    assert ax.get_ylabel() == MTTR_DURATION_YLABEL, ax.get_ylabel()
+    for tick in ax.get_yticklabels():
+        text = tick.get_text().strip()
+        if not text:
+            continue
+        assert _HMM_TICK.match(text), (text, ax.get_yticklabels())
+    bar_labels = [t.get_text().strip() for t in ax.texts if t.get_text().strip()]
+    for label in bar_labels:
+        assert _HMM_TICK.match(label), (label, bar_labels)
 
 
 def main() -> None:
@@ -133,7 +159,11 @@ def main() -> None:
         assert result.figure is not None
         assert f"Tahun {cy}" in result.summary
         assert "NSA_SA=" not in result.summary
-        print(f"OK MTTR duration chart: {question[:55]}")
+        _assert_mttr_chart_hmm(
+            result,
+            expect_sa_subhour=question.startswith("Grafik MTTR SA W40"),
+        )
+        print(f"OK MTTR duration chart: {result.summary[:95]}…")
 
     stacked_q = (
         "Grafik MTTR SA & NSA W40 - W50 untuk vendor Famika Mandau dan Sentratel"
@@ -141,6 +171,8 @@ def main() -> None:
     stacked = try_chart_answer(frame, stacked_q)
     assert isinstance(stacked, ChartResponse), stacked
     assert "NSA_SA=" not in stacked.summary
+    _assert_mttr_chart_hmm(stacked)
+    print(f"OK MTTR stacked summary: {stacked.summary[:95]}…")
     weeks_w40_w50 = [f"W{w:02d}" for w in range(40, 51)]
     base_filters, _ = apply_default_year_filters(
         frame, stacked_q, _filters(frame, stacked_q, include_single_week=False)
@@ -150,7 +182,10 @@ def main() -> None:
     nsa_w40, _ = _mean_mttr_hours(frame, "W40", chart_filters, column="MTTR_Hours")
     assert sa_w40 > 0, sa_w40
     assert nsa_w40 > 0, nsa_w40
-    print(f"OK MTTR stacked W40-W50 (W40 SA={sa_w40:.4f}h NSA={nsa_w40:.4f}h)")
+    print(
+        f"OK MTTR stacked W40-W50 "
+        f"(W40 SA={hours_to_hmm_label(sa_w40)} NSA={hours_to_hmm_label(nsa_w40)})"
+    )
 
     from src.engine import answer as engine_answer
 
@@ -159,16 +194,20 @@ def main() -> None:
     assert isinstance(nsa_text, str), nsa_text
     assert "NSA_SA=" not in nsa_text
     assert "MTTR NSA" in nsa_text
-    assert "acuan 8 jam" in nsa_text
-    print(f"OK MTTR NSA text: {nsa_text[:80]}")
+    assert "acuan 8:00" in nsa_text
+    assert " jam" not in nsa_text
+    assert re.search(r":\d{2}", nsa_text), nsa_text
+    print(f"OK MTTR NSA text: {nsa_text}")
 
     sa_q = "berapa MTTR SA di W43?"
     sa_text = engine_answer(frame, sa_q)
     assert isinstance(sa_text, str), sa_text
     assert "NSA_SA=" not in sa_text
     assert "MTTR SA" in sa_text
-    assert "acuan 4 jam" in sa_text
-    print(f"OK MTTR SA text: {sa_text[:80]}")
+    assert "acuan 4:00" in sa_text
+    assert " jam" not in sa_text
+    assert re.search(r"\d+ menit", sa_text), sa_text
+    print(f"OK MTTR SA text: {sa_text}")
 
     link_vendor = try_chart_answer(
         frame,
