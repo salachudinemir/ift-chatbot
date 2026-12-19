@@ -318,7 +318,7 @@ def mttr_duration_chart(
             "MTTR_NSA", nsa_hours, nsa_counts, bucket_phrase=bucket_phrase
         ) + scope_suffix
     else:
-        fig = _plot_mttr_stacked(sa_hours, nsa_hours, labels, span, caption, xlab=xlab)
+        fig = _plot_mttr_grouped(sa_hours, nsa_hours, labels, span, caption, xlab=xlab)
         title_key = f"MTTR SA & NSA {span}"
         ticket_n = max(sum(sa_counts), sum(nsa_counts))
         extra = (
@@ -392,7 +392,7 @@ def _plot_mttr_single(
     return fig
 
 
-def _plot_mttr_stacked(
+def _plot_mttr_grouped(
     sa_values: list[float],
     nsa_values: list[float],
     labels: list[str],
@@ -402,25 +402,48 @@ def _plot_mttr_stacked(
     xlab: str = "Week",
 ) -> Figure:
     fig, ax = plt.subplots(figsize=(10, 5))
-    sa_bars = ax.bar(labels, sa_values, color=SA_COLOR, label="MTTR SA")
-    nsa_bars = ax.bar(
-        labels, nsa_values, bottom=sa_values, color=NSA_COLOR, label="MTTR NSA"
+    n = len(labels)
+    x = list(range(n))
+    bar_width = 0.38
+    offset = bar_width / 2
+    sa_bars = ax.bar(
+        [i - offset for i in x],
+        sa_values,
+        bar_width,
+        color=SA_COLOR,
+        label="MTTR SA",
     )
-    ax.axhline(REF_SA_HOURS, color=SA_COLOR, linestyle="--", linewidth=1.2, alpha=0.8, label="Reference 4:00 (SA)")
+    nsa_bars = ax.bar(
+        [i + offset for i in x],
+        nsa_values,
+        bar_width,
+        color=NSA_COLOR,
+        label="MTTR NSA",
+    )
+    ax.axhline(
+        REF_SA_HOURS,
+        color=SA_COLOR,
+        linestyle="--",
+        linewidth=1.2,
+        alpha=0.8,
+        label=f"Reference {REF_SA_LABEL} (SA)",
+    )
     ax.axhline(
         REF_TOTAL_HOURS,
         color=NSA_COLOR,
         linestyle="--",
         linewidth=1.2,
         alpha=0.8,
-        label="Reference 8:00 (total)",
+        label=f"Reference {REF_TOTAL_LABEL} (NSA)",
     )
     ax.set_title(f"MTTR SA & NSA {span}")
     ax.set_xlabel(xlab)
     ax.set_ylabel(MTTR_DURATION_YLABEL)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
     ax.yaxis.set_major_formatter(FuncFormatter(_hours_axis_formatter))
-    totals = [a + b for a, b in zip(sa_values, nsa_values)]
-    _set_duration_ylim(ax, totals)
+    peak_values = [max(a, b) for a, b in zip(sa_values, nsa_values)]
+    _set_duration_ylim(ax, peak_values)
     ax.legend(loc="upper right")
     ax.tick_params(axis="x", rotation=45 if len(labels) > 8 else 0)
     for bar, value in zip(sa_bars, sa_values):
@@ -428,24 +451,24 @@ def _plot_mttr_stacked(
             continue
         ax.text(
             bar.get_x() + bar.get_width() / 2,
-            value / 2,
+            bar.get_height() / 2,
             hours_to_hmm_label(value),
             ha="center",
             va="center",
             fontsize=7,
-            color="white",
+            color="white" if value > REF_SA_HOURS / 2 else "black",
         )
-    for bar, sa, nsa in zip(nsa_bars, sa_values, nsa_values):
-        if nsa <= 0:
+    for bar, value in zip(nsa_bars, nsa_values):
+        if value <= 0:
             continue
         ax.text(
             bar.get_x() + bar.get_width() / 2,
-            sa + nsa / 2,
-            hours_to_hmm_label(nsa),
+            bar.get_height() / 2,
+            hours_to_hmm_label(value),
             ha="center",
             va="center",
             fontsize=7,
-            color="white",
+            color="white" if value > REF_TOTAL_HOURS / 2 else "black",
         )
     fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
     fig.tight_layout(rect=[0, 0.04, 1, 1])

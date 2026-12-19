@@ -217,7 +217,7 @@ Contoh nilai per minggu pada batang (scope sama): **W40** 4:58 (286 tiket), **W4
 
 #### 5. `Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel`
 
-**Jenis grafik:** batang **bertumpuk** per minggu — segmen **oranye** = rata-rata MTTR SA, segmen **biru** = rata-rata MTTR NSA; legenda dan label **jam:menit**; acuan **4:00** (SA) dan **8:00** (total/NSA) seperti di dashboard.
+**Jenis grafik:** batang **berdampingan** per minggu — **oranye** = rata-rata MTTR SA, **biru** = rata-rata MTTR NSA (dua batang per minggu, bukan ditumpuk); legenda dan label **jam:menit**; garis acuan **4:00** (SA) dan **8:00** (NSA) masing-masing untuk metriknya.
 
 **Teks ringkasan (caption) di panel chat:**
 
@@ -231,7 +231,7 @@ Grafik ini **bukan** kepatuhan MTTR % — hanya rata-rata **durasi** dari kolom 
 
 Padanan **bulan** dari contoh minggu #5. Sumbu X = **bulan** (**Jul**, **Aug**, **Sep**, **Oct**, **Nov**) — **5 batang**, bukan satu batang per minggu. Ringkasan dapat menyebut rentang minggu data (`data minggu W26 - W48`).
 
-**Jenis grafik:** batang **bertumpuk** per **bulan** — oranye SA, biru NSA (nilai = rata-rata tiket dengan kolom &gt; 0 dalam bulan itu).
+**Jenis grafik:** batang **berdampingan** per **bulan** — oranye SA, biru NSA (dua batang per bulan; nilai = rata-rata tiket dengan kolom &gt; 0 dalam bulan itu).
 
 **Teks ringkasan (caption) di panel chat (contoh data 2026):**
 
@@ -281,7 +281,7 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel` | Non Java (**SMTR** + **KSMP**) dengan filter vendor |
 | `Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel` | Batang oranye + acuan **4:00**; caption & contoh angka: [§ Contoh perintah dan jawaban (MTTR SA/NSA)](#contoh-perintah-dan-jawaban-mttr-sa-nsa) |
 | `Grafik MTTR NSA W40 - W49 untuk vendor …` | Batang biru + acuan **8:00**; lihat bagian yang sama |
-| `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` | Batang bertumpuk oranye/biru; lihat bagian yang sama |
+| `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` | Batang berdampingan oranye/biru; lihat bagian yang sama |
 | `Grafik trend tiket Jul - Nov` | Batang per **bulan** (Jul … Nov), tahun berjalan |
 | `Grafik MTTR compliance Jul - Nov` | Garis kepatuhan per **bulan** + acuan 95% |
 | `Grafik trend link availability Jul - Nov Java` | Batang per **bulan** (Jul … Nov), label batang **%** (2 desimal); ringkasan bisa menyebut `data minggu W…` |

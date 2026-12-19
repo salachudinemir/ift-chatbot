@@ -39,6 +39,17 @@ def _assert_link_avail_pct_bar_labels(chart: ChartResponse) -> None:
         assert _PCT_BAR_LABEL.match(label), (label, bar_labels)
 
 
+def _assert_mttr_sa_nsa_grouped(chart: ChartResponse) -> None:
+    """SA & NSA chart uses grouped bars (each bar starts at y=0), not stacked."""
+    ax = chart.figure.axes[0]
+    rects = [p for p in ax.patches if p.get_height() > 0]
+    assert len(rects) >= 2, "expected multiple bars on MTTR SA & NSA chart"
+    for rect in rects:
+        assert rect.get_y() == 0.0, (
+            f"bar bottom {rect.get_y()} — expected grouped, not stacked"
+        )
+
+
 def _assert_mttr_chart_hmm(chart: ChartResponse) -> None:
     """Chart summary, Y-axis, and bar labels use [h]:mm], not decimal hours."""
     assert re.search(r"\d+:\d{2}", chart.summary), chart.summary
@@ -171,28 +182,33 @@ def main() -> None:
         assert f"Tahun {cy}" in result.summary
         assert "NSA_SA=" not in result.summary
         _assert_mttr_chart_hmm(result)
+        if "SA & NSA" in question:
+            _assert_mttr_sa_nsa_grouped(result)
         print(f"OK MTTR duration chart: {result.summary[:95]}…")
 
-    stacked_q = (
+    grouped_q = (
         "Grafik MTTR SA & NSA W40 - W50 untuk vendor Famika Mandau dan Sentratel"
     )
-    stacked = try_chart_answer(frame, stacked_q)
-    assert isinstance(stacked, ChartResponse), stacked
-    assert "NSA_SA=" not in stacked.summary
-    _assert_mttr_chart_hmm(stacked)
-    print(f"OK MTTR stacked summary: {stacked.summary[:95]}…")
-    weeks_w40_w50 = [f"W{w:02d}" for w in range(40, 51)]
+    grouped = try_chart_answer(frame, grouped_q)
+    assert isinstance(grouped, ChartResponse), grouped
+    assert "NSA_SA=" not in grouped.summary
+    _assert_mttr_chart_hmm(grouped)
+    _assert_mttr_sa_nsa_grouped(grouped)
+    print(f"OK MTTR grouped summary: {grouped.summary[:95]}…")
     base_filters, _ = apply_default_year_filters(
-        frame, stacked_q, _filters(frame, stacked_q, include_single_week=False)
+        frame, grouped_q, _filters(frame, grouped_q, include_single_week=False)
     )
     chart_filters = _mttr_chart_filters(base_filters)
     sa_w40, _ = _mean_mttr_hours(frame, "W40", chart_filters, column="MTTR_SA_Hours")
     nsa_w40, _ = _mean_mttr_hours(frame, "W40", chart_filters, column="MTTR_Hours")
+    sa_w43, _ = _mean_mttr_hours(frame, "W43", chart_filters, column="MTTR_SA_Hours")
+    nsa_w43, _ = _mean_mttr_hours(frame, "W43", chart_filters, column="MTTR_Hours")
     assert sa_w40 > 0, sa_w40
     assert nsa_w40 > 0, nsa_w40
     print(
-        f"OK MTTR stacked W40-W50 "
-        f"(W40 SA={hours_to_hmm_label(sa_w40)} NSA={hours_to_hmm_label(nsa_w40)})"
+        f"OK MTTR grouped W40-W50 "
+        f"(W40 SA={hours_to_hmm_label(sa_w40)} NSA={hours_to_hmm_label(nsa_w40)}; "
+        f"W43 SA={hours_to_hmm_label(sa_w43)} NSA={hours_to_hmm_label(nsa_w43)})"
     )
 
     from src.engine import answer as engine_answer
@@ -253,6 +269,7 @@ def main() -> None:
     assert len(month_ticks) == 5
     assert "data minggu W26 - W48" in month_mttr.summary or "minggu W26 - W48" in month_mttr.summary
     _assert_mttr_chart_hmm(month_mttr)
+    _assert_mttr_sa_nsa_grouped(month_mttr)
     print(f"OK MTTR Jul-Nov month axis (5 bars): {month_mttr.summary[:100]}…")
 
     ticket_month = try_chart_answer(frame, "Grafik trend tiket Jul - Nov")
