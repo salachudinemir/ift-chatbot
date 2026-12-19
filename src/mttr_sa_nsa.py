@@ -97,19 +97,28 @@ def _positive_mttr_filters(base_filters: list[dict], column: str) -> list[dict]:
     return list(base_filters) + [{"column": column, "op": "gt", "value": 0}]
 
 
-def _mean_mttr_hours(
+MEAN_MTTR_HOURS_DECIMALS = 2
+
+
+def mean_mttr_duration_hours(
     frame: pd.DataFrame,
-    bucket: str,
-    base_filters: list[dict],
-    *,
+    chart_filters: list[dict],
     column: str,
+    *,
+    period_bucket: str | None = None,
     bucket_column: str = "Week",
-) -> tuple[float, int]:
-    """Mean duration for bucket (Week or Month); tickets with value > 0 only."""
-    filters = _positive_mttr_filters(
-        list(base_filters) + [{"column": bucket_column, "op": "eq", "value": bucket}],
-        column,
-    )
+) -> tuple[float | None, int]:
+    """Mean MTTR SA/NSA hours in scope; optional Week/Month bucket.
+
+    Single source for engine text answers and chart bar values (same filters,
+    column, and rounding).
+    """
+    filters = list(chart_filters)
+    if period_bucket is not None:
+        filters.append(
+            {"column": bucket_column, "op": "eq", "value": period_bucket}
+        )
+    filters = _positive_mttr_filters(filters, column)
     try:
         count = int(
             run_query(frame, {"filters": filters, "agg": {"fn": "count"}})["records"][0][
@@ -123,10 +132,28 @@ def _mean_mttr_hours(
             {"filters": filters, "agg": {"fn": "mean", "column": column}},
         )["records"][0].get(f"mean_{column}")
         if raw is None or (isinstance(raw, float) and pd.isna(raw)):
-            return 0.0, count
-        return round(float(raw), 4), count
+            return None, count
+        return round(float(raw), MEAN_MTTR_HOURS_DECIMALS), count
     except QueryError:
         raise
+
+
+def _mean_mttr_hours(
+    frame: pd.DataFrame,
+    bucket: str,
+    base_filters: list[dict],
+    *,
+    column: str,
+    bucket_column: str = "Week",
+) -> tuple[float | None, int]:
+    """Compatibility wrapper: per-period mean for charts."""
+    return mean_mttr_duration_hours(
+        frame,
+        base_filters,
+        column,
+        period_bucket=bucket,
+        bucket_column=bucket_column,
+    )
 
 
 def _mttr_chart_filters(base_filters: list[dict]) -> list[dict]:
@@ -134,28 +161,11 @@ def _mttr_chart_filters(base_filters: list[dict]) -> list[dict]:
     return [item for item in base_filters if item.get("column") != "NSA_SA"]
 
 
-def _mean_mttr_scope(
-    frame: pd.DataFrame, chart_filters: list[dict], column: str
-) -> tuple[float | None, int]:
-    """Mean duration column for tickets with value > 0 in scope (no NSA_SA slice)."""
-    filters = _positive_mttr_filters(chart_filters, column)
-    try:
-        count = int(
-            run_query(frame, {"filters": filters, "agg": {"fn": "count"}})["records"][0][
-                "Ticket_Count"
-            ]
-        )
-        if count == 0:
-            return None, 0
-        raw = run_query(
-            frame,
-            {"filters": filters, "agg": {"fn": "mean", "column": column}},
-        )["records"][0].get(f"mean_{column}")
-        if raw is None or (isinstance(raw, float) and pd.isna(raw)):
-            return None, count
-        return round(float(raw), 2), count
-    except QueryError:
-        raise
+def mttr_mean_chart_label(hours: float) -> str:
+    """Bar data label for mean MTTR; matches engine text for the same scope."""
+    if hours is None or (isinstance(hours, float) and pd.isna(hours)) or hours <= 0:
+        return "0:00"
+    return format_mttr_duration_text(float(hours))
 
 
 def answer_mttr_duration_mean(
@@ -172,7 +182,9 @@ def answer_mttr_duration_mean(
         if "MTTR_SA_Hours" not in frame.columns:
             return "Kolom MTTR_SA tidak ada di file yang dimuat."
         try:
-            sa_value, sa_count = _mean_mttr_scope(frame, chart_filters, "MTTR_SA_Hours")
+            sa_value, sa_count = mean_mttr_duration_hours(
+                frame, chart_filters, "MTTR_SA_Hours"
+            )
         except QueryError as exc:
             return str(exc)
         if sa_count == 0:
@@ -202,7 +214,9 @@ def answer_mttr_duration_mean(
         if "MTTR_Hours" not in frame.columns:
             return "Kolom MTTR_NSA tidak ada di file yang dimuat."
         try:
-            nsa_value, nsa_count = _mean_mttr_scope(frame, chart_filters, "MTTR_Hours")
+            nsa_value, nsa_count = mean_mttr_duration_hours(
+                frame, chart_filters, "MTTR_Hours"
+            )
         except QueryError as exc:
             return str(exc)
         if nsa_count == 0:
@@ -263,7 +277,7 @@ def mttr_duration_chart(
                     column="MTTR_SA_Hours",
                     bucket_column=bucket_column,
                 )
-                sa_hours.append(sa)
+                sa_hours.append(0.0 if sa is None else sa)
                 sa_counts.append(sa_n)
             if kind in ("mttr_nsa", "mttr_sa_nsa"):
                 nsa, nsa_n = _mean_mttr_hours(
@@ -273,7 +287,7 @@ def mttr_duration_chart(
                     column="MTTR_Hours",
                     bucket_column=bucket_column,
                 )
-                nsa_hours.append(nsa)
+                nsa_hours.append(0.0 if nsa is None else nsa)
                 nsa_counts.append(nsa_n)
     except QueryError as exc:
         return str(exc)
@@ -299,7 +313,11 @@ def mttr_duration_chart(
         )
         title_key = f"MTTR SA {span}"
         extra = _duration_summary_extra(
-            "MTTR_SA", sa_hours, sa_counts, bucket_phrase=bucket_phrase
+            "MTTR_SA",
+            sa_hours,
+            sa_counts,
+            bucket_phrase=bucket_phrase,
+            bucket_count=len(buckets),
         ) + scope_suffix
     elif kind == "mttr_nsa":
         fig = _plot_mttr_single(
@@ -315,17 +333,31 @@ def mttr_duration_chart(
         )
         title_key = f"MTTR NSA {span}"
         extra = _duration_summary_extra(
-            "MTTR_NSA", nsa_hours, nsa_counts, bucket_phrase=bucket_phrase
+            "MTTR_NSA",
+            nsa_hours,
+            nsa_counts,
+            bucket_phrase=bucket_phrase,
+            bucket_count=len(buckets),
         ) + scope_suffix
     else:
         fig = _plot_mttr_grouped(sa_hours, nsa_hours, labels, span, caption, xlab=xlab)
         title_key = f"MTTR SA & NSA {span}"
-        ticket_n = max(sum(sa_counts), sum(nsa_counts))
         extra = (
-            f"Rata-rata kolom MTTR_SA di rentang: {hours_to_hmm_label(_series_mean(sa_hours))}; "
-            f"MTTR_NSA: {hours_to_hmm_label(_series_mean(nsa_hours))} "
-            f"(jumlah tiket dengan nilai > 0 per {bucket_phrase}: {ticket_n}; "
-            f"mean per {bucket_phrase} dari kolom Excel)."
+            _duration_summary_extra(
+                "MTTR_SA",
+                sa_hours,
+                sa_counts,
+                bucket_phrase=bucket_phrase,
+                bucket_count=len(buckets),
+            )
+            + "; "
+            + _duration_summary_extra(
+                "MTTR_NSA",
+                nsa_hours,
+                nsa_counts,
+                bucket_phrase=bucket_phrase,
+                bucket_count=len(buckets),
+            )
             + scope_suffix
         )
 
@@ -345,11 +377,23 @@ def _duration_summary_extra(
     counts: list[int],
     *,
     bucket_phrase: str = "minggu",
+    bucket_count: int = 1,
 ) -> str:
+    ticket_total = sum(counts)
+    if bucket_count == 1 and hours:
+        return (
+            f"Rata-rata kolom {column_label} untuk periode ini: "
+            f"{mttr_mean_chart_label(hours[0])} "
+            f"(sama dengan jawaban teks untuk scope yang sama; "
+            f"{ticket_total} tiket dengan nilai > 0)."
+        )
+    avg_periods = _series_mean(hours)
     return (
-        f"Rata-rata kolom {column_label} di rentang: {hours_to_hmm_label(_series_mean(hours))} "
-        f"(jumlah tiket dengan nilai > 0 per {bucket_phrase}: {sum(counts)}; "
-        f"mean per {bucket_phrase} dari kolom Excel)."
+        f"Rata-rata aritmetik nilai per {bucket_phrase} pada grafik ({column_label}): "
+        f"{mttr_mean_chart_label(avg_periods)} "
+        f"(bukan rata-rata seluruh tiket rentang sekaligus; "
+        f"jumlah tiket dengan nilai > 0 per {bucket_phrase} dalam scope: {ticket_total}; "
+        f"label batang tiap {bucket_phrase} = jawaban teks untuk minggu/bulan itu)."
     )
 
 
@@ -381,7 +425,7 @@ def _plot_mttr_single(
         ax.text(
             bar.get_x() + bar.get_width() / 2,
             bar.get_height() / 2,
-            hours_to_hmm_label(value),
+            mttr_mean_chart_label(value),
             ha="center",
             va="center",
             fontsize=8,
@@ -452,7 +496,7 @@ def _plot_mttr_grouped(
         ax.text(
             bar.get_x() + bar.get_width() / 2,
             bar.get_height() / 2,
-            hours_to_hmm_label(value),
+            mttr_mean_chart_label(value),
             ha="center",
             va="center",
             fontsize=7,
@@ -464,7 +508,7 @@ def _plot_mttr_grouped(
         ax.text(
             bar.get_x() + bar.get_width() / 2,
             bar.get_height() / 2,
-            hours_to_hmm_label(value),
+            mttr_mean_chart_label(value),
             ha="center",
             va="center",
             fontsize=7,

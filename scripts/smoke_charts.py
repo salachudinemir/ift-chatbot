@@ -23,9 +23,13 @@ from src.mttr_sa_nsa import (
     _mean_mttr_hours,
     _mttr_chart_filters,
     hours_to_hmm_label,
+    mean_mttr_duration_hours,
+    mttr_mean_chart_label,
 )
 
 _HMM_TICK = re.compile(r"^\d+:\d{2}$")
+_MTTR_BAR_LABEL = re.compile(r"^(\d+:\d{2}|\d+\s+menit)$")
+_MTTR_TEXT_HMM = re.compile(r":\s*(\d+:\d{2}|\d+\s+menit)")
 _PCT_BAR_LABEL = re.compile(r"^\d+\.\d{2}%$")
 
 
@@ -63,7 +67,29 @@ def _assert_mttr_chart_hmm(chart: ChartResponse) -> None:
         assert _HMM_TICK.match(text), (text, ax.get_yticklabels())
     bar_labels = [t.get_text().strip() for t in ax.texts if t.get_text().strip()]
     for label in bar_labels:
-        assert _HMM_TICK.match(label), (label, bar_labels)
+        assert _MTTR_BAR_LABEL.match(label), (label, bar_labels)
+
+
+def _mttr_duration_from_text(text: str) -> str:
+    m = _MTTR_TEXT_HMM.search(text)
+    assert m, text
+    return m.group(1)
+
+
+def _mttr_bar_label_at_week(chart: ChartResponse, week_label: str) -> str:
+    ax = chart.figure.axes[0]
+    ticks = [t.get_text() for t in ax.get_xticklabels()]
+    bar_labels = [t.get_text().strip() for t in ax.texts if t.get_text().strip()]
+    try:
+        idx = ticks.index(week_label)
+    except ValueError as exc:
+        raise AssertionError((week_label, ticks)) from exc
+    if len(bar_labels) == len(ticks):
+        return bar_labels[idx]
+    # Grouped SA & NSA: NSA bars are second half of texts (interleaved in plot order: all SA then all NSA)
+    half = len(ticks)
+    assert len(bar_labels) >= half * 2, (len(bar_labels), half)
+    return bar_labels[half + idx]
 
 
 def main() -> None:
@@ -235,6 +261,59 @@ def main() -> None:
     assert re.search(r"3:4[0-9]", sa_text), sa_text
     assert "329 tiket" not in sa_text and "330 tiket" not in sa_text, sa_text
     print(f"OK MTTR SA text: {sa_text}")
+
+    nsa_hmm_text = _mttr_duration_from_text(nsa_text)
+    nsa_week_chart = try_chart_answer(frame, "Grafik MTTR NSA W40 - W49")
+    assert isinstance(nsa_week_chart, ChartResponse), nsa_week_chart
+    assert _mttr_bar_label_at_week(nsa_week_chart, "W43") == nsa_hmm_text, (
+        _mttr_bar_label_at_week(nsa_week_chart, "W43"),
+        nsa_hmm_text,
+        nsa_text,
+    )
+    print(f"OK MTTR NSA W43 text matches bar label: {nsa_hmm_text}")
+
+    nov_text = local_answer(frame, "berapa MTTR NSA di November?")
+    assert isinstance(nov_text, str), nov_text
+    nov_hmm = _mttr_duration_from_text(nov_text)
+    nov_chart = try_chart_answer(frame, "Grafik MTTR NSA Jul - Nov")
+    assert isinstance(nov_chart, ChartResponse), nov_chart
+    nov_ticks = [t.get_text() for t in nov_chart.figure.axes[0].get_xticklabels()]
+    nov_bar_labels = [
+        t.get_text().strip()
+        for t in nov_chart.figure.axes[0].texts
+        if t.get_text().strip()
+    ]
+    nov_idx = nov_ticks.index("Nov")
+    assert nov_bar_labels[nov_idx] == nov_hmm, (nov_bar_labels[nov_idx], nov_hmm, nov_text)
+    print(f"OK MTTR NSA November text matches bar label: {nov_hmm}")
+
+    vendor_nsa_q = (
+        "berapa MTTR NSA di W43 untuk vendor Famika Mandau dan Sentratel?"
+    )
+    vendor_text = local_answer(frame, vendor_nsa_q)
+    vendor_hmm = _mttr_duration_from_text(vendor_text)
+    vendor_chart = try_chart_answer(
+        frame,
+        "Grafik MTTR NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel",
+    )
+    assert isinstance(vendor_chart, ChartResponse), vendor_chart
+    assert _mttr_bar_label_at_week(vendor_chart, "W43") == vendor_hmm, (
+        _mttr_bar_label_at_week(vendor_chart, "W43"),
+        vendor_hmm,
+        vendor_text,
+    )
+    chart_filters_only = _mttr_chart_filters(
+        apply_default_year_filters(
+            frame,
+            vendor_nsa_q.lower(),
+            _filters(frame, vendor_nsa_q.lower()),
+        )[0]
+    )
+    v_hours, _ = mean_mttr_duration_hours(
+        frame, chart_filters_only, "MTTR_Hours", period_bucket="W43"
+    )
+    assert mttr_mean_chart_label(v_hours or 0) == vendor_hmm
+    print(f"OK MTTR NSA vendor W43 text matches bar: {vendor_hmm}")
 
     link_vendor = try_chart_answer(
         frame,

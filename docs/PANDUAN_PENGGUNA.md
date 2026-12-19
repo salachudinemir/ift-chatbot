@@ -169,6 +169,8 @@ Gunakan filter `NSA_SA` hanya jika Anda **sengaja** ingin membatasi **jumlah tik
 
 Lima perintah berikut ada di [daftar resmi](#contoh-perintah-resmi) (baris 17–19 untuk grafik). Contoh jawaban di bawah dihitung engine dari file tracker contoh (`Master_Tracker_Analysis.xlsx`), scope **tahun berjalan 2026** — Anda **tidak** perlu menulis `tahun 2026` di chat.
 
+**Aturan konsistensi:** jawaban **teks** (mis. `Berapa MTTR NSA di W43?`) adalah acuan. **Label batang** minggu/bulan yang sama pakai angka yang sama; ringkasan grafik multi-minggu menyatakan **rata-rata aritmetik nilai per minggu pada grafik**, bukan rata-rata satu kali seluruh tiket rentang.
+
 #### 1. `berapa MTTR NSA di W43`
 
 Rata-rata kolom **MTTR_NSA** untuk semua tiket **W43 tahun 2026** yang punya nilai **&gt; 0** (tanpa filter `NSA_SA`).
@@ -198,7 +200,7 @@ Rata-rata MTTR SA Week W43, Tahun 2026: 3:46 (dari 1 tiket; acuan 4:00).
 **Teks ringkasan (caption) di panel chat:**
 
 ```
-**MTTR SA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20 (jumlah tiket dengan nilai > 0 per minggu: 6; mean per minggu dari kolom Excel).
+**MTTR SA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata aritmetik nilai per minggu pada grafik (MTTR_SA): 1:20 (bukan rata-rata seluruh tiket rentang sekaligus; jumlah tiket dengan nilai > 0 per minggu dalam scope: 6; label batang tiap minggu = jawaban teks untuk minggu/bulan itu). (minggu W40 - W49)
 ```
 
 Contoh nilai per minggu pada batang (Famika + Mandau + Sentratel, 2026): **W40** 2:19 (2 tiket), **W41** 2:29 (1), **W43** 3:46 (1), **W45** 1:48 (1), **W48** 2:57 (1); minggu tanpa tiket dengan MTTR_SA &gt; 0 tidak menampilkan batang bermakna.
@@ -210,7 +212,7 @@ Contoh nilai per minggu pada batang (Famika + Mandau + Sentratel, 2026): **W40**
 **Teks ringkasan (caption) di panel chat:**
 
 ```
-**MTTR NSA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_NSA di rentang: 5:05 (jumlah tiket dengan nilai > 0 per minggu: 3119; mean per minggu dari kolom Excel).
+**MTTR NSA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata aritmetik nilai per minggu pada grafik (MTTR_NSA): 5:05 (bukan rata-rata seluruh tiket rentang sekaligus; jumlah tiket dengan nilai > 0 per minggu dalam scope: 3119; label batang tiap minggu = jawaban teks untuk minggu/bulan itu). (minggu W40 - W49)
 ```
 
 Contoh nilai per minggu pada batang (scope sama): **W40** 4:58 (286 tiket), **W41** 5:00 (302), **W42** 5:22 (315), **W43** 5:10 (313), **W49** 4:56 (304).
@@ -222,7 +224,7 @@ Contoh nilai per minggu pada batang (scope sama): **W40** 4:58 (286 tiket), **W4
 **Teks ringkasan (caption) di panel chat:**
 
 ```
-**MTTR SA & NSA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20; MTTR_NSA: 5:05 (jumlah tiket dengan nilai > 0 per minggu: 3119; mean per minggu dari kolom Excel).
+**MTTR SA & NSA W40 - W49 trend** Tahun 2026, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata aritmetik nilai per minggu pada grafik (MTTR_SA): 1:20 (…); Rata-rata aritmetik nilai per minggu pada grafik (MTTR_NSA): 5:05 (…). (minggu W40 - W49)
 ```
 
 Grafik ini **bukan** kepatuhan MTTR % — hanya rata-rata **durasi** dari kolom Excel, terpisah per metrik.
@@ -236,7 +238,7 @@ Padanan **bulan** dari contoh minggu #5. Sumbu X = **bulan** (**Jul**, **Aug**, 
 **Teks ringkasan (caption) di panel chat (contoh data 2026):**
 
 ```
-**MTTR SA & NSA Jul - Nov trend** Tahun 2026, Bulan Jul - Nov, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata kolom MTTR_SA di rentang: 1:20; MTTR_NSA: 5:08 (jumlah tiket dengan nilai > 0 per bulan: …; mean per bulan dari kolom Excel). (per bulan Jul - Nov, data minggu W26 - W48)
+**MTTR SA & NSA Jul - Nov trend** Tahun 2026, Bulan Jul - Nov, Vendor=Famika, Mandau, Sentratel. Vendor: Famika, Mandau, Sentratel. Rata-rata aritmetik nilai per bulan pada grafik (MTTR_SA): 1:54; MTTR_NSA: 5:10 (label batang tiap bulan = jawaban teks untuk bulan itu). (per bulan Jul - Nov, data minggu W26 - W48)
 ```
 
 Angka `W26 - W48` mengikuti **minggu yang ada di data** untuk bulan Jul–Nov (bukan sumbu grafik). Tulis `tahun 2025` jika scope bukan tahun berjalan.
