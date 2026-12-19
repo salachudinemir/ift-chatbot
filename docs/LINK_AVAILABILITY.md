@@ -104,6 +104,24 @@ Chart Java (JAYA+JAVA) / Non-Java (SMTR+KSMP) di BOD **bukan** gabungan
 inventory Circle. Grain Week memakai `all_weekly.link_avail_java` (rumus KPI
 vendor); Month memakai `all_monthly`. Board Deck mengikuti grain export.
 
+## 2.1 Chatbot (`pre_deploy/chatbot`, `src/link_avail.py`)
+
+Weekly / monthly Link Availability charts in the RAIAGRID chatbot use the same
+**`(1 − downtime / link-hours) × 100`** shape with **168 h/week** per link when
+the week axis is used (IFT calendar cap not applied in v1).
+
+| Denominator | When |
+|-------------|------|
+| Distinct `Unique_ID` in `IFT_MFD_Inventory.xlsx` after Circle band (Java = JAYA+JAVA, Non-Java = SMTR+KSMP) and chart filters (Vendor → `Vendor_MS`, Region, Year if column exists) | File present next to app |
+| Distinct `IFT_Segment_ID` on tracker fact rows in scope | MFD file missing |
+
+Vendor filter: multi-vendor `in` from NL (`vendor Famika Mandau Sentratel`);
+`Sentratel` maps to MFD `SUBMARINE`. Caption / summary state **inventory MFD**
+or **inventory proxy** accordingly.
+
+Repro: `python scripts/repro_link_avail_w43_w50.py` (Java W43–W50, with/without
+vendor) — expect ~99.85–99.9% average with MFD denominator on sample data.
+
 ## 3. Cache / kosong “No segment/Circle data”
 
 Series weekly adalah key JSON baru. Cache Streamlit (TTL 2 jam, kunci mtime +

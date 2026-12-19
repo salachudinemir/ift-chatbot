@@ -91,7 +91,7 @@ Week values in data look like `W01`, `W06`, `W49`, etc. The engine maps “week 
 
 ### Charts in chat (local engine)
 
-Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket trend and MTTR compliance use **`run_query`**; link availability uses **`src/link_avail.py`** on `Downtime` and segment IDs. The model is not used for chart numbers.
+Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket trend and MTTR compliance use **`run_query`**; link availability uses **`src/link_avail.py`** on `Downtime` with denominators from **`IFT_MFD_Inventory.xlsx`** when present (else distinct `IFT_Segment_ID` on tracker rows). The model is not used for chart numbers.
 
 | Chart | What you ask | What you get |
 |-------|----------------|---------------|

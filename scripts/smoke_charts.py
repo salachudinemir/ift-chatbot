@@ -213,6 +213,9 @@ def main() -> None:
     )
     assert isinstance(link_vendor, ChartResponse)
     assert "Famika" in link_vendor.summary and "Sentratel" in link_vendor.summary
+    mfd_path = ROOT / "IFT_MFD_Inventory.xlsx"
+    if mfd_path.is_file():
+        assert "inventory MFD" in link_vendor.summary
     print("OK link availability multi-vendor Java")
 
     link_vendor_nj = try_chart_answer(

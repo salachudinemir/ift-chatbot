@@ -12,8 +12,20 @@ from src.schema import BRIEF_COLUMNS, FILTER_COLUMNS, LOOKUP_COLUMNS
 
 EXCEL_EPOCH = pd.Timestamp("1899-12-30")
 
+MFD_INVENTORY_FILENAME = "IFT_MFD_Inventory.xlsx"
+
 CANONICAL_VENDORS = ("Famika", "Mandau", "Lintasarta", "Sentratel")
 _VENDOR_CANONICAL_MAP = {name.casefold(): name for name in CANONICAL_VENDORS}
+
+MFD_INVENTORY_COLUMNS = (
+    "Unique_ID",
+    "FOA_System_Key",
+    "Link_ID",
+    "Zone",
+    "Circle",
+    "Vendor_MS",
+    "Region",
+)
 
 
 def load_excel(source: str | Path | BytesIO | bytes) -> pd.DataFrame:
@@ -21,6 +33,34 @@ def load_excel(source: str | Path | BytesIO | bytes) -> pd.DataFrame:
         source = BytesIO(source)
     frame = pd.read_excel(source, sheet_name=0, engine="openpyxl")
     return clean_frame(frame)
+
+
+def default_mfd_inventory_path() -> Path:
+    """`IFT_MFD_Inventory.xlsx` next to `app.py` / project root (same folder as default tracker)."""
+    return Path(__file__).resolve().parent.parent / MFD_INVENTORY_FILENAME
+
+
+def load_mfd_inventory(source: str | Path | None = None) -> pd.DataFrame | None:
+    """Load MFD link inventory; return None if the workbook is missing."""
+    path = default_mfd_inventory_path() if source is None else Path(source)
+    if not path.is_file():
+        return None
+    frame = pd.read_excel(path, sheet_name=0, engine="openpyxl")
+    return clean_mfd_frame(frame)
+
+
+def clean_mfd_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    data = frame.copy()
+    data.columns = [str(name).strip() for name in data.columns]
+    if "Year" in data.columns:
+        data["Year"] = pd.to_numeric(data["Year"], errors="coerce").astype("Int64")
+    for column in MFD_INVENTORY_COLUMNS:
+        if column in data.columns:
+            data[column] = data[column].apply(_clean_text)
+    if "Zone" in data.columns:
+        data["Zone"] = data["Zone"].map(_normalize_mfd_zone)
+    data = data.dropna(how="all")
+    return data.reset_index(drop=True)
 
 
 def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
@@ -91,6 +131,17 @@ def _clean_text(value) -> str | None:
     if not text or text.lower() == "nan":
         return None
     return text
+
+
+def _normalize_mfd_zone(value: str | None) -> str | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    key = re.sub(r"\s+", " ", str(value).casefold()).strip()
+    if key in {"java", "jawa"}:
+        return "JAVA"
+    if key in {"non-java", "non java", "nonjawa", "non jawa"}:
+        return "NON-JAVA"
+    return value
 
 
 def _normalize_zone(value: str | None) -> str | None:

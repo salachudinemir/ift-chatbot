@@ -17,13 +17,20 @@ from src.link_avail import (
     apply_chart_filters,
     compute_weekly_series,
     downtime_hours,
+    get_mfd_inventory,
     link_inventory_count,
+    reset_mfd_inventory_cache,
 )
+
 
 def main() -> None:
     from src.load import load_excel
 
+    reset_mfd_inventory_cache()
     frame = load_excel(ROOT / "Master_Tracker_Analysis.xlsx")
+    mfd = get_mfd_inventory()
+    print("MFD loaded:", mfd is not None, f"({len(mfd)} rows)" if mfd is not None else "")
+
     weeks = [f"W{w:02d}" for w in range(43, 51)]
     year = 2026
     base_year = [{"column": "Year", "op": "eq", "value": year}]
@@ -37,10 +44,10 @@ def main() -> None:
         if isinstance(res, str):
             print(label, "ERROR:", res)
             return
-        pcts, link_count = res
+        pcts, link_count, link_source = res
         circles = JAVA_CIRCLES
         print(f"\n=== {label} ===")
-        print(f"Link count (denominator proxy): {link_count}")
+        print(f"Link count ({link_source}): {link_count}")
         print(f"{'Week':<6} {'Avail%':>8} {'Downtime_h':>12} {'link_hours':>12}")
         for week, pct in zip(weeks, pcts):
             scoped = apply_chart_filters(frame, filters, skip_columns=_FILTER_SKIP_FOR_BAND)
@@ -54,10 +61,10 @@ def main() -> None:
     report("WITH vendor Famika Mandau Sentratel", vendor_filters)
     report("WITHOUT vendor filter (all Java)", no_vendor)
 
-    link_count_v = link_inventory_count(frame, JAVA_CIRCLES, year, vendor_filters)
-    link_count_all = link_inventory_count(frame, JAVA_CIRCLES, year, no_vendor)
-    print(f"\nGlobal link_count vendor-filtered: {link_count_v}")
-    print(f"Global link_count all Java: {link_count_all}")
+    link_count_v, src_v = link_inventory_count(frame, JAVA_CIRCLES, year, vendor_filters)
+    link_count_all, src_all = link_inventory_count(frame, JAVA_CIRCLES, year, no_vendor)
+    print(f"\nGlobal link_count vendor-filtered: {link_count_v} ({src_v})")
+    print(f"Global link_count all Java: {link_count_all} ({src_all})")
 
     for circle in ("JAYA", "JAVA"):
         sc = apply_chart_filters(frame, vendor_filters, skip_columns=_FILTER_SKIP_FOR_BAND)

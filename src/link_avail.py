@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Literal
 
 import pandas as pd
+
+from src.load import load_mfd_inventory
+
+LinkInventorySource = Literal["mfd", "proxy"]
 
 # Circles per LINK_AVAILABILITY.md / BOD Java vs Non-Java rollup.
 JAVA_CIRCLES = frozenset({"JAYA", "JAVA"})
@@ -42,6 +47,17 @@ BAND_CONFIG: dict[LinkAvailBand, dict] = {
 }
 
 _FILTER_SKIP_FOR_BAND = frozenset({"Zone", "Circle", "Week"})
+
+# Tracker vendor (chat) → MFD `Vendor_MS` (dashboard inventory).
+_TRACKER_TO_MFD_VENDOR = {
+    "famika": "FAMIKA",
+    "mandau": "MANDAU",
+    "lintasarta": "LINTASARTA",
+    "sentratel": "SUBMARINE",
+}
+
+_mfd_cache: pd.DataFrame | None = None
+_mfd_resolve_attempted = False
 
 
 def wants_link_availability_chart(question: str) -> bool:
@@ -88,6 +104,118 @@ def _year_from_filters(filters: list[dict]) -> int | None:
     return None
 
 
+def get_mfd_inventory(mfd_path: Path | None = None) -> pd.DataFrame | None:
+    """Lazy-load MFD inventory once per process (optional path for tests)."""
+    global _mfd_cache, _mfd_resolve_attempted
+    if mfd_path is not None:
+        return load_mfd_inventory(mfd_path)
+    if _mfd_resolve_attempted:
+        return _mfd_cache
+    _mfd_resolve_attempted = True
+    _mfd_cache = load_mfd_inventory()
+    return _mfd_cache
+
+
+def reset_mfd_inventory_cache() -> None:
+    global _mfd_cache, _mfd_resolve_attempted
+    _mfd_cache = None
+    _mfd_resolve_attempted = False
+
+
+def _tracker_vendor_to_mfd_vendor(value: str) -> str:
+    key = re.sub(r"\s+", " ", str(value).casefold()).strip()
+    if key in _TRACKER_TO_MFD_VENDOR:
+        return _TRACKER_TO_MFD_VENDOR[key]
+    return str(value).strip().upper()
+
+
+def _mfd_zone_value(zone: str) -> str:
+    key = re.sub(r"\s+", " ", zone.casefold()).strip()
+    if key in {"java", "jawa"}:
+        return "JAVA"
+    if key in {"non-java", "non java", "nonjawa", "non jawa"}:
+        return "NON-JAVA"
+    return zone
+
+
+def apply_mfd_chart_filters(
+    frame: pd.DataFrame,
+    filters: list[dict],
+    *,
+    skip_columns: frozenset[str] | None = None,
+) -> pd.DataFrame:
+    skip = skip_columns or frozenset()
+    data = frame
+    for item in filters:
+        column = item.get("column")
+        op = item.get("op")
+        value = item.get("value")
+        if column in skip:
+            continue
+        if column == "Vendor":
+            if "Vendor_MS" not in data.columns:
+                continue
+            if op == "eq":
+                data = data[data["Vendor_MS"] == _tracker_vendor_to_mfd_vendor(str(value))]
+            elif op == "in" and isinstance(value, list):
+                mfd_vals = [_tracker_vendor_to_mfd_vendor(str(v)) for v in value]
+                data = data[data["Vendor_MS"].isin(mfd_vals)]
+            continue
+        if column == "Zone":
+            if "Zone" not in data.columns:
+                continue
+            if op == "eq":
+                data = data[data["Zone"] == _mfd_zone_value(str(value))]
+            elif op == "in" and isinstance(value, list):
+                data = data[data["Zone"].isin([_mfd_zone_value(str(v)) for v in value])]
+            continue
+        if column not in data.columns:
+            continue
+        if op == "eq":
+            data = data[data[column] == value]
+        elif op == "in" and isinstance(value, list):
+            data = data[data[column].isin(value)]
+    return data
+
+
+def _link_inventory_count_proxy(
+    frame: pd.DataFrame,
+    circles: frozenset[str],
+    year: int,
+    filters: list[dict],
+) -> int:
+    scoped = apply_chart_filters(frame, filters, skip_columns=_FILTER_SKIP_FOR_BAND)
+    scoped = scoped[scoped["Circle"].isin(circles)]
+    if "Year" in scoped.columns:
+        scoped = scoped[scoped["Year"] == year]
+    if scoped.empty:
+        return 0
+    if "IFT_Segment_ID" in scoped.columns:
+        return int(scoped["IFT_Segment_ID"].nunique())
+    if "Segment_Name_MFD" in scoped.columns:
+        return int(scoped["Segment_Name_MFD"].nunique())
+    return int(scoped.index.nunique())
+
+
+def _link_inventory_count_mfd(
+    mfd: pd.DataFrame,
+    circles: frozenset[str],
+    year: int,
+    filters: list[dict],
+) -> int:
+    scoped = apply_mfd_chart_filters(mfd, filters, skip_columns=_FILTER_SKIP_FOR_BAND)
+    if "Circle" not in scoped.columns:
+        return 0
+    scoped = scoped[scoped["Circle"].isin(circles)]
+    if "Year" in scoped.columns:
+        scoped = scoped[scoped["Year"] == year]
+    if scoped.empty:
+        return 0
+    if "Unique_ID" in scoped.columns:
+        return int(scoped["Unique_ID"].nunique())
+    return int(len(scoped))
+
+
 def downtime_hours(series: pd.Series) -> pd.Series:
     td = pd.to_timedelta(series, errors="coerce")
     hours = td.dt.total_seconds() / 3600
@@ -102,27 +230,24 @@ def link_inventory_count(
     circles: frozenset[str],
     year: int,
     filters: list[dict],
-) -> int:
+    *,
+    mfd: pd.DataFrame | None = None,
+) -> tuple[int, LinkInventorySource]:
     """
     Distinct link count for denominator (link-hours = count × hours per week).
 
-    Master_Tracker_Analysis.xlsx has no separate MFD inventory sheet; use distinct
-    IFT_Segment_ID present on fact rows after chart filters (Vendor, Year, Region, …)
-    and Circle band — i.e. segments that appear in scoped downtime tickets, not a
-    global MFD roll-up. Multi-vendor: ``Vendor`` op ``in`` from the same NL parser
-    as counts/compliance (``vendor Famika Mandau Sentratel``, ``untuk vendor …``).
+    When ``IFT_MFD_Inventory.xlsx`` is present, count distinct ``Unique_ID`` rows
+    in MFD after Circle band and chart filters (Vendor mapped to ``Vendor_MS``;
+    Sentratel → Submarine). Matches dashboard MFD inventory denominators.
+
+    Otherwise fall back to distinct ``IFT_Segment_ID`` on tracker fact rows
+    (segments with downtime tickets in scope).
     """
-    scoped = apply_chart_filters(frame, filters, skip_columns=_FILTER_SKIP_FOR_BAND)
-    scoped = scoped[scoped["Circle"].isin(circles)]
-    if "Year" in scoped.columns:
-        scoped = scoped[scoped["Year"] == year]
-    if scoped.empty:
-        return 0
-    if "IFT_Segment_ID" in scoped.columns:
-        return int(scoped["IFT_Segment_ID"].nunique())
-    if "Segment_Name_MFD" in scoped.columns:
-        return int(scoped["Segment_Name_MFD"].nunique())
-    return int(scoped.index.nunique())
+    inventory = mfd if mfd is not None else get_mfd_inventory()
+    if inventory is not None and not inventory.empty:
+        return _link_inventory_count_mfd(inventory, circles, year, filters), "mfd"
+    count = _link_inventory_count_proxy(frame, circles, year, filters)
+    return count, "proxy"
 
 
 def monthly_availability_percent(
@@ -175,7 +300,7 @@ def compute_weekly_series(
     weeks: list[str],
     band: LinkAvailBand,
     filters: list[dict],
-) -> tuple[list[float], int] | str:
+) -> tuple[list[float], int, LinkInventorySource] | str:
     if "Circle" not in frame.columns:
         return "Kolom Circle tidak ada di file yang dimuat."
     if "Week" not in frame.columns:
@@ -187,7 +312,7 @@ def compute_weekly_series(
         return "Tahun scope tidak jelas untuk Link Availability."
 
     circles = BAND_CONFIG[band]["circles"]
-    link_count = link_inventory_count(frame, circles, year, filters)
+    link_count, link_source = link_inventory_count(frame, circles, year, filters)
     if link_count <= 0:
         return (
             f"Tidak ada data link/inventory untuk {BAND_CONFIG[band]['summary_label']} "
@@ -195,7 +320,7 @@ def compute_weekly_series(
         )
 
     pcts = [weekly_availability_percent(frame, week, circles, link_count, filters) for week in weeks]
-    return pcts, link_count
+    return pcts, link_count, link_source
 
 
 def compute_monthly_series(
@@ -203,7 +328,7 @@ def compute_monthly_series(
     months: list[str],
     band: LinkAvailBand,
     filters: list[dict],
-) -> tuple[list[float], int] | str:
+) -> tuple[list[float], int, LinkInventorySource] | str:
     if "Circle" not in frame.columns:
         return "Kolom Circle tidak ada di file yang dimuat."
     if "Month" not in frame.columns:
@@ -215,7 +340,7 @@ def compute_monthly_series(
         return "Tahun scope tidak jelas untuk Link Availability."
 
     circles = BAND_CONFIG[band]["circles"]
-    link_count = link_inventory_count(frame, circles, year, filters)
+    link_count, link_source = link_inventory_count(frame, circles, year, filters)
     if link_count <= 0:
         return (
             f"Tidak ada data link/inventory untuk {BAND_CONFIG[band]['summary_label']} "
@@ -226,4 +351,4 @@ def compute_monthly_series(
         monthly_availability_percent(frame, month, circles, link_count, filters)
         for month in months
     ]
-    return pcts, link_count
+    return pcts, link_count, link_source

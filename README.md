@@ -30,7 +30,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Place `Master_Tracker_Analysis.xlsx` in this directory (optional; or upload in the app). **Workbooks are not committed to Git**—keep sample data local.
+Place `Master_Tracker_Analysis.xlsx` in this directory (optional; or upload in the app). For link availability denominators aligned with the BOD dashboard, also place **`IFT_MFD_Inventory.xlsx`** here. **Workbooks are not committed to Git**—keep sample data local.
 
 ```powershell
 streamlit run app.py

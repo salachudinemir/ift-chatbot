@@ -20,7 +20,7 @@ Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, apli
 
 ## Cara membuka (3 langkah)
 
-1. **Pastikan file tracker** (mis. `Master_Tracker_Analysis.xlsx`) ada di folder aplikasi atau siap diunggah.
+1. **Pastikan file tracker** (mis. `Master_Tracker_Analysis.xlsx`) ada di folder aplikasi atau siap diunggah. Untuk angka **link availability** selaras dashboard BOD, letakkan juga **`IFT_MFD_Inventory.xlsx`** di folder yang sama (opsional; tanpa file ini chat memakai perkiraan dari segmen di tracker).
 2. **Jalankan aplikasi** (biasanya perintah `streamlit run app.py` dari tim TI)—buka alamat di browser (contoh: `http://localhost:8501`).
 3. **Unggah Excel** di bilah samping jika belum ada data, lalu **ketik pertanyaan** di kotak chat.
 
@@ -115,7 +115,7 @@ Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel
 | **Kepatuhan MTTR %** | 5–6 | Minggu + vendor opsional; Meet SLA ÷ total × 100%. |
 | **Grafik tiket & compliance** | 7–10 | Rentang minggu `W36 sampai W49` / `W36-W49`; angka dari data, bukan AI. |
 | **Riwayat tahun lama** | 11–12 | Wajib sebut `tahun 2025` / `2025` agar tidak tercampur 2026. |
-| **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. |
+| **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. Denominator = inventory MFD jika `IFT_MFD_Inventory.xlsx` ada (caption **~N link inventory MFD**); Sentratel di chat dipetakan ke vendor MFD Submarine. |
 | **Grafik MTTR SA / NSA (jam)** | 17–19 | Rata-rata jam per minggu dari kolom `MTTR_SA` / `MTTR_NSA` **hanya tiket dengan nilai &gt; 0** (bukan filter `NSA_SA`); oranye SA, biru NSA; acuan **4:00** / **8:00**. |
 | **Lookup tiket** | 20 | `INC-…` / `TT…` — cari **seluruh file**, tanpa filter tahun otomatis. |
 | **Setara bulan** (blok di atas) | — | Filter `Month`; semua grafik trend rentang bulan memakai sumbu **bulan**; ringkasan bisa menyertakan rentang minggu data (`data minggu W…`). |

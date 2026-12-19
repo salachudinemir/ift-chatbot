@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.figure import Figure
@@ -17,6 +19,7 @@ from src.engine import _filters, _normalize, _scope_label, _vendor_in_values
 from src.link_avail import (
     BAND_CONFIG,
     HOURS_PER_WEEK,
+    LinkInventorySource,
     compute_monthly_series,
     compute_weekly_series,
     parse_link_avail_band,
@@ -187,28 +190,23 @@ def _link_availability_trend_chart(
         computed = compute_monthly_series(frame, period.buckets, band, base_filters)
         if isinstance(computed, str):
             return computed
-        pcts, link_count = computed
+        pcts, link_count, link_source = computed
         labels = list(period.buckets)
         span = period.month_title_span()
         xlab = "Month"
-        denom_note = (
-            f"denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu "
-            f"× minggu unik per bulan dari data tracker"
-        )
+        denom_note = _link_avail_denom_note(link_count, link_source, axis="month")
     else:
         weeks = period.weeks
         computed = compute_weekly_series(frame, weeks, band, base_filters)
         if isinstance(computed, str):
             return computed
-        pcts, link_count = computed
+        pcts, link_count, link_source = computed
         labels = [f"W{int(w[1:])}" for w in weeks]
         span = period.week_title_span()
         xlab = "Week"
-        denom_note = (
-            f"denominator ~{link_count} link × {HOURS_PER_WEEK} jam/minggu dari data tracker"
-        )
+        denom_note = _link_avail_denom_note(link_count, link_source, axis="week")
 
-    caption = _link_avail_caption(base_filters, cfg["summary_label"], link_count)
+    caption = _link_avail_caption(base_filters, cfg["summary_label"], link_count, link_source)
     fig = _plot_link_availability_trend(
         labels,
         pcts,
@@ -225,7 +223,7 @@ def _link_availability_trend_chart(
         _link_avail_display_filters(base_filters),
         extra=(
             f"Rata-rata availability di rentang: {avg}% ({denom_note})."
-            f"{_link_avail_dashboard_note()}{period_scope_suffix(period)}"
+            f"{_link_avail_dashboard_note(link_source)}{period_scope_suffix(period)}"
         ),
     )
     return ChartResponse(summary=summary, figure=fig)
@@ -235,19 +233,45 @@ def _link_avail_display_filters(base_filters: list[dict]) -> list[dict]:
     return [f for f in base_filters if f.get("column") not in {"Zone", "Circle"}]
 
 
-def _link_avail_caption(base_filters: list[dict], band_label: str, link_count: int) -> str:
+def _link_avail_denom_note(
+    link_count: int, link_source: LinkInventorySource, *, axis: Literal["week", "month"]
+) -> str:
+    inventory_label = (
+        f"~{link_count} link inventory MFD"
+        if link_source == "mfd"
+        else f"~{link_count} link (inventory proxy)"
+    )
+    if axis == "month":
+        return (
+            f"denominator {inventory_label} × {HOURS_PER_WEEK} jam/minggu "
+            f"× minggu unik per bulan"
+        )
+    return f"denominator {inventory_label} × {HOURS_PER_WEEK} jam/minggu"
+
+
+def _link_avail_caption(
+    base_filters: list[dict],
+    band_label: str,
+    link_count: int,
+    link_source: LinkInventorySource,
+) -> str:
     scope = _scope_label(_link_avail_display_filters(base_filters)).strip()
     parts = [band_label]
     if scope:
         parts.append(scope)
-    parts.append(f"~{link_count} link (inventory proxy)")
+    if link_source == "mfd":
+        parts.append(f"~{link_count} link inventory MFD")
+    else:
+        parts.append(f"~{link_count} link (inventory proxy)")
     return " · ".join(parts)
 
 
-def _link_avail_dashboard_note() -> str:
+def _link_avail_dashboard_note(link_source: LinkInventorySource) -> str:
+    if link_source == "mfd":
+        return " Denominator = inventory MFD (`IFT_MFD_Inventory.xlsx`), selaras dashboard."
     return (
-        " Denominator = segmen unik di tracker (bukan inventory MFD dashboard); "
-        "angka bisa lebih rendah dari kartu BOD Link Availability Java di dashboard."
+        " Denominator = segmen unik di tracker (file MFD tidak ditemukan); "
+        "angka bisa menyimpang dari kartu BOD Link Availability di dashboard."
     )
 
 

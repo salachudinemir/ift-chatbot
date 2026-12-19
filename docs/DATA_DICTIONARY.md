@@ -74,7 +74,7 @@ Columns present in `Master_Tracker_Analysis.xlsx` (63 columns) include:
 | `MTTR_NSA` | **Source** for `MTTR_Hours` |
 | `MTTR_SA` | **Source** for `MTTR_SA_Hours` (MTTR SA weekly chart mean, not `NSA_SA` filter) |
 | `Downtime` | Duration of link downtime per ticket; used **only** by Link Availability weekly charts (`src/link_avail.py`), not in `run_query` aggregates |
-| `IFT_Segment_ID` | Segment/link ID; inventory proxy (distinct count per year × 168 h/week) for link-hours denominator when no separate MFD file is loaded |
+| `IFT_Segment_ID` | Segment/link ID on fact rows; used only as **fallback** link inventory (distinct count) when `IFT_MFD_Inventory.xlsx` is absent |
 | `SLA_Target`, `SLA_Category` | Reference; compliance uses `SLA_Status` |
 | `Coordinator_Name`, `Team_Name`, … | Context fields; not whitelisted v1 |
 
@@ -171,7 +171,25 @@ Full dashboard spec (IFT week calendar, MFD inventory): [LINK_AVAILABILITY.md](L
 
 **Lookup behavior (SRS FR-E22):** no implicit `Year` filter; `select` limited to lookup + brief columns; max 3 rows. Chat labels map to columns: Title (`CUST_TT_Title`), CUST/Vendor TT numbers, Vendor, Month/Year, Zone, Region, Circle, Root Cause, Sub Cause (`Sub_Cause1`), Action Taken, Rectification Status, MTTR hours. See [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) for an example block.
 
-## 7. Data quality notes
+## 7. `IFT_MFD_Inventory.xlsx` (MFD link inventory)
+
+Optional workbook in the **same folder as** `Master_Tracker_Analysis.xlsx` / `app.py`. Loaded by `load_mfd_inventory()` when present; used as the Link Availability **denominator** (aligned with dashboard MFD rolls).
+
+| Column | Role |
+|--------|------|
+| `Unique_ID` | Primary link key for distinct inventory count (`nunique`) |
+| `FOA_System_Key` | Alternate system key |
+| `Link_ID` | Often empty in sample export; not used when `Unique_ID` is populated |
+| `Zone` | `JAVA`, `NON-JAVA`, … (normalized on load) |
+| `Circle` | `JAYA`, `JAVA`, `SMTR`, `KSMP`, … |
+| `Region` | e.g. `JBRO`, `EJBN` — honors Region filters from chat |
+| `Vendor_MS` | MFD vendor: `FAMIKA`, `MANDAU`, `LINTASARTA`, `SUBMARINE` |
+
+**Vendor mapping (chat → MFD):** tracker `Vendor` filters map to `Vendor_MS`. `Sentratel` → `SUBMARINE` (Sentratel may have zero MFD rows — denominator for that vendor alone is 0). Famika / Mandau / Lintasarta match case-insensitively.
+
+Sample counts (local file, Java `JAYA`+`JAVA`): ~3455 links total; Famika+Mandau+Submarine ≈ 3297 (Submarine 0).
+
+## 8. Data quality notes
 
 - Text fields: stripped; empty → null.
 - `Year`: integer nullable.
