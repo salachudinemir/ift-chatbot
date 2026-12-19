@@ -119,6 +119,10 @@ Vendor filter: multi-vendor `in` from NL (`vendor Famika Mandau Sentratel`);
 `Sentratel` maps to MFD `SUBMARINE`. Caption / summary state **inventory MFD**
 or **inventory proxy** accordingly.
 
+Bar **data labels** on the matplotlib chart use **two decimals and a `%` suffix**
+(e.g. `99.67%`), for both week and month axes and Java / Non-Java bands
+(`src/charts.py`, FR-E26).
+
 Repro: `python scripts/repro_link_avail_w43_w50.py` (Java W43–W50, with/without
 vendor) — expect ~99.85–99.9% average with MFD denominator on sample data.
 

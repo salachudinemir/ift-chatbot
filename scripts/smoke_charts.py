@@ -26,6 +26,17 @@ from src.mttr_sa_nsa import (
 )
 
 _HMM_TICK = re.compile(r"^\d+:\d{2}$")
+_PCT_BAR_LABEL = re.compile(r"^\d+\.\d{2}%$")
+
+
+def _assert_link_avail_pct_bar_labels(chart: ChartResponse) -> None:
+    """Link availability bar data labels end with % (two decimals)."""
+    ax = chart.figure.axes[0]
+    bar_labels = [t.get_text().strip() for t in ax.texts if t.get_text().strip()]
+    assert bar_labels, "expected bar labels on link availability chart"
+    for label in bar_labels:
+        assert label.endswith("%"), (label, bar_labels)
+        assert _PCT_BAR_LABEL.match(label), (label, bar_labels)
 
 
 def _assert_mttr_chart_hmm(chart: ChartResponse) -> None:
@@ -108,6 +119,7 @@ def main() -> None:
         result = try_chart_answer(frame, question)
         assert isinstance(result, ChartResponse), (question, result)
         assert result.figure is not None
+        _assert_link_avail_pct_bar_labels(result)
         if "2025" in question.lower():
             assert "Tahun 2025" in result.summary
         elif "non java" not in question.lower():
@@ -121,6 +133,7 @@ def main() -> None:
     assert isinstance(link_2025, ChartResponse)
     assert "Tahun 2025" in link_2025.summary
     assert "JAVA" in link_2025.summary or "Java" in link_2025.summary
+    _assert_link_avail_pct_bar_labels(link_2025)
     print("OK link availability explicit 2025 Java")
 
     no_cross_year = local_answer(frame, "ticket trend w36-w49")
@@ -212,6 +225,7 @@ def main() -> None:
         "Grafik trend link availability W36 - W49 Java vendor Famika Mandau Sentratel",
     )
     assert isinstance(link_vendor, ChartResponse)
+    _assert_link_avail_pct_bar_labels(link_vendor)
     assert "Famika" in link_vendor.summary and "Sentratel" in link_vendor.summary
     mfd_path = ROOT / "IFT_MFD_Inventory.xlsx"
     if mfd_path.is_file():
@@ -223,6 +237,7 @@ def main() -> None:
         "Grafik trend link availability W36 - W49 Non Java vendor Famika Mandau Sentratel",
     )
     assert isinstance(link_vendor_nj, ChartResponse)
+    _assert_link_avail_pct_bar_labels(link_vendor_nj)
     assert "Vendor:" in link_vendor_nj.summary
     print("OK link availability multi-vendor Non Java")
 
@@ -256,6 +271,7 @@ def main() -> None:
         frame, "Grafik trend link availability Jul - Nov Java"
     )
     assert isinstance(link_month, ChartResponse)
+    _assert_link_avail_pct_bar_labels(link_month)
     assert link_month.figure.axes[0].get_xlabel() == "Month"
     link_ticks = [t.get_text() for t in link_month.figure.axes[0].get_xticklabels()]
     assert link_ticks == ["Jul", "Aug", "Sep", "Oct", "Nov"], link_ticks
