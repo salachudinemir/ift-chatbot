@@ -331,6 +331,8 @@ Angka `W26 - W48` mengikuti **minggu yang ada di data** untuk bulan Jul–Nov (b
 | `Berapa MTTR compliance November?` | Seluruh tiket **bulan Nov**, tahun berjalan |
 | `MTTR compliance Jul - Nov tahun 2025` | Rentang bulan, **hanya 2025** |
 
+**Grafik kepatuhan multi-minggu/bulan:** ringkasan di bawah grafik memuat **% agregat rentang** (Meet SLA ÷ total tiket, **sama angka** dengan jawaban teks `Berapa MTTR compliance …` untuk scope yang sama) beserta hitungan `n/m tiket`. Bila ada lebih dari satu titik garis, **rata-rata aritmetik % per minggu/bulan** pada grafik ditampilkan **terpisah**—bukan dipasangkan dengan hitungan agregat (sama seperti keterangan footer grafik durasi MTTR SA/NSA).
+
 ### Beberapa vendor sekaligus
 
 Empat **nama vendor resmi** di data: **Famika**, **Mandau**, **Lintasarta**, **Sentratel**.

@@ -403,7 +403,12 @@ def main() -> None:
     )
     c4_pct = round(c4_meet / c4_total * 100, 1)
     assert f"{c4_pct}%" in c4_text and f"{c4_meet}/{c4_total}" in c4_text, c4_text
-    print(f"OK C4 month-range compliance text: {c4_text}")
+    assert (
+        f"Kepatuhan MTTR agregat rentang: {c4_pct}%" in comp_month.summary
+        and f"Meet SLA {c4_meet}/{c4_total}" in comp_month.summary
+    ), comp_month.summary
+    assert "Rata-rata aritmetik % per bulan" in comp_month.summary, comp_month.summary
+    print(f"OK C4 month-range compliance text + chart aggregate: {c4_text}")
 
     f3_q = "Berapa jumlah tiket Jul - Nov untuk Famika Mandau dan Sentratel"
     f3_text = local_answer(frame, f3_q)

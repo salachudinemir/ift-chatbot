@@ -315,14 +315,48 @@ def _compliance_trend_chart(
         xlab = "Week"
 
     fig = _plot_compliance_trend(labels, pcts, span, _chart_caption(base_filters), xlab)
-    avg = round(sum(pcts) / len(pcts), 1) if pcts else 0.0
+    bucket_phrase = "bulan" if period.axis == "month" else "minggu"
+    extra = _compliance_summary_extra(
+        meets,
+        totals,
+        pcts,
+        bucket_phrase=bucket_phrase,
+        bucket_count=len(labels),
+    )
     summary = _chart_summary(
         f"MTTR compliance trend {span}",
         base_filters,
-        extra=f"Rata-rata compliance di rentang: {avg}% "
-        f"(Meet SLA {sum(meets)}/{sum(totals)} tiket).{period_scope_suffix(period)}",
+        extra=f"{extra}{period_scope_suffix(period)}",
     )
     return ChartResponse(summary=summary, figure=fig)
+
+
+def _compliance_summary_extra(
+    meets: list[int],
+    totals: list[int],
+    pcts: list[float],
+    *,
+    bucket_phrase: str = "minggu",
+    bucket_count: int = 1,
+) -> str:
+    meet_total = sum(meets)
+    ticket_total = sum(totals)
+    agg_pct = round(meet_total / ticket_total * 100, 1) if ticket_total else 0.0
+    if bucket_count == 1 and pcts:
+        return (
+            f"Kepatuhan MTTR untuk periode ini: {agg_pct}% "
+            f"(Meet SLA {meet_total}/{ticket_total} tiket; "
+            f"sama dengan jawaban teks untuk scope yang sama)."
+        )
+    avg_periods = round(sum(pcts) / len(pcts), 1) if pcts else 0.0
+    return (
+        f"Kepatuhan MTTR agregat rentang: {agg_pct}% "
+        f"(Meet SLA {meet_total}/{ticket_total} tiket; "
+        f"sama dengan jawaban teks untuk scope yang sama). "
+        f"Rata-rata aritmetik % per {bucket_phrase} pada grafik: {avg_periods}% "
+        f"(bukan angka dari {meet_total}/{ticket_total}; "
+        f"tiap titik garis = jawaban teks untuk {bucket_phrase} itu)."
+    )
 
 
 def _compliance_counts(frame: pd.DataFrame, filters: list[dict]) -> tuple[int, int]:
