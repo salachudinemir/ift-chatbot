@@ -223,8 +223,10 @@ def _link_availability_trend_chart(
     summary = _chart_summary(
         f"{cfg['title']} {span}",
         _link_avail_display_filters(base_filters),
-        extra=f"Rata-rata availability di rentang: {avg}% ({denom_note})."
-        f"{period_scope_suffix(period)}",
+        extra=(
+            f"Rata-rata availability di rentang: {avg}% ({denom_note})."
+            f"{_link_avail_dashboard_note()}{period_scope_suffix(period)}"
+        ),
     )
     return ChartResponse(summary=summary, figure=fig)
 
@@ -240,6 +242,13 @@ def _link_avail_caption(base_filters: list[dict], band_label: str, link_count: i
         parts.append(scope)
     parts.append(f"~{link_count} link (inventory proxy)")
     return " · ".join(parts)
+
+
+def _link_avail_dashboard_note() -> str:
+    return (
+        " Denominator = segmen unik di tracker (bukan inventory MFD dashboard); "
+        "angka bisa lebih rendah dari kartu BOD Link Availability Java di dashboard."
+    )
 
 
 def _compliance_trend_chart(
