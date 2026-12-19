@@ -295,6 +295,57 @@ def main() -> None:
     assert "data minggu" in link_month.summary.lower() or "minggu W" in link_month.summary
     print("OK link availability Jul-Nov month axis")
 
+    months_jul_nov = ["Jul", "Aug", "Sep", "Oct", "Nov"]
+    month_scope = [
+        {"column": "Year", "op": "eq", "value": cy},
+        {"column": "Month", "op": "in", "value": months_jul_nov},
+    ]
+    vendors_fms = ["Famika", "Mandau", "Sentratel"]
+
+    c4_q = "Berapa MTTR compliance Jul - Nov"
+    c4_text = local_answer(frame, c4_q)
+    assert isinstance(c4_text, str), c4_text
+    assert "Bulan Jul - Nov" in c4_text, c4_text
+    assert "Bulan Jul:" not in c4_text, c4_text
+    c4_total = int(
+        run_query(frame, {"filters": month_scope, "agg": {"fn": "count"}})["records"][0][
+            "Ticket_Count"
+        ]
+    )
+    c4_meet = int(
+        run_query(
+            frame,
+            {
+                "filters": month_scope
+                + [{"column": "SLA_Status", "op": "eq", "value": "Meet SLA"}],
+                "agg": {"fn": "count"},
+            },
+        )["records"][0]["Ticket_Count"]
+    )
+    c4_pct = round(c4_meet / c4_total * 100, 1)
+    assert f"{c4_pct}%" in c4_text and f"{c4_meet}/{c4_total}" in c4_text, c4_text
+    print(f"OK C4 month-range compliance text: {c4_text}")
+
+    f3_q = "Berapa jumlah tiket Jul - Nov untuk Famika Mandau dan Sentratel"
+    f3_text = local_answer(frame, f3_q)
+    assert isinstance(f3_text, str), f3_text
+    assert "Bulan Jul - Nov" in f3_text, f3_text
+    f3_total = int(
+        run_query(
+            frame,
+            {
+                "filters": month_scope
+                + [{"column": "Vendor", "op": "in", "value": vendors_fms}],
+                "agg": {"fn": "count"},
+            },
+        )["records"][0]["Ticket_Count"]
+    )
+    assert f"total: {f3_total}" in f3_text, f3_text
+    nov_text = local_answer(frame, "Berapa jumlah tiket November")
+    assert isinstance(nov_text, str), nov_text
+    assert "Bulan Nov" in nov_text and "Jul - Nov" not in nov_text, nov_text
+    print(f"OK F3 month-range ticket count + November single month")
+
     print("smoke_charts: all passed")
 
 

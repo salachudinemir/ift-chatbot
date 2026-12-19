@@ -356,11 +356,19 @@ def _filters(
             filters.append(
                 {"column": "Week", "op": "eq", "value": f"W{int(week.group(1)):02d}"}
             )
-    if include_single_month:
-        for token, month in MONTHS.items():
-            if re.search(rf"\b{re.escape(token)}\b", question):
-                filters.append({"column": "Month", "op": "eq", "value": month})
-                break
+    if include_single_month and "Month" in frame.columns:
+        from src.chart_period import (
+            month_filters_for_scope,
+            parse_month_range,
+            parse_week_range,
+        )
+
+        explicit_weeks = parse_week_range(question) if include_single_week else None
+        single_week = bool(include_single_week and WEEK_RE.search(question))
+        if not explicit_weeks and not single_week:
+            months = parse_month_range(question)
+            if months:
+                filters.extend(month_filters_for_scope(months))
     year = re.search(r"\b(20\d{2})\b", question)
     if year and "Year" in frame.columns:
         filters.append({"column": "Year", "op": "eq", "value": int(year.group(1))})
