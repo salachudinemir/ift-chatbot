@@ -6,8 +6,13 @@ Natural-language chat over **IFT master tracker** incident data (Excel today; Po
 
 ### Panduan untuk semua user
 
-**[docs/PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md)** — cara pakai chat, aturan tahun, grafik (Bahasa Indonesia, non-teknis). **Sumber tunggal** daftar perintah resmi (20 contoh salin-tempel).  
-**Contoh perintah resmi:** [PANDUAN § Contoh perintah resmi](docs/PANDUAN_PENGGUNA.md#contoh-perintah-resmi) · cetak cepat: [QUICK_REFERENCE](docs/QUICK_REFERENCE.md) · traceability FR: [SRS Appendix A](docs/SRS.md#appendix-a--contoh-perintah-resmi-acceptance-examples).
+| Doc | Untuk siapa | Isi |
+|-----|-------------|-----|
+| **[PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md)** | NOC, vendor, analyst, manajemen | Bahasa Indonesia; perintah resmi, MTTR teks/grafik, kode demo deck A–J |
+| **[QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md)** | Semua user | Satu halaman, salin blok perintah dari PANDUAN |
+| **[USER_GUIDE.md](docs/USER_GUIDE.md)** | Admin / developer | Install, `.env`, modul engine — **bukan** duplikat daftar perintah |
+
+**Contoh perintah resmi:** [PANDUAN § Contoh perintah resmi](docs/PANDUAN_PENGGUNA.md#contoh-perintah-resmi) · traceability FR: [SRS Appendix A](docs/SRS.md#appendix-a--contoh-perintah-resmi-acceptance-examples).
 
 ## Documentation
 
@@ -53,7 +58,10 @@ src/
   query.py             # Filter & aggregate runner (run_query)
   year_scope.py        # Default calendar year when omitted
   engine.py            # Local NL patterns, compliance, lookup
-  charts.py            # Week-range ticket/compliance charts
+  charts.py            # Week/month ticket/compliance charts
+  chart_period.py      # Week & month range parsing for charts
+  mttr_sa_nsa.py       # MTTR SA/NSA duration text + grouped charts
+  link_avail.py        # Link availability trends (MFD or segment proxy)
   chart_response.py    # ChartResponse for UI
   router.py            # Local first, then LLM query_rows
 docs/                  # PRD, SRS, architecture, guides

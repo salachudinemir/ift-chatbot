@@ -112,7 +112,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E27 | **MTTR SA/NSA duration charts:** `Grafik MTTR SA` / `MTTR NSA` / `MTTR SA & NSA` + week range; per Week mean `MTTR_SA_Hours` (kolom `MTTR_SA`) and/or mean `MTTR_Hours` (kolom `MTTR_NSA`) **only on tickets where that column > 0**—scope is Week/Year/Vendor/… filters **without** `NSA_SA`; **grouped** side-by-side bars (orange SA, blue NSA), y-axis `h:mm`, references **4:00** (SA) and **8:00** (NSA) per metric—not stacked sum; optional multi-vendor (FR-E16). Chart text does not treat `NSA_SA` as an implicit filter from phrases like “MTTR NSA”. | Implemented |
 | FR-E29 | **MTTR SA/NSA duration text:** `Berapa MTTR SA` / `MTTR NSA` (+ Week, vendor, year, …); same means as FR-E27 (`MTTR_SA_Hours` / `MTTR_Hours` on rows with value **> 0** only)—**not** `NSA_SA` from NL “NSA”; reply states count in denominator (e.g. `dari 329 tiket`); labels **MTTR SA** / **MTTR NSA**; durations **`h:mm`** when ≥ 1 hour, else **minutes only**; references **4:00** / **8:00**; no `NSA_SA=NSA` in duration phrasing. Both metrics in one question when user asks SA & NSA. **Canonical:** text answers define the displayed duration; chart bar labels for a given week/month use the same `mean_mttr_duration_hours` + formatting (`mttr_mean_chart_label`). | Implemented |
 | FR-E28 | **Link availability multi-vendor:** same `Vendor` op `in` parsing as counts (`vendor …`, `untuk vendor …`, Famika Mandau phrase); denominator = MFD `Vendor_MS` rows (`Sentratel` → `SUBMARINE`) when inventory file loaded, else distinct `IFT_Segment_ID` proxy after Vendor + Year + band circles. | Implemented |
-| FR-E30 | **Month scope (text):** parse single month or range (`Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `Nov`) → filter `Month` eq or `in`; scope label `Bulan Jul - Nov` (not raw list). Same default year rules as week (FR-E15). | Implemented (`engine._filters`, `chart_period`) |
+| FR-E30 | **Month scope (text):** parse single month or range (`Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `Nov`) → filter `Month` eq or `in`; scope label `Bulan Jul - Nov` (not raw list). **Month range** aggregates the **full range** in one text answer (compliance %, counts, MTTR means)—not only the first month; acceptance: `Berapa MTTR compliance Jul - Nov` must not read as “Bulan Jul:” only. Same default year rules as week (FR-E15). | Implemented (`engine._filters`, `chart_period`) |
 | FR-E31 | **Month scope (charts):** charts accept month range when week range absent; **all** trend charts (ticket, compliance, MTTR duration, link availability) use **month axis** (one bucket per month, labels `Jul` … `Nov`). Summary/caption may include **`data minggu Wn - Wm`** from distinct weeks in scoped data. Explicit week range still wins (week axis). Chart path disables single-month NL filter duplication (`include_single_month=False`). | Implemented (`src/chart_period.py`, `charts.py`, `mttr_sa_nsa.py`, `link_avail.py`) |
 
 ### 3.5 Router (`router.py`)
@@ -145,7 +145,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 3. **Week format** in cleaned data: `W01` … `W52` style strings as in source tracker.
 4. **Year format:** integer column; sample tracker contains **2025** and **2026**. Duplicate `Week` labels across years require FR-E15 / FR-R07 whenever year is omitted.
 5. **Default year module:** `src/year_scope.py` is the only place that decides implicit `Year`; do not duplicate logic in new modules.
-6. **MTTR SA** mean uses `MTTR_SA_Hours` (`MTTR_SA` in Excel) **only where > 0**; **MTTR NSA** mean uses `MTTR_Hours` (`MTTR_NSA`) **only where > 0**. Denominator = count of those rows, not all tickets in scope. Do not combine via `NSA_SA` filter. Generic “MTTR” without SA/NSA may still mean `MTTR_Hours` (NSA column). References: **4:00** (SA), **8:00** (NSA/total). **Single implementation:** `mean_mttr_duration_hours` in `mttr_sa_nsa.py` (optional Week/Month bucket); rounded to 2 decimals before display. Multi-period chart summaries state **arithmetic mean of per-period bar values**, not one-shot mean over all tickets in the range; single-period charts match text.
+6. **MTTR SA** mean uses `MTTR_SA_Hours` (`MTTR_SA` in Excel) **only where > 0**; **MTTR NSA** mean uses `MTTR_Hours` (`MTTR_NSA`) **only where > 0**. Denominator = count of those rows, not all tickets in scope. Do not combine via `NSA_SA` filter. Generic “MTTR” without SA/NSA may still mean `MTTR_Hours` (NSA column). References: **4:00** (SA), **8:00** (NSA/total). **Single implementation:** `mean_mttr_duration_hours` + `format_mttr_duration_text` / `mttr_mean_chart_label` in `mttr_sa_nsa.py` (optional Week/Month bucket); rounded to 2 decimals before display. **Acceptance:** same filters → text answer duration **equals** chart bar label for that week/month (e.g. deck **D1** global W43 NSA vs bar W43; **D3** November text vs **I1** Nov bar). Multi-period chart footers state **arithmetic mean of per-period bar values**, not one-shot mean over all tickets in the range nor single-week text. **Grouped** SA/NSA duration charts (FR-E27)—not stacked. Regression: `scripts/smoke_charts.py`.
 
 ## 5. Non-functional requirements
 
@@ -161,9 +161,9 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 
 | Document | Audience | Content |
 |----------|----------|---------|
-| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | **Canonical** plain-language guide; **Contoh perintah resmi** (20 commands) maintained here first |
+| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | **Canonical** user doc (NOC/vendor/analyst/management): commands, MTTR text/chart rules, deck codes A–J, link availability; **Contoh perintah resmi** maintained here first—**not** duplicated in USER_GUIDE |
 | `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
-| `docs/USER_GUIDE.md` | Admins / developers | Install, env, canonical commands, engine and year-scope technical detail |
+| `docs/USER_GUIDE.md` | Admins / developers | Install, env, engine modules (`mttr_sa_nsa.py`, `chart_period.py`), smoke test—points to PANDUAN for commands |
 | SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
 | PRD §4.3.1 / USER_GUIDE | Product + engineering | Default calendar year and chart capabilities (source of truth) |
 
@@ -225,5 +225,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 - **Famika Mandau** in one phrase → vendors **Famika** and **Mandau** (FR-E16).
 - Row 20 is **ticket lookup** by `CUST_TT_Number`; searches full loaded workbook.
 - Extra variants (e.g. link availability `tahun 2025`) are valid but not in the canonical 20; document new primary examples in PANDUAN first.
+
+**Deck demo codes (training):** `docs/PANDUAN_PENGGUNA.md` § Kode demo deck maps **A–J** (B1, C4, D1–D4, H2, I1, …) to `Chatbot_Demo_Perintah_Resmi.pptx`; scope examples **D1** (global W43 NSA) vs **H2** (vendor W43 bar) may differ by filter—expected.
 
 User docs: `docs/PANDUAN_PENGGUNA.md` (§ Contoh perintah resmi), `docs/QUICK_REFERENCE.md`, `docs/USER_GUIDE.md`.

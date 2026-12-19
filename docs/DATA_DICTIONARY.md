@@ -135,9 +135,9 @@ Implementation: `load.py` → `CANONICAL_VENDORS`, `_normalize_vendor`.
 | **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4:00** | Mean over tickets in scope (Week/Year/Vendor/…) **with `MTTR_SA_Hours` > 0**; reply/charts show that count |
 | **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8:00** | Same for **`MTTR_Hours` > 0**; **do not** add `NSA_SA=NSA` when the user says “MTTR NSA” |
 
-Phrases like “berapa MTTR NSA di W43?” map to mean `MTTR_Hours`, not `MTTR_Hours` with `NSA_SA` inferred from the word “NSA”. Implementation: `src/mttr_sa_nsa.py`, `src/engine.py` (`_filters` skips auto-`NSA_SA` on MTTR SA/NSA phrases).
+Phrases like “berapa MTTR NSA di W43?” map to mean `MTTR_Hours`, not `MTTR_Hours` with `NSA_SA` inferred from the word “NSA”. **Single code path for text and chart bar values:** `mean_mttr_duration_hours` → `format_mttr_duration_text` (text) / `mttr_mean_chart_label` (bars); see [PANDUAN § MTTR durasi](PANDUAN_PENGGUNA.md#mttr-durasi--aturan-angka-teks--grafik).
 
-User-facing labels: **MTTR SA** / **MTTR NSA**; avoid `NSA_SA=…` in duration answers unless the user explicitly filters ticket class.
+User-facing labels: **MTTR SA** / **MTTR NSA**; avoid `NSA_SA=…` in duration answers unless the user explicitly filters ticket class. Multi-period chart captions use **arithmetic mean of per-period bars**, not one text query over the whole range.
 
 ## 5. MTTR compliance calculation
 
@@ -155,12 +155,13 @@ Scope filters typically use `Week`, `Vendor`, `Month`, `Year`, `Region`, etc.
 |-------|------|
 | Formula | `Availability % = (1 − downtime_hours / link_hours) × 100`, clamp 0–100, 2 decimal places |
 | `downtime_hours` | Sum of `Downtime` (timedelta → hours; negative values ignored) for tickets in the week and Circle rollup |
-| `link_hours` | Distinct `IFT_Segment_ID` in scoped calendar year and Circle rollup × **168** hours per week |
+| `link_hours` | **Preferred:** distinct `Unique_ID` (or inventory key) in `IFT_MFD_Inventory.xlsx` for Circle band + filters × **168** h/week (month axis: calendar hours per month in v1). **Fallback** when MFD missing: distinct `IFT_Segment_ID` on tracker fact rows in scope (proxy denominator—% often slightly higher, e.g. ~99.6% proxy vs ~99.85% with MFD on sample Java W36–W49) |
 | Java rollup | Circles `JAYA`, `JAVA` |
 | Non Java rollup | Circles `SMTR`, `KSMP` |
 | References | Java ≥ **99.7%**; Non Java ≥ **99.5%** (chart dashed lines) |
+| Bar labels | Two decimals + **`%`** suffix on matplotlib bars (FR-E26) |
 
-Full dashboard spec (IFT week calendar, MFD inventory): [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). Chatbot v1 uses a tracker-based inventory proxy when no MFD sheet is loaded.
+Full dashboard spec (IFT week calendar, MFD inventory): [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). Chat vendor mapping: **Sentratel** → MFD `SUBMARINE`.
 
 ## 6. Ticket ID formats and lookup display (engine)
 

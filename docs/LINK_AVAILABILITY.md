@@ -126,6 +126,11 @@ Bar **data labels** on the matplotlib chart use **two decimals and a `%` suffix*
 Repro: `python scripts/repro_link_avail_w43_w50.py` (Java W43–W50, with/without
 vendor) — expect ~99.85–99.9% average with MFD denominator on sample data.
 
+**Without MFD file:** the segment proxy denominator is smaller than full MFD
+inventory, so reported % can sit near **~99.6%** on the same window where MFD
+gives **~99.85%**—different denominator, not a calculation bug. User-facing
+explanation: [PANDUAN § Link availability](PANDUAN_PENGGUNA.md#link-availability--acuan-label-dan-denominator).
+
 ## 3. Cache / kosong “No segment/Circle data”
 
 Series weekly adalah key JSON baru. Cache Streamlit (TTL 2 jam, kunci mtime +

@@ -3,6 +3,8 @@
 
 Panduan ini untuk **semua pengguna**: operator NOC, vendor, analyst, dan manajemen. Tidak perlu tahu pemrograman.
 
+**Peran dokumen ini:** **satu sumber kebenaran** untuk cara pakai chat, aturan angka, daftar perintah resmi (salin-tempel), dan contoh jawaban demo. [USER_GUIDE.md](USER_GUIDE.md) hanya instalasi/engine untuk admin; **tidak** menduplikasi daftar perintah panjang di sini. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mencerminkan blok perintah resmi untuk cetak satu halaman.
+
 ## Apa chatbot ini?
 
 Chatbot ini menjawab pertanyaan tentang **tiket gangguan fiber** dari file tracker Excel yang Anda muat di aplikasi. Angka yang ditampilkan **dihitung langsung dari data Anda**—bukan tebakan atau jawaban bebas dari AI.
@@ -128,6 +130,78 @@ Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel
 
 Penjelasan lebih rinci per topik: bagian di bawah.
 
+## Kode demo deck (pelatihan & screenshot)
+
+Slide demo resmi ada di deck **`Chatbot_Demo_Perintah_Resmi.pptx`** (tim produk). Kode **A–J** di bawah memetakan bagian deck ke **tujuan** dan perintah — label di screenshot Anda harus cocok dengan kode ini.
+
+| Bagian | Kode | Tujuan singkat | Perintah contoh (lihat § Contoh perintah resmi) |
+|--------|------|----------------|--------------------------------------------------|
+| **A** | A1–A3 | Pembuka: masalah manual, solusi chat, unggah Excel | (narasi, tanpa perintah wajib) |
+| **B** | B1 | Total tiket tahun berjalan | `Berapa jumlah tiket?` |
+| | B2 | Jumlah satu minggu | `Berapa jumlah tiket W49` |
+| | B3 | Multi-vendor + minggu | `Berapa jumlah tiket di W49 untuk Famika Mandau dan Sentratel?` |
+| | B4 | Ranking vendor | `Top 5 vendor terbanyak` |
+| **C** | C1–C2 | Kepatuhan MTTR % minggu (+ vendor) | `Berapa MTTR compliance di W49?` … |
+| | C3 | Riwayat tahun eksplisit | `MTTR compliance W49 tahun 2025` |
+| | C4 | Kepatuhan **rentang bulan** (agregat penuh Jul–Nov, bukan hanya bulan pertama) | `Berapa MTTR compliance Jul - Nov` |
+| **D** | D1 | **Teks** MTTR NSA global satu minggu | `berapa MTTR NSA di W43` → contoh **5:05** (330 tiket) |
+| | D2 | **Teks** MTTR SA satu minggu (sedikit tiket > 0) | `berapa MTTR SA di W43` |
+| | D3 | **Teks** MTTR NSA **satu bulan** (Nov) — acuan untuk batang Nov di grafik bulan | `Berapa MTTR NSA di November` |
+| | D4 | Dua metrik dalam satu pertanyaan | `Berapa MTTR SA dan NSA di W43` |
+| **E** | E1–E4 | Grafik trend tiket & compliance % per **minggu** | `Grafik trend tiket W36 sampai W49` … |
+| **F** | F1–F2 | Grafik trend tiket & compliance per **bulan** | `Grafik trend tiket Jul - Nov` … |
+| | F3 | **Teks** jumlah tiket rentang bulan + vendor | `Berapa jumlah tiket Jul - Nov untuk Famika Mandau dan Sentratel` |
+| **G** | G1–G4 | Link availability Java / Non Java (+ vendor, sumbu bulan) | `Grafik trend link availability …` |
+| **H** | H1 | Grafik durasi MTTR **SA** per minggu (vendor) | `Grafik MTTR SA W40 - W49 untuk vendor …` |
+| | H2 | Grafik durasi MTTR **NSA** per minggu — batang **W43** vendor ≠ **D1** global | lihat [scope berbeda](#contoh-scope-berbeda--angka-berbeda-bukan-bug) |
+| | H3 | MTTR SA & NSA **berdampingan** per minggu (bukan ditumpuk) | `Grafik MTTR SA & NSA W40 - W49 untuk vendor …` |
+| **I** | I1 | MTTR SA & NSA per **bulan** (Jul…Nov); batang Nov = jawaban **D3** untuk bulan sama | `Grafik MTTR SA & NSA Jul - Nov untuk vendor …` |
+| **J** | J1–J2 | Lookup nomor tiket (tanpa filter tahun) | `INC-20261203-00004272` |
+
+## MTTR durasi — aturan angka (teks & grafik)
+
+### Dua metrik terpisah
+
+| Metrik | Kolom Excel | Acuan dashboard | Siapa masuk rata-rata |
+|--------|-------------|-----------------|------------------------|
+| **MTTR SA** | `MTTR_SA` | **4:00** | Hanya tiket dengan nilai **MTTR_SA &gt; 0** |
+| **MTTR NSA** | `MTTR_NSA` | **8:00** | Hanya tiket dengan nilai **MTTR_NSA &gt; 0** |
+
+Filter `NSA_SA=SA` / `NSA_SA=NSA` **tidak** dipakai otomatis hanya karena Anda menulis “MTTR SA” atau “MTTR NSA”.
+
+### Format tampilan
+
+- **≥ 1 jam:** `jam:menit` (`5:05`, `4:00`).
+- **&lt; 1 jam:** **menit saja** dalam teks (mis. `45 menit`); grafik memakai label `h:mm` yang setara.
+- **`dari N tiket`:** **N** = jumlah baris yang ikut pembagian rata-rata (nilai &gt; 0), bukan total tiket minggu/bulan jika banyak yang 0 atau kosong.
+
+### Teks kanonik = label batang (minggu/bulan yang sama)
+
+Dengan **filter identik** (minggu atau bulan, tahun, vendor, zona, …), jawaban **teks** dan **label batang** pada grafik untuk periode itu memakai perhitungan yang sama (`mean_mttr_duration_hours` + format tampilan). Contoh: `Berapa MTTR NSA di W43?` dan batang **W43** pada `Grafik MTTR NSA W40 - W49` **tanpa** filter vendor → angka sama (mis. **5:05**).
+
+### Grafik multi-minggu / multi-bulan — ringkasan ≠ satu minggu teks
+
+Di **footer / ringkasan** grafik rentang (mis. W40–W49), angka **“Rata-rata aritmetik nilai per minggu/bulan pada grafik”** adalah **rata-rata sederhana dari nilai tiap batang** — **bukan** hasil satu pertanyaan teks untuk seluruh rentang sekaligus, dan **bukan** rata-rata semua tiket rentang dalam satu hitungan.  
+Contoh: ringkasan grafik NSA vendor bisa **5:05** (mean batang mingguan) sementara teks **W43** vendor adalah **5:10** — keduanya benar; yang beda adalah **definisi** (mean batang vs satu minggu).
+
+### Rentang bulan Jul–Nov (teks)
+
+Pertanyaan teks seperti `Berapa MTTR NSA di Jul - Nov` atau `Berapa MTTR compliance Jul - Nov` mengagregasi **seluruh bulan Jul sampai Nov** dalam scope (satu jawaban untuk rentang), **bukan** hanya bulan pertama. Grafik dengan rentang bulan memakai sumbu **Month** (satu batang per bulan); label batang bulan **Nov** = jawaban teks `… di November` dengan filter yang sama.
+
+### Grafik MTTR durasi — batang berdampingan (SA & NSA)
+
+Pada `Grafik MTTR SA & NSA …`, batang **oranye (SA)** dan **biru (NSA)** berdiri **berdampingan** per minggu/bulan — **bukan ditumpuk**. Setiap batang dimulai dari nol sehingga garis acuan **4:00** / **8:00** tidak terlihat “terlampaui” oleh penjumlahan visual.
+
+### Contoh scope berbeda → angka berbeda (bukan bug)
+
+| Kode deck | Pertanyaan / lihat | Contoh angka (data demo 2026) | Mengapa beda |
+|-----------|-------------------|-------------------------------|--------------|
+| **D1** | `berapa MTTR NSA di W43` (global, tanpa vendor) | **5:05** (330 tiket) | Semua vendor, W43 |
+| **H2** | `Grafik MTTR NSA W40 - W49` + vendor Famika, Mandau, Sentratel → batang **W43** | **5:10** (313 tiket) | Subset vendor; teks `… W43 untuk vendor Famika Mandau dan Sentratel` = **5:10** |
+| **D3** vs **I1** | D3: `Berapa MTTR NSA di November` · I1: grafik `Jul - Nov` → batang **Nov** | Harus **sama** untuk Nov + filter vendor yang sama | Satu bulan = satu batang |
+
+November / bulan lain: aturan sama — **label batang bulan X = jawaban teks untuk bulan X** dengan filter yang sama (beda dengan ringkasan aritmetik multi-bulan di footer grafik).
+
 ## Contoh pertanyaan
 
 ### Jumlah tiket & filter umum
@@ -147,6 +221,8 @@ Penjelasan lebih rinci per topik: bagian di bawah.
 | `Berapa MTTR SA dan NSA di Jul - Nov` | Dua baris metrik untuk rentang bulan |
 
 ### Rata-rata durasi MTTR SA / NSA (jam)
+
+Ringkasan aturan lengkap (teks kanonik, multi-periode, kode deck): [§ MTTR durasi — aturan angka](#mttr-durasi--aturan-angka-teks--grafik).
 
 **MTTR SA** dan **MTTR NSA** adalah **dua metrik terpisah**. Sistem **tidak** menyaring `NSA_SA` hanya karena Anda menulis “MTTR NSA” atau “MTTR SA”.
 
@@ -294,6 +370,18 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 **Rentang bulan:** `Jul - Nov`, `Juli sampai November`, `bulan 7-11`, atau dua nama bulan dalam satu kalimat. Semua grafik trend memakai sumbu **bulan**; ringkasan bisa mencantumkan rentang minggu data (`data minggu Wn - Wm`).
 
 Rumus dan pemetaan Circle/Zone: [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md).
+
+### Link availability — acuan, label, dan denominator
+
+| Pita | Circle di data | Garis acuan di grafik | Label batang |
+|------|----------------|----------------------|--------------|
+| **Java** | **JAYA** + **JAVA** | **≥ 99,7%** | Angka **2 desimal + %** (mis. `99,67%`) |
+| **Non Java** | **SMTR** + **KSMP** | **≥ 99,5%** | Sama |
+
+**Denominator (jam link):**
+
+- Jika **`IFT_MFD_Inventory.xlsx`** ada di folder aplikasi: jumlah link dari inventory MFD untuk pita + filter (vendor chat → `Vendor_MS` di MFD; **Sentratel** dipetakan ke **SUBMARINE** di MFD). Ringkasan grafik dapat menyebut **~N link inventory MFD**.
+- Tanpa file MFD: chat memakai **proxy** — jumlah `IFT_Segment_ID` unik pada baris tracker dalam scope. Angka % bisa sedikit lebih tinggi (mis. ~**99,85%** dengan MFD vs ~**99,6%** proxy pada data contoh yang sama) karena definisi denominator berbeda — **bukan bug**, selaras penjelasan di [LINK_AVAILABILITY.md §2.1](LINK_AVAILABILITY.md#21-chatbot-pre_deploychatbot-srclink_availpy).
 
 ### Zona dan region (singkat)
 

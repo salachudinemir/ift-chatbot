@@ -91,7 +91,9 @@ Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [PANDUAN § Grafik di 
 | **MTTR SA** | `MTTR_SA` | **4:00** |
 | **MTTR NSA** | `MTTR_NSA` | **8:00** |
 
-Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N** pembagian. Contoh teks & grafik (perintah resmi #17–19 + `berapa MTTR … W43`): [PANDUAN § Contoh perintah dan jawaban (MTTR SA/NSA)](PANDUAN_PENGGUNA.md#contoh-perintah-dan-jawaban-mttr-sa-nsa) — mis. `Berapa MTTR NSA di W43?` → `5:05 (dari 330 tiket; acuan 8:00).`, **bukan** filter `NSA_SA=NSA`.
+Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N** pembagian. **Teks = label batang** untuk minggu/bulan + filter yang sama. Ringkasan grafik multi-minggu = **rata-rata aritmetik batang**, bukan satu pertanyaan teks rentang. Contoh teks & grafik (perintah resmi #17–19 + `berapa MTTR … W43`): [PANDUAN § Contoh perintah dan jawaban (MTTR SA/NSA)](PANDUAN_PENGGUNA.md#contoh-perintah-dan-jawaban-mttr-sa-nsa) — mis. **D1** global W43 → `5:05 (dari 330 tiket)` vs **H2** vendor W43 → `5:10 (313 tiket)`; **bukan** filter `NSA_SA=NSA`.
+
+**Kode slide demo (A–J):** [PANDUAN § Kode demo deck](PANDUAN_PENGGUNA.md#kode-demo-deck-pelatihan--screenshot) · deck `Chatbot_Demo_Perintah_Resmi.pptx`.
 
 ---
 
@@ -101,4 +103,6 @@ Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N
 
 ---
 
-Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) · Detail teknis: [USER_GUIDE.md](USER_GUIDE.md) · SRS: [SRS.md](SRS.md)
+**Link availability:** Java ≥99,7% · Non Java ≥99,5% · label batang `99,67%` · denominator MFD jika `IFT_MFD_Inventory.xlsx` ada ([PANDUAN § Link availability](PANDUAN_PENGGUNA.md#link-availability--acuan-label-dan-denominator)).
+
+Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) · Detail teknis (admin): [USER_GUIDE.md](USER_GUIDE.md) · SRS: [SRS.md](SRS.md)

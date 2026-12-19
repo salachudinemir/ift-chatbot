@@ -98,8 +98,8 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 | **Ticket trend** | `grafik`, `chart`, or `ticket trend` + **week or month range** | Blue vertical bars per **Week** or **Month** (FR-E31). Week: title `Ticket Trend W36 - W49`. Month: `Ticket Trend Jul - Nov`, X = `Jul` … `Nov`. |
 | **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week or month range | Red line per Week or Month; dashed **95%** reference. Titles `MTTR Compliance W36 - W49` or `MTTR Compliance Jul - Nov`. |
 | **Link availability trend** | `grafik trend link availability` + week or month range + **Java** or **Non Java** | **Week** or **Month** axis (FR-E31). Month: `Link Availability … Jul - Nov`, X = `Jul` … `Nov`; caption may note underlying week span (`data minggu Wn - Wm`). Green bars with **2-decimal `%` labels** on each bar (FR-E26), references **≥99.7%** / **≥99.5%**. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
-| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | **Week** or **Month** axis; month → title `MTTR SA & NSA Jul - Nov`, X = bulan. Means on rows with value **&gt; 0** only (no `NSA_SA`). Stacked chart, `h:mm`, references **4:00** / **8:00**. |
-| **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. See [PANDUAN § MTTR SA/NSA](PANDUAN_PENGGUNA.md#rata-rata-durasi-mttr-sa--nsa-jam). |
+| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | **Week** or **Month** axis; month → title `MTTR SA & NSA Jul - Nov`, X = bulan. Means on rows with value **&gt; 0** only (no `NSA_SA`). **Grouped** side-by-side bars for SA & NSA (not stacked); `h:mm`, references **4:00** / **8:00**. Multi-period chart **summary** = arithmetic mean of bar values—see [PANDUAN § MTTR rules](PANDUAN_PENGGUNA.md#mttr-durasi--aturan-angka-teks--grafik). |
+| **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. Bar label for the same week/month + filters **matches** text. See [PANDUAN § MTTR SA/NSA](PANDUAN_PENGGUNA.md#rata-rata-durasi-mttr-sa--nsa-jam). |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
@@ -198,6 +198,25 @@ Handled **without OpenAI** when the question mentions compliance / kepatuhan / m
 `MTTR Compliance Week W49, Tahun 2026: 95.2% (296/311 tiket Meet SLA)`
 
 Numbers always come from `run_query` on the loaded workbook (not from model guesswork).
+
+### MTTR SA/NSA duration — code paths and regression checks
+
+User-facing behavior (deck codes D1/H2/I1, text vs bar): **[PANDUAN_PENGGUNA.md § MTTR durasi](PANDUAN_PENGGUNA.md#mttr-durasi--aturan-angka-teks--grafik)** — canonical for operators; this subsection is for maintainers.
+
+| Concern | Module / artifact |
+|---------|-------------------|
+| Single mean for text + chart bars | `src/mttr_sa_nsa.py` → `mean_mttr_duration_hours`, `format_mttr_duration_text`, `mttr_mean_chart_label`, `answer_mttr_duration_mean`, `mttr_duration_chart` |
+| NL dispatch from `engine.answer` | `src/engine.py` → MTTR duration phrases; `_mttr_chart_filters` drops inferred `NSA_SA` |
+| Week vs month axis for charts | `src/chart_period.py` → `ChartPeriod`; explicit week range wins; month range → one bucket per `Month` |
+| Month-range **text** (full Jul–Nov aggregate, not first month only) | `src/engine.py` → `_filters` + `Month` op `in`; compliance/count/MTTR text share month parser (SRS **FR-E30**) |
+
+**Smoke test** (requires local `Master_Tracker_Analysis.xlsx`):
+
+```powershell
+python scripts/smoke_charts.py
+```
+
+Asserts: W43 / November / vendor W43 MTTR NSA **text** equals matching **bar labels**; Jul–Nov compliance text aggregates full month range (**C4**-style); MTTR SA & NSA charts are **grouped** (bar bottom at 0); link availability bar labels end with `%`.
 
 **Manual check (conceptual):**
 
