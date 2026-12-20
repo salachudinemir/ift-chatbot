@@ -26,7 +26,7 @@ Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, apli
 
 Proyeksi **jumlah tiket** per **minggu** atau per **bulan** (bukan angka faktual) dari pola historis di file yang dimuat. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Jika pertanyaan memuat token **minggu** (`W51`, `minggu depan`), grain **mingguan**; jika memuat **nama/rentang bulan** (`Desember`, `Jul - Nov`) tanpa minggu, grain **bulanan**.
 
-**Cara hitung (ringkas):** metode bawaan **trend** = regresi linear pada **8 minggu terakhir** yang punya data dalam scope Anda. Jika riwayat **≥ 52 minggu** dan Anda meminta paling banyak **4 minggu** ke depan, sistem bisa memilih **seasonal naive** (nilai minggu setahun lalu) bila lebih cocok pada data uji internal—Anda cukup lihat label metode di jawaban. Butuh minimal **12 minggu** riwayat; jika kurang, tidak ada angka proyeksi. Setiap balasan memuat **peringatan proyeksi** (bukan fakta operasional; akurasi tidak dijamin), titik per minggu, dan pita **80% / 95%**. Detail algoritma: **[PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan)**.
+**Cara hitung (ringkas):** metode bawaan **trend** = regresi linear pada **8 minggu terakhir** yang punya data dalam scope Anda. Jika riwayat **≥ 52 minggu** dan Anda meminta paling banyak **4 minggu** ke depan, sistem bisa memilih **seasonal naive** (nilai minggu setahun lalu) bila lebih cocok pada data uji internal—Anda cukup lihat label metode di jawaban. Butuh minimal **12 minggu** riwayat; jika kurang, tidak ada angka proyeksi. Setiap balasan memuat **peringatan proyeksi** (bukan fakta operasional; akurasi tidak dijamin), titik per minggu, pita **80% / 95%**, plus **skor backtest** singkat pada riwayat terakhir; grafik memakai pita **90%**. Detail algoritma: **[PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan)**.
 
 Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase B–C. Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
@@ -34,7 +34,7 @@ Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase 
 |--------------------------|----------|-----------------|
 | `Prediksi jumlah tiket W51-W52` | Teks: proyeksi per minggu + metode | Ya — blok peringatan + `[80%: …, 95%: …]` tiap minggu |
 | `Forecast tiket 2 minggu ke depan` | Teks: dua minggu setelah minggu terakhir berdata di scope tahun | Sama |
-| `Grafik prediksi tiket W51-W52` | Grafik: riwayat solid + garis proyeksi putus-putus + pita 80% | Ya — di ringkasan grafik |
+| `Grafik prediksi tiket W51-W52` | Grafik: riwayat solid + garis proyeksi putus-putus + pita 90% | Ya — di ringkasan grafik |
 | `Prediksi jumlah tiket bulan Desember` | Teks: proyeksi **Dec** (sumbu bulan) + metode trend / seasonal | Ya |
 | `Grafik prediksi tiket Jul-Nov` | Grafik bulanan: riwayat + Nov (atau bulan future dalam rentang) putus-putus | Ya — di ringkasan grafik |
 

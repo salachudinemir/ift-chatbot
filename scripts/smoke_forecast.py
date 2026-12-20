@@ -54,6 +54,8 @@ def main() -> None:
         line_t = [ln for ln in text1.splitlines() if wk in ln][0]
         line_e = [ln for ln in expected.splitlines() if wk in ln][0]
         assert line_t == line_e, (line_t, line_e)
+    assert "Skor backtest" in text1 and "RMSE=" in text1 and "MAPE=" in text1
+    assert fr.backtest_n == 4 and fr.backtest_rmse >= 0
     print(f"OK forecast text W51-W52:\n{text1[:200]}…")
 
     q2 = "Forecast tiket 2 minggu ke depan"
@@ -84,6 +86,8 @@ def main() -> None:
     assert "Peringatan proyeksi" in chart.summary
     assert chart.figure is not None
     assert f"Year {cy}" in chart.summary or f"Tahun {cy}" in chart.summary
+    leg = [t.get_text() for t in chart.figure.axes[0].get_legend().get_texts()]
+    assert any("90%" in t for t in leg), leg
     print("OK predictive chart W48-W52")
 
     q_dec = "Prediksi jumlah tiket bulan Desember"
@@ -110,6 +114,8 @@ def main() -> None:
     dec_line_t = [ln for ln in text_dec.splitlines() if "Dec" in ln][0]
     dec_line_e = [ln for ln in expected_dec.splitlines() if "Dec" in ln][0]
     assert dec_line_t == dec_line_e, (dec_line_t, dec_line_e)
+    assert "Skor backtest" in text_dec and "RMSE=" in text_dec
+    assert fr_dec.backtest_n > 0
     print(f"OK monthly forecast text Desember:\n{text_dec[:200]}…")
 
     synth_months = list("Jan Feb Mar Apr May Jun Jul Aug Sep Oct".split())
@@ -127,6 +133,8 @@ def main() -> None:
     assert "Peringatan proyeksi" in chart_m.summary
     assert chart_m.figure is not None
     assert f"Year {cy}" in chart_m.summary or f"Tahun {cy}" in chart_m.summary
+    leg_m = [t.get_text() for t in chart_m.figure.axes[0].get_legend().get_texts()]
+    assert any("90%" in t for t in leg_m), leg_m
     print("OK predictive chart Jul-Nov (monthly)")
 
     q_dj = "Grafik prediksi tiket Desember Januari"

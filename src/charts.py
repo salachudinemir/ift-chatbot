@@ -457,8 +457,8 @@ def plot_ticket_forecast(
     hist_counts: list[int],
     fc_labels: list[str],
     fc_points: list[int],
-    ci80_lo: tuple[float, ...],
-    ci80_hi: tuple[float, ...],
+    ci90_lo: tuple[float, ...],
+    ci90_hi: tuple[float, ...],
     span: str,
     caption: str,
     *,
@@ -467,7 +467,7 @@ def plot_ticket_forecast(
     fc_years: list[int] | None = None,
     base_year: int | None = None,
 ) -> Figure:
-    """Historical bars/lines solid; forecast line dashed with optional 80% band."""
+    """Historical bars/lines solid; forecast line dashed with optional 90% band."""
     all_labels = hist_labels + fc_labels
     fig, ax = plt.subplots(figsize=(10, 5))
     if hist_labels:
@@ -492,14 +492,14 @@ def plot_ticket_forecast(
             linewidth=2,
             label="Forecast",
         )
-        if len(ci80_lo) == len(fc_labels):
+        if len(ci90_lo) == len(fc_labels):
             ax.fill_between(
                 x_fc,
-                list(ci80_lo),
-                list(ci80_hi),
+                list(ci90_lo),
+                list(ci90_hi),
                 color="#ff7f0e",
                 alpha=0.2,
-                label="80% Confidence",
+                label="90% Confidence",
             )
         for xi, value in zip(x_fc, fc_points):
             ax.text(

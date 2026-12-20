@@ -69,7 +69,8 @@ Jika history ≥ **52 minggu dalam tahun yang sama** dan user meminta horizon �
 Pada residual regresi / naive di window N:
 
 - Tampilkan **pita 80%** dan **95%** di teks (mis. `Proyeksi W51: 42 tiket [80%: 35–49, 95%: 31–53]`).
-- Di grafik: area semi-transparan atau garis titik-titik untuk band 80%; forecast line **putus-putus**; riwayat **solid**.
+- Di grafik: area semi-transparan **pita 90%** (legend: `90% Confidence`); forecast line **putus-putus**; riwayat **solid**.
+- Setelah titik proyeksi di teks: blok **skor backtest** pada **N** periode terakhir riwayat (default N=4, window sama): RMSE, MAE, MSE, MAPE (%) one-step-ahead untuk metode yang dipilih; bukan jaminan ke depan.
 
 Metode CI: residual standard error × faktor t (df = N−2) untuk interval regresi sederhana; untuk count, pertimbangkan **Poisson** atau **log-transform** pada iterasi berikutnya jika variance >> mean.
 
@@ -132,7 +133,7 @@ Modul: **`src/forecast.py`** (engine Fase A), hook di `engine.py` / `charts.py`.
 build_weekly_count_series(frame, filters) -> (weeks[], counts[])
 build_monthly_count_series(frame, filters) -> (months[], counts[])  # Jan–Dec order in scope
 forecast_tickets(periods[], counts[], horizon_labels[], grain="week"|"month", ...) -> ForecastResult
-ForecastResult: points[], ci80[], ci95[], method_used, grain, scope_label
+ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_label, backtest metrics
 ```
 
 **Intent routing:** Keywords + horizon patterns in `engine.py`; if matched, call `forecast` then format; return `None` only when not predictive.

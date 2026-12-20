@@ -56,6 +56,8 @@ _DEFAULT_MONTH_WINDOW = 8
 _DEFAULT_MONTH_MIN_HISTORY = 6
 _MONTH_SEASONAL_LAG = 12
 
+_DEFAULT_HOLDOUT = 4
+
 _HORIZON_N_RE = re.compile(
     r"\b(\d{1,2})\s+minggu\s+ke\s+depan\b|\b(\d{1,2})\s+weeks?\s+ahead\b",
     re.IGNORECASE,
@@ -82,6 +84,8 @@ class ForecastResult:
     points: tuple[float, ...]
     ci80_lo: tuple[float, ...]
     ci80_hi: tuple[float, ...]
+    ci90_lo: tuple[float, ...]
+    ci90_hi: tuple[float, ...]
     ci95_lo: tuple[float, ...]
     ci95_hi: tuple[float, ...]
     method_used: MethodUsed
@@ -92,6 +96,11 @@ class ForecastResult:
     history_weeks: tuple[str, ...]
     history_counts: tuple[int, ...]
     grain: Grain = "week"
+    backtest_n: int = 0
+    backtest_rmse: float = 0.0
+    backtest_mae: float = 0.0
+    backtest_mse: float = 0.0
+    backtest_mape: float = 0.0
 
 
 def is_predictive_question(text: str) -> bool:
@@ -371,6 +380,8 @@ def forecast_tickets(
             points=(),
             ci80_lo=(),
             ci80_hi=(),
+            ci90_lo=(),
+            ci90_hi=(),
             ci95_lo=(),
             ci95_hi=(),
             method_used="trend",
@@ -389,16 +400,21 @@ def forecast_tickets(
     y_win = y[-win:]
     x_win = np.arange(win, dtype=float)
 
+    holdout = _DEFAULT_HOLDOUT
     method: MethodUsed = "trend"
     if n >= seasonal_lag and len(horizon_labels) <= 4:
-        trend_rmse = _holdout_rmse_trend(y, holdout=4, window_n=window_n)
-        naive_rmse = _holdout_rmse_seasonal_naive(y, holdout=4, seasonal_lag=seasonal_lag)
+        trend_rmse = _holdout_rmse_trend(y, holdout=holdout, window_n=window_n)
+        naive_rmse = _holdout_rmse_seasonal_naive(
+            y, holdout=holdout, seasonal_lag=seasonal_lag
+        )
         if naive_rmse < trend_rmse:
             method = "seasonal_naive"
 
     points: list[float] = []
     lo80: list[float] = []
     hi80: list[float] = []
+    lo90: list[float] = []
+    hi90: list[float] = []
     lo95: list[float] = []
     hi95: list[float] = []
 
@@ -413,7 +429,11 @@ def forecast_tickets(
                 idx = 0
             pt = float(y[idx]) if idx < n else float(np.mean(y_win))
             points.append(max(0.0, pt))
-            for conf, lo_l, hi_l in ((0.80, lo80, hi80), (0.95, lo95, hi95)):
+            for conf, lo_l, hi_l in (
+                (0.80, lo80, hi80),
+                (0.90, lo90, hi90),
+                (0.95, lo95, hi95),
+            ):
                 half = _ci_half(se, len(residual) if len(residual) > 2 else win, conf)
                 lo_l.append(max(0.0, pt - half))
                 hi_l.append(pt + half)
@@ -425,15 +445,25 @@ def forecast_tickets(
             pt = intercept + slope * x_h
             pt = max(0.0, float(pt))
             points.append(pt)
-            for conf, lo_l, hi_l in ((0.80, lo80, hi80), (0.95, lo95, hi95)):
+            for conf, lo_l, hi_l in (
+                (0.80, lo80, hi80),
+                (0.90, lo90, hi90),
+                (0.95, lo95, hi95),
+            ):
                 half = _prediction_ci_half(se, win, x_h, x_win, conf)
                 lo_l.append(max(0.0, pt - half))
                 hi_l.append(pt + half)
+
+    bt_n, bt_rmse, bt_mae, bt_mse, bt_mape = _backtest_scores(
+        y, method, holdout=holdout, window_n=window_n, seasonal_lag=seasonal_lag
+    )
 
     return ForecastResult(
         points=tuple(points),
         ci80_lo=tuple(lo80),
         ci80_hi=tuple(hi80),
+        ci90_lo=tuple(lo90),
+        ci90_hi=tuple(hi90),
         ci95_lo=tuple(lo95),
         ci95_hi=tuple(hi95),
         method_used=method,
@@ -444,6 +474,11 @@ def forecast_tickets(
         history_weeks=tuple(weeks),
         history_counts=tuple(counts),
         grain=grain,
+        backtest_n=bt_n,
+        backtest_rmse=bt_rmse,
+        backtest_mae=bt_mae,
+        backtest_mse=bt_mse,
+        backtest_mape=bt_mape,
     )
 
 
@@ -545,6 +580,19 @@ def format_forecast_text(result: ForecastResult) -> str:
         lo95, hi95 = round(result.ci95_lo[i]), round(result.ci95_hi[i])
         lines.append(
             f"- {label}: {pt} tiket [80%: {lo80}–{hi80}, 95%: {lo95}–{hi95}]"
+        )
+    if result.backtest_n > 0:
+        mape_s = (
+            f"{result.backtest_mape:.1f}%"
+            if math.isfinite(result.backtest_mape)
+            else "n/a"
+        )
+        lines.append("")
+        lines.append(
+            f"Skor backtest ({result.backtest_n} periode terakhir riwayat): "
+            f"RMSE={result.backtest_rmse:.2f}, MAE={result.backtest_mae:.2f}, "
+            f"MSE={result.backtest_mse:.2f}, MAPE={mape_s} "
+            f"(one-step-ahead, metode yang dipilih; tidak menjamin akurasi ke depan)."
         )
     return "\n".join(lines)
 
@@ -674,8 +722,8 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
         hist_counts,
         fc_labels,
         fc_points,
-        result.ci80_lo,
-        result.ci80_hi,
+        result.ci90_lo,
+        result.ci90_hi,
         span,
         _chart_caption(base_filters, omit_year=omit_year_caption),
         **plot_kw,
@@ -833,10 +881,13 @@ def _t_critical(df: int, confidence: float) -> float:
     return t95 * 0.674 / 1.96
 
 
-def _holdout_rmse_trend(y: np.ndarray, holdout: int, window_n: int) -> float:
+def _holdout_pairs_trend(
+    y: np.ndarray, holdout: int, window_n: int
+) -> tuple[list[float], list[float]]:
+    actuals: list[float] = []
+    preds: list[float] = []
     if len(y) <= holdout + 2:
-        return float("inf")
-    errors: list[float] = []
+        return actuals, preds
     for i in range(holdout):
         end = len(y) - holdout + i
         start = max(0, end - window_n)
@@ -845,25 +896,67 @@ def _holdout_rmse_trend(y: np.ndarray, holdout: int, window_n: int) -> float:
             continue
         x = np.arange(len(segment), dtype=float)
         slope, intercept, _ = _ols_trend(x, segment)
-        pred = intercept + slope * (len(segment))
-        actual = y[end]
-        errors.append((pred - actual) ** 2)
-    if not errors:
+        pred = intercept + slope * len(segment)
+        actuals.append(float(y[end]))
+        preds.append(float(pred))
+    return actuals, preds
+
+
+def _holdout_pairs_seasonal_naive(
+    y: np.ndarray, holdout: int, *, seasonal_lag: int = _WEEK_SEASONAL_LAG
+) -> tuple[list[float], list[float]]:
+    actuals: list[float] = []
+    preds: list[float] = []
+    if len(y) < seasonal_lag + holdout:
+        return actuals, preds
+    for i in range(holdout):
+        idx = len(y) - holdout + i
+        actuals.append(float(y[idx]))
+        preds.append(float(y[idx - seasonal_lag]))
+    return actuals, preds
+
+
+def _backtest_scores(
+    y: np.ndarray,
+    method: MethodUsed,
+    *,
+    holdout: int,
+    window_n: int,
+    seasonal_lag: int,
+) -> tuple[int, float, float, float, float]:
+    if method == "seasonal_naive":
+        actuals, preds = _holdout_pairs_seasonal_naive(
+            y, holdout, seasonal_lag=seasonal_lag
+        )
+    else:
+        actuals, preds = _holdout_pairs_trend(y, holdout, window_n)
+    if not actuals:
+        return 0, 0.0, 0.0, 0.0, float("nan")
+    errors = [p - a for p, a in zip(preds, actuals)]
+    sq = [e * e for e in errors]
+    n = len(actuals)
+    mse = sum(sq) / n
+    rmse = math.sqrt(mse)
+    mae = sum(abs(e) for e in errors) / n
+    ape = [abs(p - a) / abs(a) * 100.0 for a, p in zip(actuals, preds) if a != 0]
+    mape = sum(ape) / len(ape) if ape else float("nan")
+    return n, rmse, mae, mse, mape
+
+
+def _holdout_rmse_trend(y: np.ndarray, holdout: int, window_n: int) -> float:
+    actuals, preds = _holdout_pairs_trend(y, holdout, window_n)
+    if not actuals:
         return float("inf")
-    return math.sqrt(sum(errors) / len(errors))
+    return math.sqrt(sum((p - a) ** 2 for p, a in zip(preds, actuals)) / len(actuals))
 
 
 def _holdout_rmse_seasonal_naive(
     y: np.ndarray, holdout: int, *, seasonal_lag: int = _WEEK_SEASONAL_LAG
 ) -> float:
-    if len(y) < seasonal_lag + holdout:
+    actuals, preds = _holdout_pairs_seasonal_naive(y, holdout, seasonal_lag=seasonal_lag)
+    if not actuals:
         return float("inf")
-    errors: list[float] = []
-    for i in range(holdout):
-        idx = len(y) - holdout + i
-        pred = y[idx - seasonal_lag]
-        errors.append((pred - y[idx]) ** 2)
-    return math.sqrt(sum(errors) / len(errors))
+    return math.sqrt(sum((p - a) ** 2 for p, a in zip(preds, actuals)) / len(actuals))
 
 
 def _seasonal_naive_residuals(
