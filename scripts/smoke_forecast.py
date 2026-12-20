@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 from src.chart_response import ChartResponse
 from src.engine import answer as local_answer
+from src.chart_period import parse_month_range
 from src.forecast import (
     DISCLAIMER_ID,
     _split_hist_forecast_months,
@@ -20,6 +21,7 @@ from src.forecast import (
     build_weekly_count_series,
     forecast_tickets,
     format_forecast_text,
+    parse_forecast_horizon_monthly,
     try_ticket_forecast_answer,
 )
 from src.load import load_excel
@@ -126,6 +128,37 @@ def main() -> None:
     assert chart_m.figure is not None
     assert f"Year {cy}" in chart_m.summary or f"Tahun {cy}" in chart_m.summary
     print("OK predictive chart Jul-Nov (monthly)")
+
+    q_dj = "Grafik prediksi tiket Desember Januari"
+    dec_jan = parse_month_range(q_dj)
+    assert dec_jan == ["Dec", "Jan"], dec_jan
+    assert parse_forecast_horizon_monthly(q_dj, last_hist_month="Nov") == [
+        "Dec",
+        "Jan",
+    ]
+    assert parse_forecast_horizon_monthly(q_dj, last_hist_month="Dec") == ["Jan"]
+
+    synth_nov = list("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov".split())
+    synth_ncounts = [50] * 11
+    hm_dj, _, fm_dj = _split_hist_forecast_months(q_dj, synth_nov, synth_ncounts)
+    assert fm_dj == ["Dec", "Jan"], fm_dj
+    assert hm_dj[-1] == "Nov" and "Dec" not in hm_dj
+    assert len(hm_dj) == 4 and hm_dj[0] == "Aug"
+
+    chart_dj = local_answer(frame, q_dj)
+    assert isinstance(chart_dj, ChartResponse), chart_dj
+    assert "Peringatan proyeksi" in chart_dj.summary
+    assert chart_dj.figure is not None
+    assert "Jan" in chart_dj.summary
+    ax_dj = chart_dj.figure.axes[0]
+    assert ax_dj.get_xlabel() == "Month"
+    xt_dj = [t.get_text() for t in ax_dj.get_xticklabels()]
+    assert len(xt_dj) <= 7, xt_dj
+    assert "Jan" in xt_dj and "Dec" in xt_dj
+    footer_dj = [t.get_text() for t in ax_dj.texts]
+    assert f"Tahun {cy}" in footer_dj, footer_dj
+    assert str(cy + 1) in footer_dj, footer_dj
+    print("OK predictive chart Desember Januari (monthly, cross-year)")
 
     print("smoke_forecast: all passed")
 

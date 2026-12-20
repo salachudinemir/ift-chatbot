@@ -132,8 +132,12 @@ def parse_month_range(question: str) -> list[str] | None:
         if canonical and canonical not in months_found:
             months_found.append(canonical)
     if len(months_found) >= 2:
-        ordered = sorted(months_found, key=lambda m: MONTH_INDEX[m])
-        return _months_between(ordered[0], ordered[-1])
+        first_i = MONTH_INDEX[months_found[0]]
+        last_i = MONTH_INDEX[months_found[-1]]
+        # Discrete cross-year tokens (e.g. Desember Januari) — not Jan–Dec fill.
+        if last_i < first_i:
+            return list(months_found)
+        return _months_between(months_found[0], months_found[-1])
     if len(months_found) == 1:
         return [months_found[0]]
     single_num = _MONTH_NUM_SINGLE_RE.search(question)

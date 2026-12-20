@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, replace
+from datetime import date
 from typing import Literal
 
 import numpy as np
@@ -164,6 +165,51 @@ def forecast_grain(question: str) -> Grain:
     return "week"
 
 
+def _discrete_cross_year_months(months: list[str]) -> bool:
+    if len(months) < 2:
+        return False
+    return MONTH_INDEX[months[-1]] < MONTH_INDEX[months[0]]
+
+
+def _future_months_in_explicit(
+    explicit: list[str], last_hist_month: str
+) -> list[str]:
+    """Months in *explicit* that are forecast targets (includes cross-year tail)."""
+    last_i = MONTH_INDEX[last_hist_month]
+    if not _discrete_cross_year_months(explicit):
+        return [m for m in explicit if MONTH_INDEX[m] > last_i]
+    first_i = MONTH_INDEX[explicit[0]]
+    if last_i < first_i:
+        out: list[str] = []
+        for month in explicit:
+            mi = MONTH_INDEX[month]
+            if mi > last_i:
+                if month not in out:
+                    out.append(month)
+            elif out and month not in out:
+                out.append(month)
+        return out
+    return [m for m in explicit if MONTH_INDEX[m] < first_i]
+
+
+def _month_years_for_chart(
+    hist_months: list[str],
+    fc_months: list[str],
+    base_year: int,
+) -> tuple[list[int], list[int]]:
+    hist_years = [base_year] * len(hist_months)
+    fc_years: list[int] = []
+    cursor_year = base_year
+    prev_i = MONTH_INDEX[hist_months[-1]] if hist_months else None
+    for month in fc_months:
+        mi = MONTH_INDEX[month]
+        if prev_i is not None and mi <= prev_i:
+            cursor_year += 1
+        fc_years.append(cursor_year)
+        prev_i = mi
+    return hist_years, fc_years
+
+
 def parse_forecast_horizon_monthly(
     question: str,
     *,
@@ -173,8 +219,7 @@ def parse_forecast_horizon_monthly(
     explicit = parse_month_range(question)
     if explicit:
         if last_hist_month:
-            last_i = MONTH_INDEX[last_hist_month]
-            future_only = [m for m in explicit if MONTH_INDEX[m] > last_i]
+            future_only = _future_months_in_explicit(explicit, last_hist_month)
             if future_only:
                 return future_only
         return explicit
@@ -601,6 +646,20 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
     fc_points = [round(p) for p in result.points]
 
     span = f"{hist_labels[0]} - {fc_labels[-1]}" if hist_labels else fc_labels[-1]
+    base_year = next(
+        (int(f["value"]) for f in base_filters if f.get("column") == "Year"),
+        date.today().year,
+    )
+    plot_kw: dict = {
+        "xlabel": "Month" if grain == "month" else "Week",
+    }
+    if grain == "month":
+        hist_years, fc_years = _month_years_for_chart(
+            hist_months, list(forecast_months), base_year
+        )
+        plot_kw["hist_years"] = hist_years
+        plot_kw["fc_years"] = fc_years
+        plot_kw["base_year"] = base_year
     fig = plot_ticket_forecast(
         hist_labels,
         hist_counts,
@@ -610,6 +669,7 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
         result.ci80_hi,
         span,
         _chart_caption(base_filters),
+        **plot_kw,
     )
     extra = (
         f"Forecast {', '.join(fc_labels)}: "
@@ -642,7 +702,7 @@ def _split_hist_forecast_months(
     last_i = MONTH_INDEX[last_hist_month]
     by_month = dict(zip(months, counts))
 
-    future_only = [m for m in explicit if MONTH_INDEX[m] > last_i]
+    future_only = _future_months_in_explicit(explicit, last_hist_month)
     if not future_only:
         lo_i, hi_i = MONTH_INDEX[explicit[0]], MONTH_INDEX[explicit[-1]]
         hist_months = [
@@ -652,7 +712,10 @@ def _split_hist_forecast_months(
         return hist_months, hist_counts, []
 
     first_fc_i = MONTH_INDEX[future_only[0]]
-    hist_end_i = min(first_fc_i - 1, last_i)
+    if first_fc_i <= last_i:
+        hist_end_i = last_i
+    else:
+        hist_end_i = min(first_fc_i - 1, last_i)
     if hist_end_i < MONTH_INDEX[months[0]]:
         return months, counts, future_only
 

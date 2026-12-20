@@ -399,6 +399,49 @@ def _chart_summary(title: str, base_filters: list[dict], extra: str) -> str:
     return " ".join(lines)
 
 
+def _plot_year_footers(
+    ax,
+    n_hist: int,
+    *,
+    fc_years: list[int] | None,
+    base_year: int | None,
+) -> None:
+    if base_year is None or not fc_years or not any(y > base_year for y in fc_years):
+        return
+    if n_hist > 0:
+        ax.text(
+            (n_hist - 1) / 2.0,
+            -0.14,
+            f"Tahun {base_year}",
+            ha="center",
+            va="top",
+            transform=ax.get_xaxis_transform(),
+            fontsize=9,
+            style="italic",
+        )
+    i = 0
+    while i < len(fc_years):
+        year = fc_years[i]
+        if year <= base_year:
+            i += 1
+            continue
+        j = i
+        while j < len(fc_years) and fc_years[j] == year:
+            j += 1
+        cx = n_hist + (i + j - 1) / 2.0
+        ax.text(
+            cx,
+            -0.14,
+            str(year),
+            ha="center",
+            va="top",
+            transform=ax.get_xaxis_transform(),
+            fontsize=9,
+            style="italic",
+        )
+        i = j
+
+
 def plot_ticket_forecast(
     hist_labels: list[str],
     hist_counts: list[int],
@@ -408,6 +451,11 @@ def plot_ticket_forecast(
     ci80_hi: tuple[float, ...],
     span: str,
     caption: str,
+    *,
+    xlabel: str = "Week",
+    hist_years: list[int] | None = None,
+    fc_years: list[int] | None = None,
+    base_year: int | None = None,
 ) -> Figure:
     """Historical bars/lines solid; forecast line dashed with optional 80% band."""
     all_labels = hist_labels + fc_labels
@@ -455,11 +503,18 @@ def plot_ticket_forecast(
     ax.set_xticks(range(len(all_labels)))
     ax.set_xticklabels(all_labels, rotation=45 if len(all_labels) > 8 else 0)
     ax.set_title(f"Ticket Trend Prediction {span}")
-    ax.set_xlabel("Week")
+    ax.set_xlabel(xlabel)
     ax.set_ylabel("Total Ticket")
     ax.legend(loc="lower right", fontsize=8, bbox_to_anchor=(1.0, 1.01), frameon=True)
+    _plot_year_footers(
+        ax,
+        len(hist_labels),
+        fc_years=fc_years,
+        base_year=base_year,
+    )
     fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
-    fig.tight_layout(rect=[0, 0.04, 1, 1])
+    bottom = 0.08 if hist_years and fc_years and base_year else 0.04
+    fig.tight_layout(rect=[0, bottom, 1, 1])
     return fig
 
 
