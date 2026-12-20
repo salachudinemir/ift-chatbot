@@ -25,8 +25,9 @@ src/schema.py       → Column and aggregation whitelist
 src/query.py        → Filter / group / aggregate runner (no eval)
 src/year_scope.py   → Default Year=current calendar year when omitted
 src/engine.py       → Pattern-based NL → query spec → formatted reply
-src/charts.py       → Week/month ticket/compliance matplotlib charts
+src/charts.py       → Week/month ticket/compliance matplotlib charts; ticket **forecast** overlay (FR-P05)
 src/chart_period.py → Week & month range parsing for charts
+src/forecast.py     → Ticket count forecast engine, text format (`format_forecast_text`, `format_backtest_narrative_id`)
 src/chart_response.py → ChartResponse(summary, figure) for UI
 src/router.py       → Local first; optional OpenAI tool-calling fallback
 ```
@@ -180,7 +181,7 @@ Module `src/forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A (weekly
 | `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
 | `docs/USER_GUIDE_DEVELOPER.md` | Admins / developers | Install, env, engine modules (`mttr_sa_nsa.py`, `chart_period.py`), smoke test—points to USER_GUIDE_NOC for commands |
 | SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
-| SRS Appendix B | QA / product | Proposed predictive commands mapped to FR-P01–P06 |
+| SRS Appendix B | QA / product | Predictive acceptance commands mapped to FR-P01–P07 |
 | `docs/PREDICTIVE_ANALYTICS.md` | Product + engineering | Predictive v2 scope, method, disclaimer, phases |
 | PRD §4.3.1 / USER_GUIDE_DEVELOPER | Product + engineering | Default calendar year and chart capabilities (source of truth) |
 
@@ -202,11 +203,11 @@ Module `src/forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A (weekly
 | query.py | FR-Q01–Q05 |
 | year_scope.py | FR-E15, FR-R07 |
 | engine.py | FR-E01–E23 (incl. E10–E14 compliance), chart dispatch to `charts.py` |
-| charts.py | FR-E17–E21, FR-E24–E28 |
+| charts.py | FR-E17–E21, FR-E24–E28, FR-P05 |
 | link_avail.py | FR-E24–E25, FR-E28 |
 | mttr_sa_nsa.py | FR-E27, FR-E29 |
 | chart_response.py | FR-E20 |
-| forecast.py | FR-P02–P06 (ticket weekly + monthly) |
+| forecast.py | FR-P02–P04, FR-P06–P07 (engine + text); chart path via `try_ticket_forecast_chart` + FR-P05 |
 | engine.py (forecast dispatch) | FR-P01 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
@@ -255,10 +256,10 @@ User docs: `docs/USER_GUIDE_NOC.md` (§ Contoh perintah resmi), `docs/QUICK_REFE
 
 | # | Example command | Primary FR | Acceptance |
 |---|-----------------|------------|------------|
-| P1 | `Prediksi jumlah tiket W51-W52` | FR-P01, FR-P02, FR-P03, FR-P04, FR-P06 | **Implemented** — smoke_forecast |
-| P2 | `Forecast tiket 4 minggu ke depan untuk Famika Mandau dan Sentratel` | FR-P01, FR-P02, FR-P03, FR-P04, FR-E16 | **Partial** (vendor filter; no per-vendor breakdown) |
+| P1 | `Prediksi jumlah tiket W51-W52` | FR-P01, FR-P02, FR-P03, FR-P04, FR-P06, FR-P07 | **Implemented** — smoke_forecast (80/95% CI, skor backtest, **Arti skor backtest**) |
+| P2 | `Forecast tiket 4 minggu ke depan untuk Famika Mandau dan Sentratel` | FR-P01, FR-P02, FR-P03, FR-P04, FR-P07, FR-E16 | **Partial** (vendor filter; no per-vendor breakdown) |
 | P3 | `Grafik prediksi trend tiket W48 sampai W52` | FR-P01, FR-P05, FR-P02 | **Implemented** — smoke_forecast |
-| P3b | `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov` | FR-P01, FR-P02, FR-P05 | **Implemented** — smoke_forecast (monthly grain) |
+| P3b | `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov` | FR-P01, FR-P02, FR-P05, FR-P07 (teks) | **Implemented** — smoke_forecast (monthly grain) |
 | P4 | `Forecast MTTR compliance minggu depan` | FR-P01, FR-P02, FR-P04 | Compliance % forecast uses FR-E10 definition on historical weeks; disclaimer; no LLM-invented % |
 | P5 | `Prediksi kepatuhan MTTR W50 tahun 2026` | FR-P03, FR-P02, FR-P04 | Explicit year 2026 only; horizon relative to last week with data in 2026 |
 | P6 | `Prediksi jumlah tiket minggu depan` (workbook &lt; 12 weeks in scope) | FR-P03 | Clear insufficient-history message; **no** fabricated forecast values |

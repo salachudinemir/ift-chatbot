@@ -147,10 +147,12 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **Intent routing:** Keywords + horizon patterns in `engine.py`; if matched, call `forecast` then format; return `None` only when not predictive.
 
-**Charts:** Reuse `charts.py` styling; dashed `points`; historical bars unchanged; **90%** band with `↓`/`↑` numeric bound labels (`_annotate_forecast_ci_bounds`). Text uses 80%/95% CI plus holdout backtest metrics—see §4.4 (CI width ≠ model score; backtest RMSE/MAPE ≠ choosing 90% on chart).
+**Text formatting:** `format_forecast_text` — disclaimer, per-period `[80%: …, 95%: …]`, optional `Skor backtest (N periode…)` line (RMSE, MAE, MSE, MAPE), then `format_backtest_narrative_id` → blok **Arti skor backtest** (MAPE bands, MAE/RMSE notes, **Kesimpulan**, **Pegangan operasional**). Charts do **not** include backtest narrative (text-only).
 
-**Testing:** Golden tests on synthetic weekly series (trend up, flat, sparse zeros); assert disclaimer present; assert numbers match module output for LLM-off path.
+**Charts:** `plot_ticket_forecast` in `charts.py` — dashed forecast line; historical bars solid; **90%** band (`ci90_lo`/`ci90_hi` from `ForecastResult`) with `↓`/`↑` numeric bound labels via `_annotate_forecast_ci_bounds`. Text path uses 80%/95% CI only—see §4.4 (CI width ≠ model score; backtest RMSE/MAPE ≠ choosing 90% on chart).
 
-**SRS:** [FR-P01–FR-P06](SRS.md#35-predictive-analytics-proposed-forecast-engine) — **Phase A implemented** (ticket count); Phase B–C proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance-proposed).
+**Testing:** `scripts/smoke_forecast.py` — synthetic `format_backtest_narrative_id` / full text ordering; with `Master_Tracker_Analysis.xlsx`, local answers, chart CI labels, monthly grain.
+
+**SRS:** [FR-P01–FR-P07](SRS.md#35-predictive-analytics-proposed-forecast-engine) — **Phase A implemented** (ticket count); Phase B–C proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance-proposed).
 
 **References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition.

@@ -30,13 +30,13 @@ Proyeksi **jumlah tiket** per **minggu** atau per **bulan** (bukan angka faktual
 
 Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase B–C. Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
-| Perintah (salin ke chat) | Keluaran | Disclaimer + CI |
-|--------------------------|----------|-----------------|
-| `Prediksi jumlah tiket W51-W52` | Teks: proyeksi per minggu + metode | Ya — blok peringatan + `[80%: …, 95%: …]` tiap minggu |
-| `Forecast tiket 2 minggu ke depan` | Teks: dua minggu setelah minggu terakhir berdata di scope tahun | Sama |
+| Perintah (salin ke chat) | Keluaran | Disclaimer + CI / backtest |
+|--------------------------|----------|------------------------------|
+| `Prediksi jumlah tiket W51-W52` | Teks: proyeksi per minggu + metode | Ya — peringatan + `[80%: …, 95%: …]`; baris **Skor backtest** (RMSE/MAE/MSE/MAPE); narasi **Arti skor backtest** |
+| `Forecast tiket 2 minggu ke depan` | Teks: dua minggu setelah minggu terakhir berdata di scope tahun | Sama (CI 80%/95% + skor + narasi; bukan di grafik) |
 | `Grafik prediksi tiket W51-W52` | Grafik: riwayat solid + garis proyeksi putus-putus + pita **90%** dengan **label angka** pada batas bawah/atas pita (`↓` / `↑`) tiap periode forecast | Ya — di ringkasan grafik; teks chat untuk pertanyaan sama memakai CI **80% / 95%** + skor backtest (lihat [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)) |
-| `Prediksi jumlah tiket bulan Desember` | Teks: proyeksi **Dec** (sumbu bulan) + metode trend / seasonal | Ya |
-| `Grafik prediksi tiket Jul-Nov` | Grafik bulanan: riwayat + Nov (atau bulan future dalam rentang) putus-putus | Ya — di ringkasan grafik |
+| `Prediksi jumlah tiket bulan Desember` | Teks: proyeksi **Dec** (sumbu bulan) + metode trend / seasonal | Ya — CI 80%/95% per bulan + skor backtest + **Arti skor backtest** (unit **bulan** di narasi) |
+| `Grafik prediksi tiket Jul-Nov` | Grafik bulanan: riwayat + Nov (atau bulan future dalam rentang) putus-putus + pita **90%** + label `↓`/`↑` | Ya — di ringkasan grafik; gunakan perintah teks terpisah untuk skor backtest |
 
 ```
 Prediksi jumlah tiket W51-W52

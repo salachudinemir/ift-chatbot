@@ -102,6 +102,7 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 | **Link availability trend** | `grafik trend link availability` + week or month range + **Java** or **Non Java** | **Week** or **Month** axis (FR-E31). Month: `Link Availability … Jul - Nov`, X = `Jul` … `Nov`; caption may note underlying week span (`data minggu Wn - Wm`). Green bars with **2-decimal `%` labels** on each bar (FR-E26), references **≥99.7%** / **≥99.5%**. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
 | **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | **Week** or **Month** axis; month → title `MTTR SA & NSA Jul - Nov`, X = bulan. Means on rows with value **&gt; 0** only (no `NSA_SA`). **Grouped** side-by-side bars for SA & NSA (not stacked); `h:mm`, references **4:00** / **8:00**. Multi-period chart **summary** = arithmetic mean of bar values—see [USER_GUIDE_NOC § MTTR rules](USER_GUIDE_NOC.md#mttr-durasi--aturan-angka-teks--grafik). |
 | **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. Bar label for the same week/month + filters **matches** text. See [USER_GUIDE_NOC § MTTR SA/NSA](USER_GUIDE_NOC.md#rata-rata-durasi-mttr-sa--nsa-jam). |
+| **Ticket forecast (Phase A)** | `Prediksi jumlah tiket …` / `Grafik prediksi tiket …` (+ week or month horizon) | **Text:** `src/forecast.py` → `format_forecast_text` (80%/95% CI, holdout RMSE/MAE/MSE/MAPE) + `format_backtest_narrative_id` (**Arti skor backtest**). **Chart:** `try_ticket_forecast_chart` → `plot_ticket_forecast` with **90%** band and `_annotate_forecast_ci_bounds` (`↓`/`↑` labels)—no backtest block on the figure. SRS **FR-P02**, **FR-P05**, **FR-P07**. User-facing: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a), [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur). |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
@@ -212,13 +213,16 @@ User-facing behavior (deck codes D1/H2/I1, text vs bar): **[USER_GUIDE_NOC.md §
 | Week vs month axis for charts | `src/chart_period.py` → `ChartPeriod`; explicit week range wins; month range → one bucket per `Month` |
 | Month-range **text** (full Jul–Nov aggregate, not first month only) | `src/engine.py` → `_filters` + `Month` op `in`; compliance/count/MTTR text share month parser (SRS **FR-E30**) |
 
-**Smoke test** (requires local `Master_Tracker_Analysis.xlsx`):
+**Smoke tests** (require local `Master_Tracker_Analysis.xlsx` when integration cases run):
 
 ```powershell
 python scripts/smoke_charts.py
+python scripts/smoke_forecast.py
 ```
 
-Asserts: W43 / November / vendor W43 MTTR NSA **text** equals matching **bar labels**; Jul–Nov compliance text aggregates full month range (**C4**-style); MTTR SA & NSA charts are **grouped** (bar bottom at 0); link availability bar labels end with `%`.
+`smoke_charts.py` asserts: W43 / November / vendor W43 MTTR NSA **text** equals matching **bar labels**; Jul–Nov compliance text aggregates full month range (**C4**-style); MTTR SA & NSA charts are **grouped** (bar bottom at 0); link availability bar labels end with `%`.
+
+`smoke_forecast.py` asserts (synthetic + workbook): disclaimer; **Arti skor backtest** content and order after **Skor backtest**; forecast chart **90%** band `↓`/`↑` labels; monthly grain narrative uses **bulan**.
 
 **Manual check (conceptual):**
 
