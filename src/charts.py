@@ -434,6 +434,15 @@ def plot_ticket_forecast(
                 alpha=0.2,
                 label="Pita 80%",
             )
+        for xi, value in zip(x_fc, fc_points):
+            ax.text(
+                xi,
+                value,
+                str(int(value)),
+                ha="center",
+                va="bottom",
+                fontsize=8,
+            )
     ax.set_xticks(range(len(all_labels)))
     ax.set_xticklabels(all_labels, rotation=45 if len(all_labels) > 8 else 0)
     ax.set_title(f"Prediksi Ticket Trend {span}")

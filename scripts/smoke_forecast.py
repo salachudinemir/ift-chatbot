@@ -14,6 +14,7 @@ from src.chart_response import ChartResponse
 from src.engine import answer as local_answer
 from src.forecast import (
     DISCLAIMER_ID,
+    _split_hist_forecast_weeks,
     build_weekly_count_series,
     forecast_tickets,
     format_forecast_text,
@@ -57,6 +58,21 @@ def main() -> None:
     assert "Peringatan proyeksi" in text2
     assert text2.count("tiket [") >= 2 or "- W" in text2
     print(f"OK 2-week horizon forecast")
+
+    synth_weeks = [f"W{i:02d}" for i in range(1, 51)]
+    synth_counts = [10] * 50
+    hw, _, fw = _split_hist_forecast_weeks(
+        "Grafik prediksi tiket W51-W52", synth_weeks, synth_counts
+    )
+    assert fw == ["W51", "W52"], fw
+    assert hw[-1] == "W50" and "W51" not in hw
+    assert len(hw) == 8 and hw[0] == "W43"
+
+    hw2, _, fw2 = _split_hist_forecast_weeks(
+        "Grafik prediksi trend tiket W48 sampai W52", synth_weeks, synth_counts
+    )
+    assert fw2 == ["W51", "W52"], fw2
+    assert hw2[-1] == "W50" and int(hw2[0][1:]) >= 43
 
     chart_q = "Grafik prediksi trend tiket W48 sampai W52"
     chart = local_answer(frame, chart_q)

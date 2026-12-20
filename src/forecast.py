@@ -412,27 +412,39 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
     return ChartResponse(summary=summary, figure=fig)
 
 
+_CHART_HIST_TAIL_WEEKS = 8
+
+
 def _split_hist_forecast_weeks(
     question: str,
     weeks: list[str],
     counts: list[int],
 ) -> tuple[list[str], list[int], list[str]]:
-    """Chart range W48-W52: solid history through last week <= min(range), forecast rest."""
+    """Explicit chart week range: tail of history before first forecast + future weeks in range."""
     explicit = parse_week_range(question)
     if not explicit or len(explicit) < 2:
         return weeks, counts, []
-    lo, hi = int(explicit[0][1:]), int(explicit[-1][1:])
-    if hi <= lo:
-        return weeks, counts, []
-    last_data_week = int(weeks[-1][1:])
-    pivot = lo
+
+    last_hist_week = weeks[-1]
+    last_n = int(last_hist_week[1:])
     by_week = dict(zip(weeks, counts))
-    hist_weeks = [w for w in weeks if int(w[1:]) <= pivot]
+
+    future_only = [w for w in explicit if int(w[1:]) > last_n]
+    if not future_only:
+        lo, hi = int(explicit[0][1:]), int(explicit[-1][1:])
+        hist_weeks = [w for w in weeks if lo <= int(w[1:]) <= min(hi, last_n)]
+        hist_counts = [by_week[w] for w in hist_weeks]
+        return hist_weeks, hist_counts, []
+
+    first_fc_n = int(future_only[0][1:])
+    hist_end_n = min(first_fc_n - 1, last_n)
+    if hist_end_n < int(weeks[0][1:]):
+        return weeks, counts, future_only
+
+    hist_start_n = max(int(weeks[0][1:]), hist_end_n - _CHART_HIST_TAIL_WEEKS + 1)
+    hist_weeks = [w for w in weeks if hist_start_n <= int(w[1:]) <= hist_end_n]
     hist_counts = [by_week[w] for w in hist_weeks]
-    fc_weeks = [f"W{i:02d}" for i in range(max(pivot, last_data_week) + 1, hi + 1)]
-    if not fc_weeks:
-        fc_weeks = [f"W{i:02d}" for i in range(pivot + 1, hi + 1)]
-    return hist_weeks, hist_counts, fc_weeks
+    return hist_weeks, hist_counts, future_only
 
 
 def _ols_trend(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
