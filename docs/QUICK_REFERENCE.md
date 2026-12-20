@@ -2,7 +2,7 @@
 
 Cetak atau simpan satu halaman ini di meja kerja.
 
-**Daftar resmi lengkap:** [PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi) (sumber kanonik; blok di bawah harus sama persis).
+**Daftar resmi lengkap:** [USER_GUIDE_NOC.md § Contoh perintah resmi](USER_GUIDE_NOC.md#contoh-perintah-resmi) (sumber kanonik; blok di bawah harus sama persis).
 
 ---
 
@@ -14,7 +14,7 @@ Cetak atau simpan satu halaman ini di meja kerja.
 
 Jawaban menampilkan **`Tahun yyyy`**.
 
-**Minggu & bulan:** `W49` = minggu; `November` / `Nov` / `bulan 11` = bulan (kolom `Month`). Rentang: `W36–W49` atau `Jul - Nov`. Tabel lengkap fitur + grafik: [PANDUAN § Minggu dan bulan](PANDUAN_PENGGUNA.md#minggu-dan-bulan-kolom-week--month).
+**Minggu & bulan:** `W49` = minggu; `November` / `Nov` / `bulan 11` = bulan (kolom `Month`). Rentang: `W36–W49` atau `Jul - Nov`. Tabel lengkap fitur + grafik: [USER_GUIDE_NOC § Minggu dan bulan](USER_GUIDE_NOC.md#minggu-dan-bulan-kolom-week--month).
 
 ---
 
@@ -54,9 +54,9 @@ Forecast tiket 2 minggu ke depan
 Grafik prediksi tiket W51-W52
 ```
 
-**Prediktif (fase A):** ketiga baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95%. Detail: [PANDUAN § Fitur prediktif](PANDUAN_PENGGUNA.md#fitur-prediktif--tersedia-fase-a).
+**Prediktif (fase A):** ketiga baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95%. Detail: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a).
 
-**Setara bulan:** [PANDUAN § Setara bulan](PANDUAN_PENGGUNA.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
+**Setara bulan:** [USER_GUIDE_NOC § Setara bulan](USER_GUIDE_NOC.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 
 | # | Kelompok |
 |---|----------|
@@ -80,7 +80,7 @@ Grafik prediksi tiket W51-W52
 | MTTR SA / NSA | `Grafik MTTR SA W40–W49 …` | `Grafik MTTR SA & NSA Jul - Nov …` (sumbu minggu + `Bulan …, minggu W…`) |
 | **Prediksi tiket (fase A)** | `Prediksi jumlah tiket W51-W52` (teks) | `Grafik prediksi tiket W51-W52` (riwayat + proyeksi) |
 
-Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [PANDUAN § Grafik di chat](PANDUAN_PENGGUNA.md#grafik-di-chat).
+Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [USER_GUIDE_NOC § Grafik di chat](USER_GUIDE_NOC.md#grafik-di-chat).
 
 ---
 
@@ -97,9 +97,9 @@ Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [PANDUAN § Grafik di 
 | **MTTR SA** | `MTTR_SA` | **4:00** |
 | **MTTR NSA** | `MTTR_NSA` | **8:00** |
 
-Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N** pembagian. **Teks = label batang** untuk minggu/bulan + filter yang sama. Ringkasan grafik multi-minggu = **rata-rata aritmetik batang**, bukan satu pertanyaan teks rentang. Contoh teks & grafik (perintah resmi #17–19 + `berapa MTTR … W43`): [PANDUAN § Contoh perintah dan jawaban (MTTR SA/NSA)](PANDUAN_PENGGUNA.md#contoh-perintah-dan-jawaban-mttr-sa-nsa) — mis. **D1** global W43 → `5:05 (dari 330 tiket)` vs **H2** vendor W43 → `5:10 (313 tiket)`; **bukan** filter `NSA_SA=NSA`.
+Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N** pembagian. **Teks = label batang** untuk minggu/bulan + filter yang sama. Ringkasan grafik multi-minggu = **rata-rata aritmetik batang**, bukan satu pertanyaan teks rentang. Contoh teks & grafik (perintah resmi #17–19 + `berapa MTTR … W43`): [USER_GUIDE_NOC § Contoh perintah dan jawaban (MTTR SA/NSA)](USER_GUIDE_NOC.md#contoh-perintah-dan-jawaban-mttr-sa-nsa) — mis. **D1** global W43 → `5:05 (dari 330 tiket)` vs **H2** vendor W43 → `5:10 (313 tiket)`; **bukan** filter `NSA_SA=NSA`.
 
-**Kode slide demo (A–J):** [PANDUAN § Kode demo deck](PANDUAN_PENGGUNA.md#kode-demo-deck-pelatihan--screenshot) · deck `Chatbot_Demo_Perintah_Resmi.pptx`.
+**Kode slide demo (A–J):** [USER_GUIDE_NOC § Kode demo deck](USER_GUIDE_NOC.md#kode-demo-deck-pelatihan--screenshot) · deck `Chatbot_Demo_Perintah_Resmi.pptx`.
 
 ---
 
@@ -109,6 +109,6 @@ Rata-rata = mean hanya baris dengan nilai kolom **&gt; 0**; `dari N tiket` = **N
 
 ---
 
-**Link availability:** Java ≥99,7% · Non Java ≥99,5% · label batang `99,67%` · denominator MFD jika `IFT_MFD_Inventory.xlsx` ada ([PANDUAN § Link availability](PANDUAN_PENGGUNA.md#link-availability--acuan-label-dan-denominator)).
+**Link availability:** Java ≥99,7% · Non Java ≥99,5% · label batang `99,67%` · denominator MFD jika `IFT_MFD_Inventory.xlsx` ada ([USER_GUIDE_NOC § Link availability](USER_GUIDE_NOC.md#link-availability--acuan-label-dan-denominator)).
 
-Panduan lengkap: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) · Detail teknis (admin): [USER_GUIDE.md](USER_GUIDE.md) · SRS: [SRS.md](SRS.md)
+Panduan lengkap: [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) · Detail teknis (admin): [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) · SRS: [SRS.md](SRS.md)

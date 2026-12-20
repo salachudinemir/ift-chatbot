@@ -1,9 +1,11 @@
-# Panduan Pengguna
+> **Bookmark redirect:** Dokumen ini sebelumnya bernama `PANDUAN_PENGGUNA.md`.
+
+# Panduan Pengguna (NOC)
 # Asisten Chat RAIAGRID (Tiket Gangguan Fiber)
 
 Panduan ini untuk **semua pengguna**: operator NOC, vendor, analyst, dan manajemen. Tidak perlu tahu pemrograman.
 
-**Peran dokumen ini:** **satu sumber kebenaran** untuk cara pakai chat, aturan angka, daftar perintah resmi (salin-tempel), dan contoh jawaban demo. [USER_GUIDE.md](USER_GUIDE.md) hanya instalasi/engine untuk admin; **tidak** menduplikasi daftar perintah panjang di sini. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mencerminkan blok perintah resmi untuk cetak satu halaman.
+**Peran dokumen ini:** **satu sumber kebenaran** untuk cara pakai chat, aturan angka, daftar perintah resmi (salin-tempel), dan contoh jawaban demo. [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) hanya instalasi/engine untuk admin; **tidak** menduplikasi daftar perintah panjang di sini. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mencerminkan blok perintah resmi untuk cetak satu halaman.
 
 ## Apa chatbot ini?
 
@@ -87,7 +89,7 @@ Grafik berbasis minggu **selalu** menyebut rentang minggu di judul/ringkasan (`W
 
 ## Contoh perintah resmi
 
-**Daftar kanonik** untuk uji, pelatihan, dan demo. Setiap fitur chat baru harus ditambahkan di sini dulu; [QUICK_REFERENCE.md](QUICK_REFERENCE.md) menyalin blok yang sama; [USER_GUIDE.md](USER_GUIDE.md) dan SRS mengacu ke bagian ini (bukan duplikat terpisah).
+**Daftar kanonik** untuk uji, pelatihan, dan demo. Setiap fitur chat baru harus ditambahkan di sini dulu; [QUICK_REFERENCE.md](QUICK_REFERENCE.md) menyalin blok yang sama; [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) dan SRS mengacu ke bagian ini (bukan duplikat terpisah).
 
 Salin-tempel ke kotak chat (20 perintah):
 
@@ -456,5 +458,5 @@ Baris kosong di data tidak ditampilkan. Jika tidak ditemukan: `Tiket … tidak a
 
 ## Butuh detail teknis?
 
-Untuk instalasi, variabel lingkungan, dan penjelasan engine: [USER_GUIDE.md](USER_GUIDE.md) (lebih teknis).  
+Untuk instalasi, variabel lingkungan, dan penjelasan engine: [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) (lebih teknis).  
 Lembar contoh cepat: [QUICK_REFERENCE.md](QUICK_REFERENCE.md).

@@ -135,7 +135,7 @@ Implementation: `load.py` → `CANONICAL_VENDORS`, `_normalize_vendor`.
 | **MTTR SA** | `MTTR_SA` | `MTTR_SA_Hours` | **4:00** | Mean over tickets in scope (Week/Year/Vendor/…) **with `MTTR_SA_Hours` > 0**; reply/charts show that count |
 | **MTTR NSA** | `MTTR_NSA` | `MTTR_Hours` | **8:00** | Same for **`MTTR_Hours` > 0**; **do not** add `NSA_SA=NSA` when the user says “MTTR NSA” |
 
-Phrases like “berapa MTTR NSA di W43?” map to mean `MTTR_Hours`, not `MTTR_Hours` with `NSA_SA` inferred from the word “NSA”. **Single code path for text and chart bar values:** `mean_mttr_duration_hours` → `format_mttr_duration_text` (text) / `mttr_mean_chart_label` (bars); see [PANDUAN § MTTR durasi](PANDUAN_PENGGUNA.md#mttr-durasi--aturan-angka-teks--grafik).
+Phrases like “berapa MTTR NSA di W43?” map to mean `MTTR_Hours`, not `MTTR_Hours` with `NSA_SA` inferred from the word “NSA”. **Single code path for text and chart bar values:** `mean_mttr_duration_hours` → `format_mttr_duration_text` (text) / `mttr_mean_chart_label` (bars); see [USER_GUIDE_NOC § MTTR durasi](USER_GUIDE_NOC.md#mttr-durasi--aturan-angka-teks--grafik).
 
 User-facing labels: **MTTR SA** / **MTTR NSA**; avoid `NSA_SA=…` in duration answers unless the user explicitly filters ticket class. Multi-period chart captions use **arithmetic mean of per-period bars**, not one text query over the whole range.
 
@@ -170,7 +170,7 @@ Full dashboard spec (IFT week calendar, MFD inventory): [LINK_AVAILABILITY.md](L
 | `INC-\d{8}-\d+` | `CUST_TT_Number` |
 | `TT\d{4}-\d+` | `Vendor_TT_Number` |
 
-**Lookup behavior (SRS FR-E22):** no implicit `Year` filter; `select` limited to lookup + brief columns; max 3 rows. Chat labels map to columns: Title (`CUST_TT_Title`), CUST/Vendor TT numbers, Vendor, Month/Year, Zone, Region, Circle, Root Cause, Sub Cause (`Sub_Cause1`), Action Taken, Rectification Status, MTTR hours. See [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) for an example block.
+**Lookup behavior (SRS FR-E22):** no implicit `Year` filter; `select` limited to lookup + brief columns; max 3 rows. Chat labels map to columns: Title (`CUST_TT_Title`), CUST/Vendor TT numbers, Vendor, Month/Year, Zone, Region, Circle, Root Cause, Sub Cause (`Sub_Cause1`), Action Taken, Rectification Status, MTTR hours. See [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) for an example block.
 
 ## 7. `IFT_MFD_Inventory.xlsx` (MFD link inventory)
 

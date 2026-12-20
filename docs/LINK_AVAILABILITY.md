@@ -129,7 +129,7 @@ vendor) — expect ~99.85–99.9% average with MFD denominator on sample data.
 **Without MFD file:** the segment proxy denominator is smaller than full MFD
 inventory, so reported % can sit near **~99.6%** on the same window where MFD
 gives **~99.85%**—different denominator, not a calculation bug. User-facing
-explanation: [PANDUAN § Link availability](PANDUAN_PENGGUNA.md#link-availability--acuan-label-dan-denominator).
+explanation: [USER_GUIDE_NOC § Link availability](USER_GUIDE_NOC.md#link-availability--acuan-label-dan-denominator).
 
 ## 3. Cache / kosong “No segment/Circle data”
 

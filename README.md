@@ -8,19 +8,19 @@ Natural-language chat over **IFT master tracker** incident data (Excel today; Po
 
 | Doc | Untuk siapa | Isi |
 |-----|-------------|-----|
-| **[PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md)** | NOC, vendor, analyst, manajemen | Bahasa Indonesia; perintah resmi, MTTR teks/grafik, kode demo deck A–J |
-| **[QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md)** | Semua user | Satu halaman, salin blok perintah dari PANDUAN |
-| **[USER_GUIDE.md](docs/USER_GUIDE.md)** | Admin / developer | Install, `.env`, modul engine — **bukan** duplikat daftar perintah |
+| **[USER_GUIDE_NOC.md](docs/USER_GUIDE_NOC.md)** | NOC, vendor, analyst, manajemen | Bahasa Indonesia; perintah resmi, MTTR teks/grafik, kode demo deck A–J |
+| **[QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md)** | Semua user | Satu halaman, salin blok perintah dari USER_GUIDE_NOC |
+| **[USER_GUIDE_DEVELOPER.md](docs/USER_GUIDE_DEVELOPER.md)** | Admin / developer | Install, `.env`, modul engine — **bukan** duplikat daftar perintah |
 
-**Contoh perintah resmi:** [PANDUAN § Contoh perintah resmi](docs/PANDUAN_PENGGUNA.md#contoh-perintah-resmi) · traceability FR: [SRS Appendix A](docs/SRS.md#appendix-a--contoh-perintah-resmi-acceptance-examples).
+**Contoh perintah resmi:** [USER_GUIDE_NOC § Contoh perintah resmi](docs/USER_GUIDE_NOC.md#contoh-perintah-resmi) · traceability FR: [SRS Appendix A](docs/SRS.md#appendix-a--contoh-perintah-resmi-acceptance-examples).
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
-| [docs/PANDUAN_PENGGUNA.md](docs/PANDUAN_PENGGUNA.md) | **Panduan utama** untuk operator, vendor, analyst |
+| [docs/USER_GUIDE_NOC.md](docs/USER_GUIDE_NOC.md) | **Panduan utama** untuk operator, vendor, analyst |
 | [docs/QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md) | Referensi cepat satu halaman |
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Instalasi lokal, env vars, detail teknis engine |
+| [docs/USER_GUIDE_DEVELOPER.md](docs/USER_GUIDE_DEVELOPER.md) | Instalasi lokal, env vars, detail teknis engine |
 | [docs/PRD.md](docs/PRD.md) | Product requirements (text chat now, voice + DB future) |
 | [docs/SRS.md](docs/SRS.md) | Software requirements and module traceability |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Current design and future voice/data layers |

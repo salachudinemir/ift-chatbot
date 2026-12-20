@@ -175,13 +175,13 @@ Module `src/forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A (weekly
 
 | Document | Audience | Content |
 |----------|----------|---------|
-| `docs/PANDUAN_PENGGUNA.md` | All users (ID) | **Canonical** user doc (NOC/vendor/analyst/management): commands, MTTR text/chart rules, deck codes A–J, link availability; **Contoh perintah resmi** maintained here first—**not** duplicated in USER_GUIDE |
+| `docs/USER_GUIDE_NOC.md` | All users (ID) | **Canonical** user doc (NOC/vendor/analyst/management): commands, MTTR text/chart rules, deck codes A–J, link availability; **Contoh perintah resmi** maintained here first—**not** duplicated in USER_GUIDE_DEVELOPER |
 | `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
-| `docs/USER_GUIDE.md` | Admins / developers | Install, env, engine modules (`mttr_sa_nsa.py`, `chart_period.py`), smoke test—points to PANDUAN for commands |
+| `docs/USER_GUIDE_DEVELOPER.md` | Admins / developers | Install, env, engine modules (`mttr_sa_nsa.py`, `chart_period.py`), smoke test—points to USER_GUIDE_NOC for commands |
 | SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
 | SRS Appendix B | QA / product | Proposed predictive commands mapped to FR-P01–P06 |
 | `docs/PREDICTIVE_ANALYTICS.md` | Product + engineering | Predictive v2 scope, method, disclaimer, phases |
-| PRD §4.3.1 / USER_GUIDE | Product + engineering | Default calendar year and chart capabilities (source of truth) |
+| PRD §4.3.1 / USER_GUIDE_DEVELOPER | Product + engineering | Default calendar year and chart capabilities (source of truth) |
 
 ## 7. External interfaces
 
@@ -212,7 +212,7 @@ Module `src/forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A (weekly
 
 ## Appendix A — Contoh perintah resmi (acceptance examples)
 
-**Canonical copy-paste list (20 commands):** [PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi). Table below maps each line to FR IDs for QA. Unless a row names a year or is ticket lookup, **FR-E15** applies (current calendar year only, e.g. 2026).
+**Canonical copy-paste list (20 commands):** [USER_GUIDE_NOC.md § Contoh perintah resmi](USER_GUIDE_NOC.md#contoh-perintah-resmi). Table below maps each line to FR IDs for QA. Unless a row names a year or is ticket lookup, **FR-E15** applies (current calendar year only, e.g. 2026).
 
 | # | Example command | Primary FR |
 |---|-----------------|------------|
@@ -242,11 +242,11 @@ Module `src/forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A (weekly
 - Omitting year → **current calendar year** only (FR-E15, FR-R07).
 - **Famika Mandau** in one phrase → vendors **Famika** and **Mandau** (FR-E16).
 - Row 20 is **ticket lookup** by `CUST_TT_Number`; searches full loaded workbook.
-- Extra variants (e.g. link availability `tahun 2025`) are valid but not in the canonical 20; document new primary examples in PANDUAN first.
+- Extra variants (e.g. link availability `tahun 2025`) are valid but not in the canonical 20; document new primary examples in USER_GUIDE_NOC first.
 
-**Deck demo codes (training):** `docs/PANDUAN_PENGGUNA.md` § Kode demo deck maps **A–J** (B1, C4, D1–D4, H2, I1, …) to `Chatbot_Demo_Perintah_Resmi.pptx`; scope examples **D1** (global W43 NSA) vs **H2** (vendor W43 bar) may differ by filter—expected.
+**Deck demo codes (training):** `docs/USER_GUIDE_NOC.md` § Kode demo deck maps **A–J** (B1, C4, D1–D4, H2, I1, …) to `Chatbot_Demo_Perintah_Resmi.pptx`; scope examples **D1** (global W43 NSA) vs **H2** (vendor W43 bar) may differ by filter—expected.
 
-User docs: `docs/PANDUAN_PENGGUNA.md` (§ Contoh perintah resmi), `docs/QUICK_REFERENCE.md`, `docs/USER_GUIDE.md`.
+User docs: `docs/USER_GUIDE_NOC.md` (§ Contoh perintah resmi), `docs/QUICK_REFERENCE.md`, `docs/USER_GUIDE_DEVELOPER.md`.
 
 ## Appendix B — Contoh perintah prediktif (acceptance, proposed)
 

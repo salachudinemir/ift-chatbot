@@ -82,7 +82,7 @@ Compliance % = (count of tickets where SLA_Status = "Meet SLA") / (total tickets
 - **Scope** is defined by the user’s question (e.g. all data, a specific **Week** such as `W49`, **Year** such as `2026`, **Vendor**, **Month**).
 - The same **Week** label can appear in more than one **Year** (e.g. W49 in 2025 and W49 in 2026). If the user says `tahun 2026`, **Year must be applied** so counts are not merged across years.
 - Raw workbook values for SLA are **normalized on load** to `Meet SLA` or `Exceed SLA` where recognized (see `load.py`).
-- **Local phrases (no OpenAI required):** questions mentioning `compliance`, `kepatuhan`, `meet sla`, or `sla` + `persen` / `%` trigger `_compliance` in `engine.py` (two `run_query` counts). Week-range **compliance trend charts** use the same meet/total rule per Week (see USER_GUIDE chart examples).
+- **Local phrases (no OpenAI required):** questions mentioning `compliance`, `kepatuhan`, `meet sla`, or `sla` + `persen` / `%` trigger `_compliance` in `engine.py` (two `run_query` counts). Week-range **compliance trend charts** use the same meet/total rule per Week (see USER_GUIDE_DEVELOPER chart examples).
 - **Answer format:** scope is visible in the reply, e.g. `MTTR Compliance Week W49, Tahun 2026: 95.2% (296/311 tiket Meet SLA)`.
 
 ## 5. Future scope (roadmap)
@@ -135,5 +135,5 @@ Full product/technical proposal: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTIC
 
 - [SRS.md](SRS.md) — software requirements aligned to `src/`
 - [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics scope proposal (v2)
-- [USER_GUIDE.md](USER_GUIDE.md) — run and example questions
+- [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) — operator commands and examples · [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) — run and engine
 - [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — tracker columns

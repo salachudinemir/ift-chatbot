@@ -1,7 +1,9 @@
-# User Guide
+> **Bookmark redirect:** This document was formerly named `USER_GUIDE.md`.
+
+# User Guide (Developer)
 # IFT Incident Ticket Chatbot
 
-**Untuk semua pengguna (operator, vendor, analyst):** baca dulu **[PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md)** (Bahasa Indonesia, bahasa awam).  
+**Untuk semua pengguna (operator, vendor, analyst):** baca dulu **[USER_GUIDE_NOC.md](USER_GUIDE_NOC.md)** (Bahasa Indonesia, bahasa awam).  
 **Lembar cepat:** [QUICK_REFERENCE.md](QUICK_REFERENCE.md).
 
 Di bawah ini panduan **teknis** untuk menjalankan aplikasi, variabel lingkungan, dan detail engine (developer / admin).
@@ -57,7 +59,7 @@ The main caption states that metrics are computed from loaded data (not fabricat
 
 ## Contoh perintah resmi (canonical examples)
 
-**Single source of truth:** the full copy-paste list (20 commands), **month equivalents** (`Setara bulan`), category notes, and Indonesian explanations live only in **[PANDUAN_PENGGUNA.md § Contoh perintah resmi](PANDUAN_PENGGUNA.md#contoh-perintah-resmi)** and **[§ Minggu dan bulan](PANDUAN_PENGGUNA.md#minggu-dan-bulan-kolom-week--month)**. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mirrors the same block for one-page printing. Update **PANDUAN** first when adding or changing chat commands; then sync QUICK_REFERENCE and SRS Appendix A.
+**Single source of truth:** the full copy-paste list (20 commands), **month equivalents** (`Setara bulan`), category notes, and Indonesian explanations live only in **[USER_GUIDE_NOC.md § Contoh perintah resmi](USER_GUIDE_NOC.md#contoh-perintah-resmi)** and **[§ Minggu dan bulan](USER_GUIDE_NOC.md#minggu-dan-bulan-kolom-week--month)**. [QUICK_REFERENCE.md](QUICK_REFERENCE.md) mirrors the same block for one-page printing. Update **USER_GUIDE_NOC** first when adding or changing chat commands; then sync QUICK_REFERENCE and SRS Appendix A.
 
 Engine mapping notes (no duplicate command list here):
 
@@ -98,8 +100,8 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 | **Ticket trend** | `grafik`, `chart`, or `ticket trend` + **week or month range** | Blue vertical bars per **Week** or **Month** (FR-E31). Week: title `Ticket Trend W36 - W49`. Month: `Ticket Trend Jul - Nov`, X = `Jul` … `Nov`. |
 | **MTTR compliance trend** | `grafik MTTR compliance`, `compliance trend`, etc. + week or month range | Red line per Week or Month; dashed **95%** reference. Titles `MTTR Compliance W36 - W49` or `MTTR Compliance Jul - Nov`. |
 | **Link availability trend** | `grafik trend link availability` + week or month range + **Java** or **Non Java** | **Week** or **Month** axis (FR-E31). Month: `Link Availability … Jul - Nov`, X = `Jul` … `Nov`; caption may note underlying week span (`data minggu Wn - Wm`). Green bars with **2-decimal `%` labels** on each bar (FR-E26), references **≥99.7%** / **≥99.5%**. See [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). |
-| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | **Week** or **Month** axis; month → title `MTTR SA & NSA Jul - Nov`, X = bulan. Means on rows with value **&gt; 0** only (no `NSA_SA`). **Grouped** side-by-side bars for SA & NSA (not stacked); `h:mm`, references **4:00** / **8:00**. Multi-period chart **summary** = arithmetic mean of bar values—see [PANDUAN § MTTR rules](PANDUAN_PENGGUNA.md#mttr-durasi--aturan-angka-teks--grafik). |
-| **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. Bar label for the same week/month + filters **matches** text. See [PANDUAN § MTTR SA/NSA](PANDUAN_PENGGUNA.md#rata-rata-durasi-mttr-sa--nsa-jam). |
+| **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | **Week** or **Month** axis; month → title `MTTR SA & NSA Jul - Nov`, X = bulan. Means on rows with value **&gt; 0** only (no `NSA_SA`). **Grouped** side-by-side bars for SA & NSA (not stacked); `h:mm`, references **4:00** / **8:00**. Multi-period chart **summary** = arithmetic mean of bar values—see [USER_GUIDE_NOC § MTTR rules](USER_GUIDE_NOC.md#mttr-durasi--aturan-angka-teks--grafik). |
+| **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. Bar label for the same week/month + filters **matches** text. See [USER_GUIDE_NOC § MTTR SA/NSA](USER_GUIDE_NOC.md#rata-rata-durasi-mttr-sa--nsa-jam). |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
@@ -174,7 +176,7 @@ Patterns: `INC-\d{8}-\d+` → `CUST_TT_Number`; `TT\d{4}-\d+` → `Vendor_TT_Num
 | Rectification Status | `Rectification_Status` |
 | MTTR | `MTTR_Hours` (hours, 2 decimals) |
 
-Plain-language examples: [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) § lookup nomor tiket.
+Plain-language examples: [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) § lookup nomor tiket.
 
 ## MTTR compliance (local engine)
 
@@ -201,7 +203,7 @@ Numbers always come from `run_query` on the loaded workbook (not from model gues
 
 ### MTTR SA/NSA duration — code paths and regression checks
 
-User-facing behavior (deck codes D1/H2/I1, text vs bar): **[PANDUAN_PENGGUNA.md § MTTR durasi](PANDUAN_PENGGUNA.md#mttr-durasi--aturan-angka-teks--grafik)** — canonical for operators; this subsection is for maintainers.
+User-facing behavior (deck codes D1/H2/I1, text vs bar): **[USER_GUIDE_NOC.md § MTTR durasi](USER_GUIDE_NOC.md#mttr-durasi--aturan-angka-teks--grafik)** — canonical for operators; this subsection is for maintainers.
 
 | Concern | Module / artifact |
 |---------|-------------------|
@@ -249,7 +251,7 @@ If you see a message that the question is outside local patterns:
 
 ## See also
 
-- [PANDUAN_PENGGUNA.md](PANDUAN_PENGGUNA.md) — panduan utama untuk semua user
+- [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) — panduan utama untuk semua user
 - [QUICK_REFERENCE.md](QUICK_REFERENCE.md) — cheat sheet satu halaman
 - [PRD.md](PRD.md) — product scope and roadmap
 - [README.md](../README.md) — repository quick links
