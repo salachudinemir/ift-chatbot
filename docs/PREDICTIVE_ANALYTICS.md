@@ -4,7 +4,7 @@
 |-------|-------|
 | Produk | IFT Incident Ticket Chatbot |
 | Versi dokumen | Spesifikasi v2.0 (Fase A live; Fase B–C rencana) |
-| Status | **Phase A implemented** — forecast jumlah tiket mingguan aktif (`src/forecast.py`) |
+| Status | **Phase A implemented** — forecast jumlah tiket mingguan + bulanan aktif (`src/forecast.py`) |
 | Audiens | Manajemen / operator (Bahasa Indonesia) · Engineer (bagian English di bawah) |
 
 ## 1. Tujuan
@@ -27,6 +27,7 @@ Pertanyaan **deskriptif** (count, compliance, MTTR, lookup) **tetap tanpa** pred
 Contoh niat (ID/EN) yang harus dikenali di Phase A–C (detail SRS **FR-P01**):
 
 - `Prediksi jumlah tiket W51-W52`
+- `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov`
 - `Forecast tiket minggu depan untuk Famika Mandau dan Sentratel`
 - `Proyeksi trend tiket 4 minggu ke depan`
 - `Forecast MTTR compliance minggu depan`
@@ -84,7 +85,7 @@ SRS: **FR-P04**.
 
 | Aturan | Detail |
 |--------|--------|
-| Minimum riwayat | ≥ **12 minggu** dengan ≥ 1 tiket total di scope (config); jika tidak cukup → pesan jelas “riwayat tidak cukup untuk forecast” |
+| Minimum riwayat | ≥ **12 minggu** atau ≥ **6 bulan** dengan data dalam scope (config); jika tidak cukup → pesan jelas “riwayat tidak cukup untuk forecast” |
 | Tahun | Sama **FR-E15**: tanpa tahun eksplisit → hanya `Year = tahun berjalan`; prediksi **tidak** mencampur tahun dalam satu deret |
 | Tahun eksplisit | `tahun 2025` → deret hanya dari 2025; horizon forward relatif ke minggu terakhir **berdata** di tahun itu |
 | Vendor multi | Parsing **sama FR-E16** (`dan` / `and` / koma; Famika Mandau, dll.) |
@@ -104,7 +105,7 @@ Modul: **`src/forecast.py`** (engine Fase A), hook di `engine.py` / `charts.py`.
 
 | Phase | Deliverable | Kriteria selesai |
 |-------|-------------|------------------|
-| **A** | Forecast **jumlah tiket** per minggu, teks + opsional grafik | **Selesai** — Appendix B P1–P3; smoke `scripts/smoke_forecast.py` |
+| **A** | Forecast **jumlah tiket** per minggu **dan per bulan** (rentang/nama bulan via `chart_period`), teks + opsional grafik | **Selesai** — Appendix B P1–P3 + P3b; smoke `scripts/smoke_forecast.py` |
 | **B** | Forecast **compliance %** + opsional mean MTTR | Disclaimer + CI + filter vendor/tahun |
 | **C** | **Anomali** (minggu riwayat terakhir di luar pita 95%) | Flag di teks, tanpa alarm eksternal |
 
@@ -128,9 +129,10 @@ Modul: **`src/forecast.py`** (engine Fase A), hook di `engine.py` / `charts.py`.
 **API (implemented):**
 
 ```text
-build_weekly_series(frame, filters) -> pd.Series  # index Week order
-forecast(series, horizon_k, method="trend"|"seasonal_naive") -> ForecastResult
-ForecastResult: points[], ci80[], ci95[], method_used, disclaimer_id, scope_label
+build_weekly_count_series(frame, filters) -> (weeks[], counts[])
+build_monthly_count_series(frame, filters) -> (months[], counts[])  # Jan–Dec order in scope
+forecast_tickets(periods[], counts[], horizon_labels[], grain="week"|"month", ...) -> ForecastResult
+ForecastResult: points[], ci80[], ci95[], method_used, grain, scope_label
 ```
 
 **Intent routing:** Keywords + horizon patterns in `engine.py`; if matched, call `forecast` then format; return `None` only when not predictive.

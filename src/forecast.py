@@ -1,4 +1,4 @@
-"""Weekly ticket count forecasts from scoped historical aggregates (no LLM numbers)."""
+"""Weekly and monthly ticket count forecasts from scoped historical aggregates (no LLM numbers)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,14 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from src.chart_period import WEEK_TOKEN_RE, parse_week_range
+from src.chart_period import (
+    MONTH_INDEX,
+    MONTH_ORDER,
+    WEEK_TOKEN_RE,
+    parse_month_range,
+    parse_week_range,
+)
+from src.engine import MONTHS
 from src.engine import _filters, _normalize, _scope_label
 from src.query import QueryError, run_query
 from src.year_scope import apply_default_year_filters
@@ -36,9 +43,17 @@ DISCLAIMER_ID = (
 )
 
 INSUFFICIENT_HISTORY_MSG = (
-    "Riwayat tidak cukup untuk forecast: diperlukan minimal {min_weeks} minggu data dalam scope "
+    "Riwayat tidak cukup untuk forecast: diperlukan minimal {min_periods} {unit} data dalam scope "
     "(tahun dan filter yang sama). Tidak ada angka proyeksi yang ditampilkan."
 )
+
+_DEFAULT_WEEK_WINDOW = 8
+_DEFAULT_WEEK_MIN_HISTORY = 12
+_WEEK_SEASONAL_LAG = 52
+
+_DEFAULT_MONTH_WINDOW = 8
+_DEFAULT_MONTH_MIN_HISTORY = 6
+_MONTH_SEASONAL_LAG = 12
 
 _HORIZON_N_RE = re.compile(
     r"\b(\d{1,2})\s+minggu\s+ke\s+depan\b|\b(\d{1,2})\s+weeks?\s+ahead\b",
@@ -48,7 +63,16 @@ _NEXT_WEEK_RE = re.compile(
     r"\bminggu\s+depan\b|\bnext\s+week\b|\bminggu\s+berikutnya\b",
     re.IGNORECASE,
 )
+_HORIZON_MONTHS_RE = re.compile(
+    r"\b(\d{1,2})\s+bulan\s+ke\s+depan\b|\b(\d{1,2})\s+months?\s+ahead\b",
+    re.IGNORECASE,
+)
+_NEXT_MONTH_RE = re.compile(
+    r"\bbulan\s+depan\b|\bnext\s+month\b|\bbulan\s+berikutnya\b",
+    re.IGNORECASE,
+)
 
+Grain = Literal["week", "month"]
 MethodUsed = Literal["trend", "seasonal_naive"]
 
 
@@ -66,6 +90,7 @@ class ForecastResult:
     sufficient_history: bool
     history_weeks: tuple[str, ...]
     history_counts: tuple[int, ...]
+    grain: Grain = "week"
 
 
 def is_predictive_question(text: str) -> bool:
@@ -125,6 +150,70 @@ def parse_forecast_horizon(
     return "Tidak bisa menentukan horizon forecast dari pertanyaan."
 
 
+def forecast_grain(question: str) -> Grain:
+    """Month grain when month scope is explicit; week tokens keep the weekly path."""
+    if (
+        parse_week_range(question)
+        or WEEK_TOKEN_RE.search(question)
+        or _HORIZON_N_RE.search(question)
+        or _NEXT_WEEK_RE.search(question)
+    ):
+        return "week"
+    if parse_month_range(question) is not None:
+        return "month"
+    return "week"
+
+
+def parse_forecast_horizon_monthly(
+    question: str,
+    *,
+    last_hist_month: str | None,
+) -> list[str] | str:
+    """Return target month labels (Jan…Dec) for forecast horizon, or error message."""
+    explicit = parse_month_range(question)
+    if explicit:
+        if last_hist_month:
+            last_i = MONTH_INDEX[last_hist_month]
+            future_only = [m for m in explicit if MONTH_INDEX[m] > last_i]
+            if future_only:
+                return future_only
+        return explicit
+
+    match = _HORIZON_MONTHS_RE.search(question)
+    if match:
+        n = int(match.group(1) or match.group(2))
+        if n < 1 or n > 12:
+            return "Horizon forecast: gunakan 1–12 bulan ke depan."
+        return _months_after(last_hist_month, n)
+
+    if _NEXT_MONTH_RE.search(question):
+        return _months_after(last_hist_month, 1)
+
+    if last_hist_month:
+        return _months_after(last_hist_month, 1)
+    return "Tidak bisa menentukan bulan tujuan forecast."
+
+
+def _months_after(last_month: str | None, n: int) -> list[str]:
+    if not last_month or n < 1:
+        return []
+    start = MONTH_INDEX[last_month] + 1
+    out: list[str] = []
+    for offset in range(n):
+        idx = start + offset
+        if idx >= len(MONTH_ORDER):
+            break
+        out.append(MONTH_ORDER[idx])
+    return out
+
+
+def _canonical_month(value: str) -> str | None:
+    s = str(value).strip()
+    if s in MONTH_INDEX:
+        return s
+    return MONTHS.get(s.casefold())
+
+
 def _weeks_after(last_week: str | None, n: int) -> list[str]:
     if not last_week or n < 1:
         return []
@@ -180,13 +269,56 @@ def build_weekly_count_series(
     return weeks, counts
 
 
+def build_monthly_count_series(
+    frame: pd.DataFrame,
+    filters: list[dict],
+) -> tuple[list[str], list[int]]:
+    """Ordered monthly ticket counts (Jan–Dec within scope, gaps filled with 0)."""
+    if "Month" not in frame.columns:
+        raise QueryError("Kolom Month tidak ada di file yang dimuat.")
+    scoped_filters = [f for f in filters if f.get("column") != "Month"]
+    try:
+        result = run_query(
+            frame,
+            {
+                "filters": scoped_filters,
+                "agg": {"fn": "count"},
+                "group_by": ["Month"],
+                "sort": "asc",
+                "limit": 24,
+            },
+        )
+    except QueryError:
+        raise
+    rows = result.get("records") or []
+    if not rows:
+        return [], []
+
+    count_by_month: dict[str, int] = {}
+    for row in rows:
+        month = _canonical_month(str(row.get("Month") or ""))
+        if month is None:
+            continue
+        count_by_month[month] = int(row["Ticket_Count"])
+    if not count_by_month:
+        return [], []
+
+    indices = sorted(MONTH_INDEX[m] for m in count_by_month)
+    first_i, last_i = indices[0], indices[-1]
+    months = list(MONTH_ORDER[first_i : last_i + 1])
+    counts = [count_by_month.get(m, 0) for m in months]
+    return months, counts
+
+
 def forecast_tickets(
     weeks: list[str],
     counts: list[int],
     horizon_labels: list[str],
     *,
-    window_n: int = 8,
-    min_history_weeks: int = 12,
+    window_n: int = _DEFAULT_WEEK_WINDOW,
+    min_history_weeks: int = _DEFAULT_WEEK_MIN_HISTORY,
+    seasonal_lag: int = _WEEK_SEASONAL_LAG,
+    grain: Grain = "week",
 ) -> ForecastResult:
     scope_label = ""
     if len(weeks) < min_history_weeks:
@@ -203,6 +335,7 @@ def forecast_tickets(
             sufficient_history=False,
             history_weeks=tuple(weeks),
             history_counts=tuple(counts),
+            grain=grain,
         )
 
     y = np.array(counts, dtype=float)
@@ -212,9 +345,9 @@ def forecast_tickets(
     x_win = np.arange(win, dtype=float)
 
     method: MethodUsed = "trend"
-    if n >= 52 and len(horizon_labels) <= 4:
+    if n >= seasonal_lag and len(horizon_labels) <= 4:
         trend_rmse = _holdout_rmse_trend(y, holdout=4, window_n=window_n)
-        naive_rmse = _holdout_rmse_seasonal_naive(y, holdout=4)
+        naive_rmse = _holdout_rmse_seasonal_naive(y, holdout=4, seasonal_lag=seasonal_lag)
         if naive_rmse < trend_rmse:
             method = "seasonal_naive"
 
@@ -225,10 +358,12 @@ def forecast_tickets(
     hi95: list[float] = []
 
     if method == "seasonal_naive":
-        residual = _seasonal_naive_residuals(y, holdout=min(4, n // 4))
+        residual = _seasonal_naive_residuals(
+            y, holdout=min(4, n // 4), seasonal_lag=seasonal_lag
+        )
         se = float(np.std(residual, ddof=1)) if len(residual) > 1 else 0.0
         for h, label in enumerate(horizon_labels, start=1):
-            idx = n - 52 + h - 1
+            idx = n - seasonal_lag + h - 1
             if idx < 0:
                 idx = 0
             pt = float(y[idx]) if idx < n else float(np.mean(y_win))
@@ -263,6 +398,7 @@ def forecast_tickets(
         sufficient_history=True,
         history_weeks=tuple(weeks),
         history_counts=tuple(counts),
+        grain=grain,
     )
 
 
@@ -288,6 +424,36 @@ def try_ticket_forecast_answer(
     if year_notice:
         return year_notice
 
+    scope = _scope_label(base_filters)
+    grain = forecast_grain(question)
+
+    if grain == "month":
+        try:
+            months, counts = build_monthly_count_series(frame, base_filters)
+        except QueryError as exc:
+            return str(exc)
+        if not months:
+            return "Tidak ada data bulanan untuk scope ini, jadi forecast tidak bisa dihitung."
+        last_hist = months[-1]
+        horizon = parse_forecast_horizon_monthly(question, last_hist_month=last_hist)
+        if isinstance(horizon, str):
+            return horizon
+        if not horizon:
+            return "Tidak bisa menentukan bulan tujuan forecast."
+        result = replace(
+            forecast_tickets(
+                months,
+                counts,
+                horizon,
+                window_n=_DEFAULT_MONTH_WINDOW,
+                min_history_weeks=_DEFAULT_MONTH_MIN_HISTORY,
+                seasonal_lag=_MONTH_SEASONAL_LAG,
+                grain="month",
+            ),
+            scope_label=scope.strip(),
+        )
+        return format_forecast_text(result)
+
     try:
         weeks, counts = build_weekly_count_series(frame, base_filters)
     except QueryError as exc:
@@ -302,7 +468,6 @@ def try_ticket_forecast_answer(
     if not horizon:
         return "Tidak bisa menentukan minggu tujuan forecast."
 
-    scope = _scope_label(base_filters)
     result = replace(forecast_tickets(weeks, counts, horizon), scope_label=scope.strip())
     return format_forecast_text(result)
 
@@ -310,26 +475,31 @@ def try_ticket_forecast_answer(
 def format_forecast_text(result: ForecastResult) -> str:
     lines = [DISCLAIMER_ID, ""]
     scope = f" {result.scope_label}" if result.scope_label else ""
+    unit = "bulan" if result.grain == "month" else "minggu"
     if not result.sufficient_history:
         lines.append(
-            INSUFFICIENT_HISTORY_MSG.format(min_weeks=result.min_history_weeks)
+            INSUFFICIENT_HISTORY_MSG.format(
+                min_periods=result.min_history_weeks, unit=unit
+            )
             + scope
             + "."
         )
         return "\n".join(lines)
 
-    method_label = (
-        "trend (rolling mean + regresi linear)"
-        if result.method_used == "trend"
-        else "seasonal naive (minggu setahun lalu)"
-    )
-    lines.append(f"Proyeksi jumlah tiket{scope} — metode: {method_label}.")
-    for i, wk in enumerate(result.weeks_ahead):
+    if result.method_used == "trend":
+        method_label = "trend (rolling mean + regresi linear)"
+    elif result.grain == "month":
+        method_label = "seasonal naive (bulan tahun lalu)"
+    else:
+        method_label = "seasonal naive (minggu setahun lalu)"
+    bucket = "bulan" if result.grain == "month" else "minggu"
+    lines.append(f"Proyeksi jumlah tiket per {bucket}{scope} — metode: {method_label}.")
+    for i, label in enumerate(result.weeks_ahead):
         pt = round(result.points[i])
         lo80, hi80 = round(result.ci80_lo[i]), round(result.ci80_hi[i])
         lo95, hi95 = round(result.ci95_lo[i]), round(result.ci95_hi[i])
         lines.append(
-            f"- {wk}: {pt} tiket [80%: {lo80}–{hi80}, 95%: {lo95}–{hi95}]"
+            f"- {label}: {pt} tiket [80%: {lo80}–{hi80}, 95%: {lo95}–{hi95}]"
         )
     return "\n".join(lines)
 
@@ -356,39 +526,78 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
     if year_notice:
         return year_notice
 
-    try:
-        weeks, counts = build_weekly_count_series(frame, base_filters)
-    except QueryError as exc:
-        return str(exc)
-    if not weeks:
-        return "Tidak ada data mingguan untuk scope ini."
-
-    hist_weeks, hist_counts, forecast_weeks = _split_hist_forecast_weeks(
-        question, weeks, counts
-    )
-    if not forecast_weeks:
-        last = weeks[-1]
-        parsed = parse_forecast_horizon(question, last_hist_week=last)
-        if isinstance(parsed, str):
-            return parsed
-        forecast_weeks = parsed
-        hist_weeks, hist_counts = weeks, counts
-
     scope = _scope_label(base_filters)
-    result = replace(
-        forecast_tickets(weeks, counts, list(forecast_weeks)),
-        scope_label=scope.strip(),
-    )
+    grain = forecast_grain(question)
+    unit = "bulan" if grain == "month" else "minggu"
+
+    if grain == "month":
+        try:
+            months, counts = build_monthly_count_series(frame, base_filters)
+        except QueryError as exc:
+            return str(exc)
+        if not months:
+            return "Tidak ada data bulanan untuk scope ini."
+
+        hist_months, hist_counts, forecast_months = _split_hist_forecast_months(
+            question, months, counts
+        )
+        if not forecast_months:
+            last = months[-1]
+            parsed = parse_forecast_horizon_monthly(question, last_hist_month=last)
+            if isinstance(parsed, str):
+                return parsed
+            forecast_months = parsed
+            hist_months, hist_counts = months, counts
+
+        result = replace(
+            forecast_tickets(
+                months,
+                counts,
+                list(forecast_months),
+                window_n=_DEFAULT_MONTH_WINDOW,
+                min_history_weeks=_DEFAULT_MONTH_MIN_HISTORY,
+                seasonal_lag=_MONTH_SEASONAL_LAG,
+                grain="month",
+            ),
+            scope_label=scope.strip(),
+        )
+        hist_labels = list(hist_months)
+        fc_labels = list(forecast_months)
+    else:
+        try:
+            weeks, counts = build_weekly_count_series(frame, base_filters)
+        except QueryError as exc:
+            return str(exc)
+        if not weeks:
+            return "Tidak ada data mingguan untuk scope ini."
+
+        hist_weeks, hist_counts, forecast_weeks = _split_hist_forecast_weeks(
+            question, weeks, counts
+        )
+        if not forecast_weeks:
+            last = weeks[-1]
+            parsed = parse_forecast_horizon(question, last_hist_week=last)
+            if isinstance(parsed, str):
+                return parsed
+            forecast_weeks = parsed
+            hist_weeks, hist_counts = weeks, counts
+
+        result = replace(
+            forecast_tickets(weeks, counts, list(forecast_weeks)),
+            scope_label=scope.strip(),
+        )
+        hist_labels = [f"W{int(w[1:])}" for w in hist_weeks]
+        fc_labels = [f"W{int(w[1:])}" for w in forecast_weeks]
 
     if not result.sufficient_history:
         return (
-            INSUFFICIENT_HISTORY_MSG.format(min_weeks=result.min_history_weeks)
+            INSUFFICIENT_HISTORY_MSG.format(
+                min_periods=result.min_history_weeks, unit=unit
+            )
             + (f" {scope}" if scope else "")
             + "."
         )
 
-    hist_labels = [f"W{int(w[1:])}" for w in hist_weeks]
-    fc_labels = [f"W{int(w[1:])}" for w in forecast_weeks]
     fc_points = [round(p) for p in result.points]
 
     span = f"{hist_labels[0]} - {fc_labels[-1]}" if hist_labels else fc_labels[-1]
@@ -407,12 +616,52 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
         + ", ".join(f"{lbl}≈{pt}" for lbl, pt in zip(fc_labels, fc_points))
         + f". Metode: {result.method_used}."
     )
-    summary = _chart_summary(f"Prediksi trend tiket {span}", base_filters, extra=extra)
+    title = f"Prediksi trend tiket {span}"
+    if grain == "month":
+        title = f"Prediksi trend tiket per bulan {span}"
+    summary = _chart_summary(title, base_filters, extra=extra)
     summary = f"{DISCLAIMER_ID}\n\n{summary}"
     return ChartResponse(summary=summary, figure=fig)
 
 
 _CHART_HIST_TAIL_WEEKS = 8
+_CHART_HIST_TAIL_MONTHS = 4
+
+
+def _split_hist_forecast_months(
+    question: str,
+    months: list[str],
+    counts: list[int],
+) -> tuple[list[str], list[int], list[str]]:
+    """Explicit chart month range: tail of history before first forecast month + future in range."""
+    explicit = parse_month_range(question)
+    if not explicit or len(explicit) < 2:
+        return months, counts, []
+
+    last_hist_month = months[-1]
+    last_i = MONTH_INDEX[last_hist_month]
+    by_month = dict(zip(months, counts))
+
+    future_only = [m for m in explicit if MONTH_INDEX[m] > last_i]
+    if not future_only:
+        lo_i, hi_i = MONTH_INDEX[explicit[0]], MONTH_INDEX[explicit[-1]]
+        hist_months = [
+            m for m in months if lo_i <= MONTH_INDEX[m] <= min(hi_i, last_i)
+        ]
+        hist_counts = [by_month[m] for m in hist_months]
+        return hist_months, hist_counts, []
+
+    first_fc_i = MONTH_INDEX[future_only[0]]
+    hist_end_i = min(first_fc_i - 1, last_i)
+    if hist_end_i < MONTH_INDEX[months[0]]:
+        return months, counts, future_only
+
+    hist_start_i = max(
+        MONTH_INDEX[months[0]], hist_end_i - _CHART_HIST_TAIL_MONTHS + 1
+    )
+    hist_months = [m for m in months if hist_start_i <= MONTH_INDEX[m] <= hist_end_i]
+    hist_counts = [by_month[m] for m in hist_months]
+    return hist_months, hist_counts, future_only
 
 
 def _split_hist_forecast_weeks(
@@ -532,23 +781,27 @@ def _holdout_rmse_trend(y: np.ndarray, holdout: int, window_n: int) -> float:
     return math.sqrt(sum(errors) / len(errors))
 
 
-def _holdout_rmse_seasonal_naive(y: np.ndarray, holdout: int) -> float:
-    if len(y) < 52 + holdout:
+def _holdout_rmse_seasonal_naive(
+    y: np.ndarray, holdout: int, *, seasonal_lag: int = _WEEK_SEASONAL_LAG
+) -> float:
+    if len(y) < seasonal_lag + holdout:
         return float("inf")
     errors: list[float] = []
     for i in range(holdout):
         idx = len(y) - holdout + i
-        pred = y[idx - 52]
+        pred = y[idx - seasonal_lag]
         errors.append((pred - y[idx]) ** 2)
     return math.sqrt(sum(errors) / len(errors))
 
 
-def _seasonal_naive_residuals(y: np.ndarray, holdout: int) -> np.ndarray:
-    if len(y) < 53:
+def _seasonal_naive_residuals(
+    y: np.ndarray, holdout: int, *, seasonal_lag: int = _WEEK_SEASONAL_LAG
+) -> np.ndarray:
+    if len(y) < seasonal_lag + 1:
         return np.array([], dtype=float)
-    holdout = min(holdout, len(y) - 52)
+    holdout = min(holdout, len(y) - seasonal_lag)
     resid: list[float] = []
     for i in range(holdout):
         idx = len(y) - holdout + i
-        resid.append(float(y[idx] - y[idx - 52]))
+        resid.append(float(y[idx] - y[idx - seasonal_lag]))
     return np.array(resid, dtype=float)

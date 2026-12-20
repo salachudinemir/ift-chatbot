@@ -1,4 +1,4 @@
-"""Smoke checks for weekly ticket forecast (P0/P1 Phase A)."""
+"""Smoke checks for weekly and monthly ticket forecast (Phase A)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,9 @@ from src.chart_response import ChartResponse
 from src.engine import answer as local_answer
 from src.forecast import (
     DISCLAIMER_ID,
+    _split_hist_forecast_months,
     _split_hist_forecast_weeks,
+    build_monthly_count_series,
     build_weekly_count_series,
     forecast_tickets,
     format_forecast_text,
@@ -38,7 +40,7 @@ def main() -> None:
     assert isinstance(text1, str), text1
     assert "Peringatan proyeksi" in text1 or DISCLAIMER_ID.split("**")[1] in text1
     assert "W51" in text1 and "W52" in text1
-    assert f"Tahun {cy}" in text1
+    assert f"Year {cy}" in text1 or f"Tahun {cy}" in text1
     # numbers reproducible from module
     base_filters, _ = apply_default_year_filters(
         frame, q1.lower(), _filters(frame, q1.lower(), include_single_week=False)
@@ -79,8 +81,51 @@ def main() -> None:
     assert isinstance(chart, ChartResponse), chart
     assert "Peringatan proyeksi" in chart.summary
     assert chart.figure is not None
-    assert f"Tahun {cy}" in chart.summary
+    assert f"Year {cy}" in chart.summary or f"Tahun {cy}" in chart.summary
     print("OK predictive chart W48-W52")
+
+    q_dec = "Prediksi jumlah tiket bulan Desember"
+    text_dec = try_ticket_forecast_answer(frame, q_dec)
+    assert isinstance(text_dec, str), text_dec
+    assert "Peringatan proyeksi" in text_dec
+    assert "Dec" in text_dec
+    assert f"Year {cy}" in text_dec or f"Tahun {cy}" in text_dec
+    base_m, _ = apply_default_year_filters(
+        frame, q_dec.lower(), _filters(frame, q_dec.lower(), include_single_week=False)
+    )
+    months, mcounts = build_monthly_count_series(frame, base_m)
+    assert months, "need monthly series for Dec forecast smoke"
+    fr_dec = forecast_tickets(
+        months,
+        mcounts,
+        ["Dec"],
+        window_n=8,
+        min_history_weeks=6,
+        seasonal_lag=12,
+        grain="month",
+    )
+    expected_dec = format_forecast_text(fr_dec)
+    dec_line_t = [ln for ln in text_dec.splitlines() if "Dec" in ln][0]
+    dec_line_e = [ln for ln in expected_dec.splitlines() if "Dec" in ln][0]
+    assert dec_line_t == dec_line_e, (dec_line_t, dec_line_e)
+    print(f"OK monthly forecast text Desember:\n{text_dec[:200]}…")
+
+    synth_months = list("Jan Feb Mar Apr May Jun Jul Aug Sep Oct".split())
+    synth_mcounts = [100] * 10
+    hm, _, fm = _split_hist_forecast_months(
+        "Grafik prediksi tiket Jul-Nov", synth_months, synth_mcounts
+    )
+    assert fm == ["Nov"], fm
+    assert hm[-1] == "Oct" and "Nov" not in hm
+    assert len(hm) == 4 and hm[0] == "Jul"
+
+    chart_mq = "Grafik prediksi tiket Jul-Nov"
+    chart_m = local_answer(frame, chart_mq)
+    assert isinstance(chart_m, ChartResponse), chart_m
+    assert "Peringatan proyeksi" in chart_m.summary
+    assert chart_m.figure is not None
+    assert f"Year {cy}" in chart_m.summary or f"Tahun {cy}" in chart_m.summary
+    print("OK predictive chart Jul-Nov (monthly)")
 
     print("smoke_forecast: all passed")
 

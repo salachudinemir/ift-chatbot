@@ -52,9 +52,11 @@ INC-20261203-00004272
 Prediksi jumlah tiket W51-W52
 Forecast tiket 2 minggu ke depan
 Grafik prediksi tiket W51-W52
+Prediksi jumlah tiket bulan Desember
+Grafik prediksi tiket Jul-Nov
 ```
 
-**Prediktif (fase A):** ketiga baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95%. Panduan operator: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a). Ringkasan algoritma (trend 8 minggu / seasonal naive): [PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan).
+**Prediktif (fase A):** baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95% (mingguan atau bulanan). Panduan operator: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a). Ringkasan algoritma (trend 8 minggu / seasonal naive): [PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan).
 
 **Setara bulan:** [USER_GUIDE_NOC § Setara bulan](USER_GUIDE_NOC.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 
@@ -78,7 +80,7 @@ Grafik prediksi tiket W51-W52
 | Kepatuhan MTTR | `Grafik MTTR compliance W36–W49` | `Grafik MTTR compliance Jul - Nov` (sumbu bulan) |
 | Link availability | `… W36–W49 Java` | `… Jul - Nov Java` (sumbu minggu turunan + teks `minggu W…`) |
 | MTTR SA / NSA | `Grafik MTTR SA W40–W49 …` | `Grafik MTTR SA & NSA Jul - Nov …` (sumbu minggu + `Bulan …, minggu W…`) |
-| **Prediksi tiket (fase A)** | `Prediksi jumlah tiket W51-W52` (teks) | `Grafik prediksi tiket W51-W52` (riwayat + proyeksi) |
+| **Prediksi tiket (fase A)** | `Prediksi jumlah tiket W51-W52` (teks) | `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov` (sumbu bulan) |
 
 Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [USER_GUIDE_NOC § Grafik di chat](USER_GUIDE_NOC.md#grafik-di-chat).
 
