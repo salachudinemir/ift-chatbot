@@ -88,6 +88,13 @@ def main() -> None:
     assert f"Year {cy}" in chart.summary or f"Tahun {cy}" in chart.summary
     leg = [t.get_text() for t in chart.figure.axes[0].get_legend().get_texts()]
     assert any("90%" in t for t in leg), leg
+    ax_fc = chart.figure.axes[0]
+    ci_marks = [
+        t.get_text()
+        for t in ax_fc.texts
+        if t.get_text().startswith(("↓", "↑"))
+    ]
+    assert len(ci_marks) >= 4, ci_marks  # 2 forecast weeks × lo/hi
     print("OK predictive chart W48-W52")
 
     q_dec = "Prediksi jumlah tiket bulan Desember"
@@ -135,6 +142,12 @@ def main() -> None:
     assert f"Year {cy}" in chart_m.summary or f"Tahun {cy}" in chart_m.summary
     leg_m = [t.get_text() for t in chart_m.figure.axes[0].get_legend().get_texts()]
     assert any("90%" in t for t in leg_m), leg_m
+    ci_m = [
+        t.get_text()
+        for t in chart_m.figure.axes[0].texts
+        if t.get_text().startswith(("↓", "↑"))
+    ]
+    assert len(ci_m) >= 2, ci_m  # one forecast month × lo/hi
     print("OK predictive chart Jul-Nov (monthly)")
 
     q_dj = "Grafik prediksi tiket Desember Januari"
