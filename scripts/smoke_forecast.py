@@ -15,11 +15,13 @@ from src.engine import answer as local_answer
 from src.chart_period import parse_month_range
 from src.forecast import (
     DISCLAIMER_ID,
+    ForecastResult,
     _split_hist_forecast_months,
     _split_hist_forecast_weeks,
     build_monthly_count_series,
     build_weekly_count_series,
     forecast_tickets,
+    format_backtest_narrative_id,
     format_forecast_text,
     parse_forecast_horizon_monthly,
     try_ticket_forecast_answer,
@@ -28,10 +30,79 @@ from src.load import load_excel
 from src.year_scope import apply_default_year_filters
 from src.engine import _filters
 
+def _smoke_backtest_narrative() -> None:
+    fr = ForecastResult(
+        points=(40.0,),
+        ci80_lo=(35.0,),
+        ci80_hi=(45.0,),
+        ci90_lo=(33.0,),
+        ci90_hi=(47.0,),
+        ci95_lo=(30.0,),
+        ci95_hi=(50.0,),
+        method_used="trend",
+        weeks_ahead=("W51",),
+        scope_label="Tahun 2026",
+        min_history_weeks=12,
+        sufficient_history=True,
+        history_weeks=("W43",),
+        history_counts=(10,),
+        grain="week",
+        backtest_n=4,
+        backtest_rmse=12.0,
+        backtest_mae=8.0,
+        backtest_mse=144.0,
+        backtest_mape=15.0,
+    )
+    narrative = format_backtest_narrative_id(fr)
+    for phrase in (
+        "Arti skor backtest",
+        "MAPE",
+        "MAE",
+        "RMSE",
+        "Kesimpulan",
+        "Pegangan operasional",
+        "bukan komitmen SLA",
+        "minggu",
+    ):
+        assert phrase in narrative, (phrase, narrative)
+    full = format_forecast_text(fr)
+    assert "Skor backtest" in full and "Arti skor backtest" in full
+    assert full.index("Skor backtest") < full.index("Arti skor backtest")
+
+    fr_month = ForecastResult(
+        points=(100.0,),
+        ci80_lo=(90.0,),
+        ci80_hi=(110.0,),
+        ci90_lo=(85.0,),
+        ci90_hi=(115.0,),
+        ci95_lo=(80.0,),
+        ci95_hi=(120.0,),
+        method_used="seasonal_naive",
+        weeks_ahead=("Dec",),
+        scope_label="Tahun 2026",
+        min_history_weeks=6,
+        sufficient_history=True,
+        history_weeks=("Nov",),
+        history_counts=(95,),
+        grain="month",
+        backtest_n=4,
+        backtest_rmse=20.0,
+        backtest_mae=10.0,
+        backtest_mse=400.0,
+        backtest_mape=float("nan"),
+    )
+    narrative_m = format_backtest_narrative_id(fr_month)
+    assert "bulan" in narrative_m and "MAPE" in narrative_m
+    print("OK backtest narrative (synthetic)")
+
+
 def main() -> None:
+    _smoke_backtest_narrative()
+
     workbook = ROOT / "Master_Tracker_Analysis.xlsx"
     if not workbook.exists():
-        print(f"SKIP: {workbook} not found")
+        print(f"SKIP integration: {workbook} not found")
+        print("smoke_forecast: all passed")
         return
 
     frame = load_excel(workbook)
@@ -55,6 +126,7 @@ def main() -> None:
         line_e = [ln for ln in expected.splitlines() if wk in ln][0]
         assert line_t == line_e, (line_t, line_e)
     assert "Skor backtest" in text1 and "RMSE=" in text1 and "MAPE=" in text1
+    assert "Arti skor backtest" in text1 and "Pegangan operasional" in text1
     assert fr.backtest_n == 4 and fr.backtest_rmse >= 0
     print(f"OK forecast text W51-W52:\n{text1[:200]}…")
 
@@ -122,6 +194,7 @@ def main() -> None:
     dec_line_e = [ln for ln in expected_dec.splitlines() if "Dec" in ln][0]
     assert dec_line_t == dec_line_e, (dec_line_t, dec_line_e)
     assert "Skor backtest" in text_dec and "RMSE=" in text_dec
+    assert "Arti skor backtest" in text_dec and "bulan" in text_dec
     assert fr_dec.backtest_n > 0
     print(f"OK monthly forecast text Desember:\n{text_dec[:200]}…")
 

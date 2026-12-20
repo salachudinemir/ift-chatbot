@@ -70,7 +70,7 @@ Pada residual regresi / naive di window N:
 
 - Tampilkan **pita 80%** dan **95%** di teks (mis. `Proyeksi W51: 42 tiket [80%: 35–49, 95%: 31–53]`).
 - Di grafik: area semi-transparan **pita 90%** (legend: `90% Confidence`); forecast line **putus-putus**; riwayat **solid**.
-- Setelah titik proyeksi di teks: blok **skor backtest** pada **N** periode terakhir riwayat (default N=4, window sama): RMSE, MAE, MSE, MAPE (%) one-step-ahead untuk metode yang dipilih; bukan jaminan ke depan.
+- Setelah titik proyeksi di teks: blok **skor backtest** pada **N** periode terakhir riwayat (default N=4, window sama): RMSE, MAE, MSE, MAPE (%) one-step-ahead untuk metode yang dipilih; bukan jaminan ke depan. Diikuti blok pendek **Arti skor backtest** (Bahasa Indonesia): penjelasan MAPE/MAE/RMSE, kesimpulan kasar, dan 2–3 pegangan operasional (musim/liburan disclaimer).
 
 Metode CI: residual standard error × faktor t (df = N−2) untuk interval regresi sederhana; untuk count, pertimbangkan **Poisson** atau **log-transform** pada iterasi berikutnya jika variance >> mean.
 
@@ -79,7 +79,7 @@ Metode CI: residual standard error × faktor t (df = N−2) untuk interval regre
 | Konsep | Arti | Di UI |
 |--------|------|--------|
 | **Pita CI 80% / 90% / 95%** | **Lebar ketidakpastian** di sekitar titik proyeksi pada level probabilitas yang dipilih. Angka **80 / 90 / 95** = pilihan **kebijakan/tampilan** (pita lebih lebar pada % lebih tinggi), **bukan** skor kualitas model seperti “akurasi 90%”. | Teks: **80%** dan **95%** per periode (`[80%: …–…, 95%: …–…]`). Grafik: pita **90%** (area + legenda `90% Confidence`) dengan **label angka** pada batas bawah/atas pita (`↓` / `↑` di titik forecast). |
-| **Skor backtest** (RMSE, MAE, MSE, MAPE) | **Kecocokan historis** pada **N** periode holdout terakhir (default N=4): one-step-ahead dengan metode yang sama seperti proyeksi. **Semakin kecil** = fit riwayat lebih rapat; **bukan** jaminan akurasi ke depan. | Blok teks setelah baris proyeksi, mis. `Skor backtest (4 periode terakhir): RMSE=…, MAE=…, …` |
+| **Skor backtest** (RMSE, MAE, MSE, MAPE) | **Kecocokan historis** pada **N** periode holdout terakhir (default N=4): one-step-ahead dengan metode yang sama seperti proyeksi. **Semakin kecil** = fit riwayat lebih rapat; **bukan** jaminan akurasi ke depan. | Blok teks setelah baris proyeksi, mis. `Skor backtest (4 periode terakhir): RMSE=…, MAE=…, …` + **Arti skor backtest** (narasi ID) |
 
 **Hubungan (inti):** residual / error historis yang lebih kecil → pada **level CI yang sama**, pita cenderung **lebih sempit**. Memilih **90%** di grafik vs **80%** atau **95%** di teks hanya mengubah **lebar pita**; **MAPE atau RMSE tidak otomatis menjadi “90%”** dan tidak menentukan label % di grafik.
 
