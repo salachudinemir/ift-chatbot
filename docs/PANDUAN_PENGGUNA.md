@@ -20,9 +20,17 @@ Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
 
 Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, aplikasi bisa meminta bantuan model—tetap **hanya dengan data dari file Anda**.
 
-## Fitur prediktif (rencana)
+## Fitur prediktif (fase A — jumlah tiket per minggu)
 
-**Belum tersedia di rilis saat ini.** Rencana v2 mencakup pertanyaan seperti *prediksi jumlah tiket minggu depan* atau *forecast kepatuhan MTTR*, dengan grafik riwayat + garis proyeksi dan peringatan bahwa angka bukan fakta operasional. Detail untuk manajemen dan tim teknis: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**. Jangan gunakan contoh perintah prediktif di dokumen itu sebagai perintah live sampai fitur diumumkan resmi.
+**Live (fase A):** proyeksi **jumlah tiket** per minggu dari pola historis (trend + opsional seasonal naive), dengan **peringatan proyeksi** wajib di setiap jawaban. Filter tahun, vendor, dan geo sama seperti pertanyaan deskriptif. **Belum live:** forecast kepatuhan MTTR, mean MTTR, dan flag anomali (fase B–C).
+
+Perintah contoh (**live** — salin ke chat):
+
+- `Prediksi jumlah tiket W51-W52`
+- `Forecast tiket 2 minggu ke depan`
+- `Grafik prediksi trend tiket W48 sampai W52`
+
+Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
 ## Cara membuka (3 langkah)
 

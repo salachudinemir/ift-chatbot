@@ -1,0 +1,542 @@
+"""Weekly ticket count forecasts from scoped historical aggregates (no LLM numbers)."""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass, replace
+from typing import Literal
+
+import numpy as np
+import pandas as pd
+
+from src.chart_period import WEEK_TOKEN_RE, parse_week_range
+from src.engine import _filters, _normalize, _scope_label
+from src.query import QueryError, run_query
+from src.year_scope import apply_default_year_filters
+
+FORECAST_KEYWORDS = (
+    "prediksi",
+    "forecast",
+    "proyeksi",
+    "perkiraan",
+    "ramalan",
+    "predict",
+)
+
+TICKET_FORECAST_HINTS = ("tiket", "ticket", "tt", "jumlah tiket")
+
+CHART_HINTS = ("grafik", "chart", "graph", "plot")
+
+DISCLAIMER_ID = (
+    "**Peringatan proyeksi:** Angka di bawah adalah **perkiraan**, bukan fakta operasional. "
+    "Perhitungan memakai **data historis yang sedang dimuat** di aplikasi; "
+    "**akurasi tidak dijamin**. Keputusan kapasitas atau SLA tetap harus mengacu data aktual "
+    "dan kebijakan internal."
+)
+
+INSUFFICIENT_HISTORY_MSG = (
+    "Riwayat tidak cukup untuk forecast: diperlukan minimal {min_weeks} minggu data dalam scope "
+    "(tahun dan filter yang sama). Tidak ada angka proyeksi yang ditampilkan."
+)
+
+_HORIZON_N_RE = re.compile(
+    r"\b(\d{1,2})\s+minggu\s+ke\s+depan\b|\b(\d{1,2})\s+weeks?\s+ahead\b",
+    re.IGNORECASE,
+)
+_NEXT_WEEK_RE = re.compile(
+    r"\bminggu\s+depan\b|\bnext\s+week\b|\bminggu\s+berikutnya\b",
+    re.IGNORECASE,
+)
+
+MethodUsed = Literal["trend", "seasonal_naive"]
+
+
+@dataclass(frozen=True)
+class ForecastResult:
+    points: tuple[float, ...]
+    ci80_lo: tuple[float, ...]
+    ci80_hi: tuple[float, ...]
+    ci95_lo: tuple[float, ...]
+    ci95_hi: tuple[float, ...]
+    method_used: MethodUsed
+    weeks_ahead: tuple[str, ...]
+    scope_label: str
+    min_history_weeks: int
+    sufficient_history: bool
+    history_weeks: tuple[str, ...]
+    history_counts: tuple[int, ...]
+
+
+def is_predictive_question(text: str) -> bool:
+    q = _normalize(text)
+    if not q:
+        return False
+    return any(kw in q for kw in FORECAST_KEYWORDS)
+
+
+def wants_predictive_chart(question: str) -> bool:
+    q = _normalize(question)
+    return is_predictive_question(question) and any(h in q for h in CHART_HINTS)
+
+
+def wants_ticket_forecast(question: str) -> bool:
+    q = _normalize(question)
+    if not is_predictive_question(question):
+        return False
+    if any(h in q for h in ("compliance", "kepatuhan", "mttr", "sla", "link availability")):
+        return False
+    return any(h in q for h in TICKET_FORECAST_HINTS) or "jumlah" in q
+
+
+def parse_forecast_horizon(
+    question: str,
+    *,
+    last_hist_week: str | None,
+) -> list[str] | str:
+    """Return target week labels (Wnn) for forecast horizon, or error message."""
+    explicit = parse_week_range(question)
+    if explicit:
+        if last_hist_week:
+            last_n = int(last_hist_week[1:])
+            future_only = [w for w in explicit if int(w[1:]) > last_n]
+            if future_only:
+                return future_only
+        return explicit
+
+    match = _HORIZON_N_RE.search(question)
+    if match:
+        n = int(match.group(1) or match.group(2))
+        if n < 1 or n > 12:
+            return "Horizon forecast: gunakan 1–12 minggu ke depan."
+        return _weeks_after(last_hist_week, n)
+
+    if _NEXT_WEEK_RE.search(question):
+        return _weeks_after(last_hist_week, 1)
+
+    nums = [int(m.group(1)) for m in WEEK_TOKEN_RE.finditer(question)]
+    if len(nums) == 1 and last_hist_week:
+        target = f"W{nums[0]:02d}"
+        if int(target[1:]) > int(last_hist_week[1:]):
+            return [target]
+
+    if last_hist_week:
+        return _weeks_after(last_hist_week, 1)
+    return "Tidak bisa menentukan horizon forecast dari pertanyaan."
+
+
+def _weeks_after(last_week: str | None, n: int) -> list[str]:
+    if not last_week or n < 1:
+        return []
+    start = int(last_week[1:]) + 1
+    return [f"W{i:02d}" for i in range(start, start + n)]
+
+
+def build_weekly_count_series(
+    frame: pd.DataFrame,
+    filters: list[dict],
+) -> tuple[list[str], list[int]]:
+    """Ordered weekly ticket counts for scope (no Week filter in *filters*)."""
+    if "Week" not in frame.columns:
+        raise QueryError("Kolom Week tidak ada di file yang dimuat.")
+    scoped_filters = [f for f in filters if f.get("column") != "Week"]
+    try:
+        result = run_query(
+            frame,
+            {
+                "filters": scoped_filters,
+                "agg": {"fn": "count"},
+                "group_by": ["Week"],
+                "sort": "asc",
+                "limit": 60,
+            },
+        )
+    except QueryError:
+        raise
+    rows = result.get("records") or []
+    if not rows:
+        return [], []
+
+    def week_key(w: str) -> int:
+        s = str(w).strip().upper()
+        if s.startswith("W"):
+            return int(s[1:])
+        return int(s)
+
+    pairs: list[tuple[int, str, int]] = []
+    for row in rows:
+        w = row.get("Week")
+        if w is None:
+            continue
+        n = week_key(str(w))
+        pairs.append((n, f"W{n:02d}", int(row["Ticket_Count"])))
+    if not pairs:
+        return [], []
+    pairs.sort(key=lambda x: x[0])
+    first, last = pairs[0][0], pairs[-1][0]
+    count_by_week = {p[1]: p[2] for p in pairs}
+    weeks = [f"W{i:02d}" for i in range(first, last + 1)]
+    counts = [count_by_week.get(w, 0) for w in weeks]
+    return weeks, counts
+
+
+def forecast_tickets(
+    weeks: list[str],
+    counts: list[int],
+    horizon_labels: list[str],
+    *,
+    window_n: int = 8,
+    min_history_weeks: int = 12,
+) -> ForecastResult:
+    scope_label = ""
+    if len(weeks) < min_history_weeks:
+        return ForecastResult(
+            points=(),
+            ci80_lo=(),
+            ci80_hi=(),
+            ci95_lo=(),
+            ci95_hi=(),
+            method_used="trend",
+            weeks_ahead=tuple(horizon_labels),
+            scope_label=scope_label,
+            min_history_weeks=min_history_weeks,
+            sufficient_history=False,
+            history_weeks=tuple(weeks),
+            history_counts=tuple(counts),
+        )
+
+    y = np.array(counts, dtype=float)
+    n = len(y)
+    win = min(window_n, n)
+    y_win = y[-win:]
+    x_win = np.arange(win, dtype=float)
+
+    method: MethodUsed = "trend"
+    if n >= 52 and len(horizon_labels) <= 4:
+        trend_rmse = _holdout_rmse_trend(y, holdout=4, window_n=window_n)
+        naive_rmse = _holdout_rmse_seasonal_naive(y, holdout=4)
+        if naive_rmse < trend_rmse:
+            method = "seasonal_naive"
+
+    points: list[float] = []
+    lo80: list[float] = []
+    hi80: list[float] = []
+    lo95: list[float] = []
+    hi95: list[float] = []
+
+    if method == "seasonal_naive":
+        residual = _seasonal_naive_residuals(y, holdout=min(4, n // 4))
+        se = float(np.std(residual, ddof=1)) if len(residual) > 1 else 0.0
+        for h, label in enumerate(horizon_labels, start=1):
+            idx = n - 52 + h - 1
+            if idx < 0:
+                idx = 0
+            pt = float(y[idx]) if idx < n else float(np.mean(y_win))
+            points.append(max(0.0, pt))
+            for conf, lo_l, hi_l in ((0.80, lo80, hi80), (0.95, lo95, hi95)):
+                half = _ci_half(se, len(residual) if len(residual) > 2 else win, conf)
+                lo_l.append(max(0.0, pt - half))
+                hi_l.append(pt + half)
+    else:
+        slope, intercept, se = _ols_trend(x_win, y_win)
+        x_last = win - 1
+        for h, _label in enumerate(horizon_labels, start=1):
+            x_h = x_last + h
+            pt = intercept + slope * x_h
+            pt = max(0.0, float(pt))
+            points.append(pt)
+            for conf, lo_l, hi_l in ((0.80, lo80, hi80), (0.95, lo95, hi95)):
+                half = _prediction_ci_half(se, win, x_h, x_win, conf)
+                lo_l.append(max(0.0, pt - half))
+                hi_l.append(pt + half)
+
+    return ForecastResult(
+        points=tuple(points),
+        ci80_lo=tuple(lo80),
+        ci80_hi=tuple(hi80),
+        ci95_lo=tuple(lo95),
+        ci95_hi=tuple(hi95),
+        method_used=method,
+        weeks_ahead=tuple(horizon_labels),
+        scope_label=scope_label,
+        min_history_weeks=min_history_weeks,
+        sufficient_history=True,
+        history_weeks=tuple(weeks),
+        history_counts=tuple(counts),
+    )
+
+
+def try_ticket_forecast_answer(
+    frame: pd.DataFrame, text: str
+) -> str | None:
+    question = _normalize(text)
+    if not wants_ticket_forecast(question):
+        return None
+    if wants_predictive_chart(question):
+        return None
+
+    base_filters, year_notice = apply_default_year_filters(
+        frame,
+        question,
+        _filters(
+            frame,
+            question,
+            include_single_week=False,
+            include_single_month=False,
+        ),
+    )
+    if year_notice:
+        return year_notice
+
+    try:
+        weeks, counts = build_weekly_count_series(frame, base_filters)
+    except QueryError as exc:
+        return str(exc)
+    if not weeks:
+        return "Tidak ada data mingguan untuk scope ini, jadi forecast tidak bisa dihitung."
+
+    last_hist = weeks[-1]
+    horizon = parse_forecast_horizon(question, last_hist_week=last_hist)
+    if isinstance(horizon, str):
+        return horizon
+    if not horizon:
+        return "Tidak bisa menentukan minggu tujuan forecast."
+
+    scope = _scope_label(base_filters)
+    result = replace(forecast_tickets(weeks, counts, horizon), scope_label=scope.strip())
+    return format_forecast_text(result)
+
+
+def format_forecast_text(result: ForecastResult) -> str:
+    lines = [DISCLAIMER_ID, ""]
+    scope = f" {result.scope_label}" if result.scope_label else ""
+    if not result.sufficient_history:
+        lines.append(
+            INSUFFICIENT_HISTORY_MSG.format(min_weeks=result.min_history_weeks)
+            + scope
+            + "."
+        )
+        return "\n".join(lines)
+
+    method_label = (
+        "trend (rolling mean + regresi linear)"
+        if result.method_used == "trend"
+        else "seasonal naive (minggu setahun lalu)"
+    )
+    lines.append(f"Proyeksi jumlah tiket{scope} — metode: {method_label}.")
+    for i, wk in enumerate(result.weeks_ahead):
+        pt = round(result.points[i])
+        lo80, hi80 = round(result.ci80_lo[i]), round(result.ci80_hi[i])
+        lo95, hi95 = round(result.ci95_lo[i]), round(result.ci95_hi[i])
+        lines.append(
+            f"- {wk}: {pt} tiket [80%: {lo80}–{hi80}, 95%: {lo95}–{hi95}]"
+        )
+    return "\n".join(lines)
+
+
+def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
+    """Return ChartResponse, error str, or None."""
+    from src.chart_response import ChartResponse
+    from src.charts import _chart_caption, _chart_summary, plot_ticket_forecast
+
+    question = _normalize(text)
+    if not wants_predictive_chart(question) or not wants_ticket_forecast(question):
+        return None
+
+    base_filters, year_notice = apply_default_year_filters(
+        frame,
+        question,
+        _filters(
+            frame,
+            question,
+            include_single_week=False,
+            include_single_month=False,
+        ),
+    )
+    if year_notice:
+        return year_notice
+
+    try:
+        weeks, counts = build_weekly_count_series(frame, base_filters)
+    except QueryError as exc:
+        return str(exc)
+    if not weeks:
+        return "Tidak ada data mingguan untuk scope ini."
+
+    hist_weeks, hist_counts, forecast_weeks = _split_hist_forecast_weeks(
+        question, weeks, counts
+    )
+    if not forecast_weeks:
+        last = weeks[-1]
+        parsed = parse_forecast_horizon(question, last_hist_week=last)
+        if isinstance(parsed, str):
+            return parsed
+        forecast_weeks = parsed
+        hist_weeks, hist_counts = weeks, counts
+
+    scope = _scope_label(base_filters)
+    result = replace(
+        forecast_tickets(weeks, counts, list(forecast_weeks)),
+        scope_label=scope.strip(),
+    )
+
+    if not result.sufficient_history:
+        return (
+            INSUFFICIENT_HISTORY_MSG.format(min_weeks=result.min_history_weeks)
+            + (f" {scope}" if scope else "")
+            + "."
+        )
+
+    hist_labels = [f"W{int(w[1:])}" for w in hist_weeks]
+    fc_labels = [f"W{int(w[1:])}" for w in forecast_weeks]
+    fc_points = [round(p) for p in result.points]
+
+    span = f"{hist_labels[0]} - {fc_labels[-1]}" if hist_labels else fc_labels[-1]
+    fig = plot_ticket_forecast(
+        hist_labels,
+        hist_counts,
+        fc_labels,
+        fc_points,
+        result.ci80_lo,
+        result.ci80_hi,
+        span,
+        _chart_caption(base_filters),
+    )
+    extra = (
+        f"Forecast {', '.join(fc_labels)}: "
+        + ", ".join(f"{lbl}≈{pt}" for lbl, pt in zip(fc_labels, fc_points))
+        + f". Metode: {result.method_used}."
+    )
+    summary = _chart_summary(f"Prediksi trend tiket {span}", base_filters, extra=extra)
+    summary = f"{DISCLAIMER_ID}\n\n{summary}"
+    return ChartResponse(summary=summary, figure=fig)
+
+
+def _split_hist_forecast_weeks(
+    question: str,
+    weeks: list[str],
+    counts: list[int],
+) -> tuple[list[str], list[int], list[str]]:
+    """Chart range W48-W52: solid history through last week <= min(range), forecast rest."""
+    explicit = parse_week_range(question)
+    if not explicit or len(explicit) < 2:
+        return weeks, counts, []
+    lo, hi = int(explicit[0][1:]), int(explicit[-1][1:])
+    if hi <= lo:
+        return weeks, counts, []
+    last_data_week = int(weeks[-1][1:])
+    pivot = lo
+    by_week = dict(zip(weeks, counts))
+    hist_weeks = [w for w in weeks if int(w[1:]) <= pivot]
+    hist_counts = [by_week[w] for w in hist_weeks]
+    fc_weeks = [f"W{i:02d}" for i in range(max(pivot, last_data_week) + 1, hi + 1)]
+    if not fc_weeks:
+        fc_weeks = [f"W{i:02d}" for i in range(pivot + 1, hi + 1)]
+    return hist_weeks, hist_counts, fc_weeks
+
+
+def _ols_trend(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
+    n = len(x)
+    if n < 2:
+        mean_y = float(np.mean(y))
+        return 0.0, mean_y, 0.0
+    slope, intercept = np.polyfit(x, y, 1)
+    resid = y - (intercept + slope * x)
+    df = n - 2
+    if df < 1:
+        se = float(np.std(resid, ddof=0))
+    else:
+        se = math.sqrt(float(np.sum(resid**2) / df))
+    return float(slope), float(intercept), se
+
+
+def _prediction_ci_half(
+    se: float, n: int, x_h: float, x_train: np.ndarray, confidence: float
+) -> float:
+    if n < 2 or se <= 0:
+        return 0.0
+    x_mean = float(np.mean(x_train))
+    ss_x = float(np.sum((x_train - x_mean) ** 2))
+    if ss_x <= 0:
+        pred_se = se * math.sqrt(1 + 1 / n)
+    else:
+        pred_se = se * math.sqrt(1 + 1 / n + (x_h - x_mean) ** 2 / ss_x)
+    t_crit = _t_critical(n - 2, confidence)
+    return t_crit * pred_se
+
+
+def _ci_half(se: float, df: int, confidence: float) -> float:
+    if se <= 0:
+        return 0.0
+    t_crit = _t_critical(max(1, df), confidence)
+    return t_crit * se
+
+
+def _t_critical(df: int, confidence: float) -> float:
+    alpha = (1 - confidence) / 2
+    if df >= 60:
+        from statistics import NormalDist
+
+        return NormalDist().inv_cdf(1 - alpha)
+    table = {
+        1: 12.706,
+        2: 4.303,
+        3: 3.182,
+        4: 2.776,
+        5: 2.571,
+        6: 2.447,
+        7: 2.365,
+        8: 2.306,
+        9: 2.262,
+        10: 2.228,
+        15: 2.131,
+        20: 2.086,
+        30: 2.042,
+    }
+    df_key = min(max(df, 1), 30)
+    t95 = table.get(df_key, 2.042)
+    if confidence >= 0.94:
+        return t95
+    return t95 * 0.674 / 1.96
+
+
+def _holdout_rmse_trend(y: np.ndarray, holdout: int, window_n: int) -> float:
+    if len(y) <= holdout + 2:
+        return float("inf")
+    errors: list[float] = []
+    for i in range(holdout):
+        end = len(y) - holdout + i
+        start = max(0, end - window_n)
+        segment = y[start:end]
+        if len(segment) < 2:
+            continue
+        x = np.arange(len(segment), dtype=float)
+        slope, intercept, _ = _ols_trend(x, segment)
+        pred = intercept + slope * (len(segment))
+        actual = y[end]
+        errors.append((pred - actual) ** 2)
+    if not errors:
+        return float("inf")
+    return math.sqrt(sum(errors) / len(errors))
+
+
+def _holdout_rmse_seasonal_naive(y: np.ndarray, holdout: int) -> float:
+    if len(y) < 52 + holdout:
+        return float("inf")
+    errors: list[float] = []
+    for i in range(holdout):
+        idx = len(y) - holdout + i
+        pred = y[idx - 52]
+        errors.append((pred - y[idx]) ** 2)
+    return math.sqrt(sum(errors) / len(errors))
+
+
+def _seasonal_naive_residuals(y: np.ndarray, holdout: int) -> np.ndarray:
+    if len(y) < 53:
+        return np.array([], dtype=float)
+    holdout = min(holdout, len(y) - 52)
+    resid: list[float] = []
+    for i in range(holdout):
+        idx = len(y) - holdout + i
+        resid.append(float(y[idx] - y[idx - 52]))
+    return np.array(resid, dtype=float)

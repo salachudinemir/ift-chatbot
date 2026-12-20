@@ -30,6 +30,14 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse:
     local = local_answer(frame, text)
     if local is not None:
         return local
+    from src.forecast import is_predictive_question
+
+    if is_predictive_question(text):
+        return (
+            "Pertanyaan prediktif hanya dijawab lewat modul forecast lokal. "
+            "Coba misalnya: «Prediksi jumlah tiket W51-W52» atau «Forecast tiket 2 minggu ke depan». "
+            "Forecast kepatuhan MTTR belum tersedia (fase B)."
+        )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
         return (

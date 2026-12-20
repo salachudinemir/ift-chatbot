@@ -95,6 +95,12 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     if ticket:
         return _lookup(frame, ticket)
 
+    from src.forecast import try_ticket_forecast_answer
+
+    forecast_result = try_ticket_forecast_answer(frame, text)
+    if forecast_result is not None:
+        return forecast_result
+
     from src.charts import try_chart_answer
 
     chart_result = try_chart_answer(frame, text)

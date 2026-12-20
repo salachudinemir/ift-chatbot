@@ -37,6 +37,12 @@ COMPLIANCE_HINTS = ("compliance", "kepatuhan", "meet sla")
 
 def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | None:
     """Return a chart, an error string, or None if the text is not a chart request."""
+    from src.forecast import try_ticket_forecast_chart
+
+    forecast_chart = try_ticket_forecast_chart(frame, text)
+    if forecast_chart is not None:
+        return forecast_chart
+
     question = _normalize(text)
     if not question or not _wants_chart(question):
         return None
@@ -391,6 +397,52 @@ def _chart_summary(title: str, base_filters: list[dict], extra: str) -> str:
         lines.append(f"Vendor: {', '.join(vendors)}.")
     lines.append(extra)
     return " ".join(lines)
+
+
+def plot_ticket_forecast(
+    hist_labels: list[str],
+    hist_counts: list[int],
+    fc_labels: list[str],
+    fc_points: list[int],
+    ci80_lo: tuple[float, ...],
+    ci80_hi: tuple[float, ...],
+    span: str,
+    caption: str,
+) -> Figure:
+    """Historical bars/lines solid; forecast line dashed with optional 80% band."""
+    all_labels = hist_labels + fc_labels
+    fig, ax = plt.subplots(figsize=(10, 5))
+    if hist_labels:
+        ax.bar(hist_labels, hist_counts, color="#1f77b4", label="Riwayat")
+    if fc_labels:
+        x_fc = list(range(len(hist_labels), len(hist_labels) + len(fc_labels)))
+        ax.plot(
+            x_fc,
+            fc_points,
+            color="#ff7f0e",
+            linestyle="--",
+            marker="o",
+            linewidth=2,
+            label="Proyeksi",
+        )
+        if len(ci80_lo) == len(fc_labels):
+            ax.fill_between(
+                x_fc,
+                list(ci80_lo),
+                list(ci80_hi),
+                color="#ff7f0e",
+                alpha=0.2,
+                label="Pita 80%",
+            )
+    ax.set_xticks(range(len(all_labels)))
+    ax.set_xticklabels(all_labels, rotation=45 if len(all_labels) > 8 else 0)
+    ax.set_title(f"Prediksi Ticket Trend {span}")
+    ax.set_xlabel("Week")
+    ax.set_ylabel("Total Ticket")
+    ax.legend(loc="upper left", fontsize=8)
+    fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
+    fig.tight_layout(rect=[0, 0.04, 1, 1])
+    return fig
 
 
 def _plot_ticket_trend(
