@@ -20,17 +20,23 @@ Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
 
 Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, aplikasi bisa meminta bantuan model—tetap **hanya dengan data dari file Anda**.
 
-## Fitur prediktif (fase A — jumlah tiket per minggu)
+## Fitur prediktif — **tersedia (fase A)**
 
-**Live (fase A):** proyeksi **jumlah tiket** per minggu dari pola historis (trend + opsional seasonal naive), dengan **peringatan proyeksi** wajib di setiap jawaban. Filter tahun, vendor, dan geo sama seperti pertanyaan deskriptif. **Belum live:** forecast kepatuhan MTTR, mean MTTR, dan flag anomali (fase B–C).
+Proyeksi **jumlah tiket** per minggu (bukan angka faktual) dari pola historis di file yang dimuat: regresi trend pada window terakhir, opsional seasonal naive jika riwayat panjang. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Setiap jawaban memuat **peringatan proyeksi**, titik proyeksi per minggu, dan pita **80% / 95%**.
 
-Perintah contoh (**live** — salin ke chat):
+Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase B–C. Spesifikasi: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
-- `Prediksi jumlah tiket W51-W52`
-- `Forecast tiket 2 minggu ke depan`
-- `Grafik prediksi trend tiket W48 sampai W52`
+| Perintah (salin ke chat) | Keluaran | Disclaimer + CI |
+|--------------------------|----------|-----------------|
+| `Prediksi jumlah tiket W51-W52` | Teks: proyeksi per minggu + metode | Ya — blok peringatan + `[80%: …, 95%: …]` tiap minggu |
+| `Forecast tiket 2 minggu ke depan` | Teks: dua minggu setelah minggu terakhir berdata di scope tahun | Sama |
+| `Grafik prediksi tiket W51-W52` | Grafik: riwayat solid + garis proyeksi putus-putus + pita 80% | Ya — di ringkasan grafik |
 
-Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
+```
+Prediksi jumlah tiket W51-W52
+Forecast tiket 2 minggu ke depan
+Grafik prediksi tiket W51-W52
+```
 
 ## Cara membuka (3 langkah)
 

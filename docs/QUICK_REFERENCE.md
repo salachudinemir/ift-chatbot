@@ -49,7 +49,12 @@ Grafik MTTR SA W40 - W49 untuk vendor Famika Mandau dan Sentratel
 Grafik MTTR NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
 Grafik MTTR SA & NSA W40 - W49 untuk vendor Famika Mandau dan Sentratel
 INC-20261203-00004272
+Prediksi jumlah tiket W51-W52
+Forecast tiket 2 minggu ke depan
+Grafik prediksi tiket W51-W52
 ```
+
+**Prediktif (fase A):** ketiga baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95%. Detail: [PANDUAN § Fitur prediktif](PANDUAN_PENGGUNA.md#fitur-prediktif--tersedia-fase-a).
 
 **Setara bulan:** [PANDUAN § Setara bulan](PANDUAN_PENGGUNA.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 
@@ -73,6 +78,7 @@ INC-20261203-00004272
 | Kepatuhan MTTR | `Grafik MTTR compliance W36–W49` | `Grafik MTTR compliance Jul - Nov` (sumbu bulan) |
 | Link availability | `… W36–W49 Java` | `… Jul - Nov Java` (sumbu minggu turunan + teks `minggu W…`) |
 | MTTR SA / NSA | `Grafik MTTR SA W40–W49 …` | `Grafik MTTR SA & NSA Jul - Nov …` (sumbu minggu + `Bulan …, minggu W…`) |
+| **Prediksi tiket (fase A)** | `Prediksi jumlah tiket W51-W52` (teks) | `Grafik prediksi tiket W51-W52` (riwayat + proyeksi) |
 
 Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [PANDUAN § Grafik di chat](PANDUAN_PENGGUNA.md#grafik-di-chat).
 
