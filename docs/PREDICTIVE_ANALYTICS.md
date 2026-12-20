@@ -1,0 +1,144 @@
+# Analitik Prediktif — Proposal Ruang Lingkup (v2.0)
+
+| Field | Value |
+|-------|-------|
+| Produk | IFT Incident Ticket Chatbot |
+| Versi dokumen | Proposal v2.0 (belum diimplementasi) |
+| Status | **Rencana** — tidak ada kode ML di rilis v1 |
+| Audiens | Manajemen / operator (Bahasa Indonesia) · Engineer (bagian English di bawah) |
+
+## 1. Tujuan
+
+Memberi tim operasi dan pelaporan **proyeksi singkat** (bukan laporan historis) atas pola tiket gangguan fiber—misalnya perkiraan jumlah tiket minggu depan atau tren kepatuhan MTTR—agar perencanaan kapasitas NOC/vendor bisa dimulai **tanpa** membuka pivot manual.
+
+**Perbedaan dengan chat deskriptif v1 (rilis sekarang):**
+
+| Aspek | v1 (deskriptif, aktif) | v2 (prediktif, diusulkan) |
+|--------|-------------------------|----------------------------|
+| Pertanyaan | “Berapa jumlah tiket W49?” → angka **faktual** dari data | “Prediksi jumlah tiket W51–W52” → angka **proyeksi** dari pola historis |
+| Sumber angka | `run_query` pada baris yang ada | Modul forecast pada agregat mingguan historis |
+| Grafik | Hanya periode dengan data aktual | Garis/batang **riwayat solid** + **forecast putus-putus** |
+| Jaminan | 100% selaras query (SRS FR-E09) | **Tidak** dijamin akurat; disclaimer wajib |
+
+v1 **tetap tidak** memuat prediksi; lihat [PRD.md §7](PRD.md#7-out-of-scope-v1) dan [§5.4](PRD.md#54-predictive-analytics-proposed-v2).
+
+## 2. Contoh pertanyaan bahasa alami
+
+Contoh niat (ID/EN) yang harus dikenali di Phase A–C (detail SRS **FR-P01**):
+
+- `Prediksi jumlah tiket W51-W52`
+- `Forecast tiket minggu depan untuk Famika Mandau dan Sentratel`
+- `Proyeksi trend tiket 4 minggu ke depan`
+- `Forecast MTTR compliance minggu depan`
+- `Prediksi kepatuhan MTTR W50 tahun 2026`
+
+Kata pemicu (non-eksklusif): `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict`.
+
+## 3. Metrik yang dapat diprediksi
+
+| Prioritas | Metrik | Agregasi | Bucket waktu | Phase |
+|-----------|--------|----------|--------------|-------|
+| P0 | **Jumlah tiket** | `count` | per `Week` (utama); opsional per `Month` | A |
+| P1 | **MTTR compliance %** | Meet SLA ÷ total × 100 (sama definisi v1) | per `Week` / `Month` | B |
+| P2 | **Rata-rata durasi MTTR** (mean `MTTR_Hours` atau SA/NSA terpisah) | `mean` pada subset > 0 | per `Week` | B (opsional) |
+| P3 | **Flag anomali** | Sinyal “jauh dari band forecast” pada minggu terakhir riwayat | per `Week` | C |
+
+Semua filter deskriptif yang sudah ada (vendor multi, zona, region, **tahun eksplisit**) harus **parity** dengan FR-E15 / FR-E16 sebelum agregat historis dibentuk.
+
+## 4. Metode v2.0 yang diusulkan
+
+Data insiden telekom **jarang, ber-noise, dan tidak selalu musiman panjang**. Model berat (ARIMA penuh, deep learning) berisiko overfit pada ~20–52 titik mingguan per tahun. Proposal **v2.0**:
+
+### 4.1 Baseline utama: rolling mean + linear trend
+
+1. Bangun deret mingguan \(y_t\) = jumlah tiket (atau % compliance) untuk minggu \(t\) dalam scope (tahun + vendor + geo).
+2. Ambil **N minggu terakhir** yang punya data (default **N = 8**, konfigurabel).
+3. **Level:** \(\bar{y} =\) mean \(y\) pada window N.
+4. **Trend:** regresi linear sederhana \(y_t = a + b t\) pada window yang sama; ekstrapolasi 1–K minggu ke depan (K dari pertanyaan user, default K = 1).
+5. **Point forecast** minggu \(t+h\): \(\hat{y}_{t+h} = \bar{y} + b \cdot h\) (atau evaluasi regresi di indeks future).
+
+**Alasan:** transparan, murah CPU, mudah diuji regresi; cocok untuk pitch manajemen dan SRS “angka hanya dari modul”.
+
+### 4.2 Fallback: seasonal naive (opsional)
+
+Jika history ≥ **52 minggu dalam tahun yang sama** dan user meminta horizon ≤ 4 minggu: alternatif \(\hat{y}_{t+h} = y_{t+h-52}\) (nilai minggu setahun lalu). Dipilih hanya jika RMSE holdout pada 4 minggu terakhir **lebih baik** daripada baseline 4.1 (evaluasi internal, tidak perlu dijelaskan panjang ke user).
+
+### 4.3 Confidence interval (CI)
+
+Pada residual regresi / naive di window N:
+
+- Tampilkan **pita 80%** dan **95%** di teks (mis. `Proyeksi W51: 42 tiket [80%: 35–49, 95%: 31–53]`).
+- Di grafik: area semi-transparan atau garis titik-titik untuk band 80%; forecast line **putus-putus**; riwayat **solid**.
+
+Metode CI: residual standard error × faktor t (df = N−2) untuk interval regresi sederhana; untuk count, pertimbangkan **Poisson** atau **log-transform** pada iterasi berikutnya jika variance >> mean.
+
+## 5. Disclaimer wajib (setiap jawaban prediktif)
+
+Teks standar (boleh disingkat sedikit, makna harus sama), **selalu** di awal atau akhir balasan:
+
+> **Peringatan proyeksi:** Angka di bawah adalah **perkiraan**, bukan fakta operasional. Perhitungan memakai **data historis yang sedang dimuat** di aplikasi; **akurasi tidak dijamin**. Keputusan kapasitas atau SLA tetap harus mengacu data aktual dan kebijakan internal.
+
+SRS: **FR-P04**.
+
+## 6. Persyaratan data
+
+| Aturan | Detail |
+|--------|--------|
+| Minimum riwayat | ≥ **12 minggu** dengan ≥ 1 tiket total di scope (config); jika tidak cukup → pesan jelas “riwayat tidak cukup untuk forecast” |
+| Tahun | Sama **FR-E15**: tanpa tahun eksplisit → hanya `Year = tahun berjalan`; prediksi **tidak** mencampur tahun dalam satu deret |
+| Tahun eksplisit | `tahun 2025` → deret hanya dari 2025; horizon forward relatif ke minggu terakhir **berdata** di tahun itu |
+| Vendor multi | Parsing **sama FR-E16** (`dan` / `and` / koma; Famika Mandau, dll.) |
+| Kolom wajib | `Week`, `Year` untuk forecast mingguan; `SLA_Status` untuk compliance forecast |
+| PostgreSQL | **Opsional** v2; sumber bisa tetap Excel in-memory seperti v1 |
+
+## 7. Integrasi sistem
+
+- **year_scope:** `apply_default_year_filters` / `question_has_explicit_year` sebelum agregasi historis (**FR-P03**).
+- **Week / Month:** parser rentang existing (`chart_period`, FR-E30/E31) untuk menentukan horizon dan label sumbu; forecast bucket mengikuti grain pertanyaan.
+- **Router:** intent prediktif di **local path** dulu; LLM hanya memformat teks dari struktur `ForecastResult`, **tidak** mengisi angka (**FR-P06**, selaras FR-R04/FR-E09).
+- **UI:** extend `ChartResponse` atau tipe baru dengan flag `includes_forecast`; matplotlib: hist solid + forecast dashed (**FR-P05**).
+
+Modul baru (rencana): `src/forecast.py` (engine), hook di `engine.py` / `charts.py`.
+
+## 8. Rencana fase
+
+| Phase | Deliverable | Kriteria selesai |
+|-------|-------------|------------------|
+| **A** | Forecast **jumlah tiket** per minggu, teks + opsional grafik | Appendix B SRS contoh P1–P3 lolos smoke |
+| **B** | Forecast **compliance %** + opsional mean MTTR | Disclaimer + CI + filter vendor/tahun |
+| **C** | **Anomali** (minggu riwayat terakhir di luar pita 95%) | Flag di teks, tanpa alarm eksternal |
+
+## 9. Ketergantungan dan risiko
+
+| Item | Catatan |
+|------|---------|
+| **PostgreSQL** | Tidak wajib Phase A; mirror DB memudahkan history panjang nanti |
+| **OpenAI** | Opsional; prediksi harus jalan tanpa API key |
+| **Data sparse** | Minggu 0 tiket → trend tidak stabil; turunkan confidence atau tolak forecast |
+| **Perubahan definisi SLA** | Compliance historis bisa shift; dokumentasikan versi loader |
+| **Event luar biasa** | Gempa, cut massal → outlier; tidak ada auto-deteksi kecuali Phase C sederhana |
+| **Hallucination** | Mitigasi: satu modul numerik, LLM dilarang angka bebas (**FR-P06**) |
+
+---
+
+## For engineers (English)
+
+**Scope:** Add a **forecasting layer** on top of existing `run_query` weekly/monthly aggregates—not replacement. No ML training pipeline in v2.0; use **transparent baselines** (rolling mean + OLS trend on last N weeks; optional seasonal naive when ≥52 weeks same year).
+
+**API sketch (proposed):**
+
+```text
+build_weekly_series(frame, filters) -> pd.Series  # index Week order
+forecast(series, horizon_k, method="trend"|"seasonal_naive") -> ForecastResult
+ForecastResult: points[], ci80[], ci95[], method_used, disclaimer_id, scope_label
+```
+
+**Intent routing:** Keywords + horizon patterns in `engine.py`; if matched, call `forecast` then format; return `None` only when not predictive.
+
+**Charts:** Reuse `charts.py` styling; add dashed line for `points`; historical bars/lines unchanged for past weeks only.
+
+**Testing:** Golden tests on synthetic weekly series (trend up, flat, sparse zeros); assert disclaimer present; assert numbers match module output for LLM-off path.
+
+**SRS:** [FR-P01–FR-P06](SRS.md#35-predictive-analytics-proposed-forecast-engine) — status **Proposed**. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance-proposed).
+
+**References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition.

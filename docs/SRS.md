@@ -116,7 +116,20 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E31 | **Month scope (charts):** charts accept month range when week range absent; **all** trend charts (ticket, compliance, MTTR duration, link availability) use **month axis** (one bucket per month, labels `Jul` … `Nov`). Summary/caption may include **`data minggu Wn - Wm`** from distinct weeks in scoped data. Explicit week range still wins (week axis). Chart path disables single-month NL filter duplication (`include_single_month=False`). | Implemented (`src/chart_period.py`, `charts.py`, `mttr_sa_nsa.py`, `link_avail.py`) |
 | FR-E32 | **Compliance trend chart summary (multi bucket):** line plot = % per Week or Month (FR-E10 per bucket). Footer shows **aggregate** compliance % = total Meet SLA ÷ total tickets in range **with those counts** (must match text C4 for same filters). If bucket count > 1, also state **arithmetic mean of per-bucket line values** separately—not paired with aggregate counts (mirror `mttr_sa_nsa._duration_summary_extra`). Single bucket: one % + counts aligned with text. | Implemented (`charts._compliance_summary_extra`) |
 
-### 3.5 Router (`router.py`)
+### 3.5 Predictive analytics (proposed forecast engine)
+
+Planned module `src/forecast.py` (and hooks in `engine.py` / `charts.py`). **Not implemented in v1.** Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| FR-P01 | **Predictive intent detection:** recognize NL phrases (`prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict`) with horizon (e.g. next week, `W51-W52`, “minggu depan”, `4 minggu ke depan`); distinguish from descriptive count/compliance/chart intents. | Proposed |
+| FR-P02 | **Forecast engine module:** build weekly (primary) or monthly aggregate series via existing `run_query` + filters; compute point forecast using **rolling mean + linear trend** on last **N** weeks (default N=8); optional **seasonal naive** when ≥52 weeks in scope year and better holdout RMSE; expose structured result (points, ci80, ci95, method, scope label). | Proposed |
+| FR-P03 | **Scoped filters:** before series build, apply **FR-E15** (`year_scope`) and **FR-E16** (multi-vendor `Vendor` op `in`) parity with descriptive paths; reject or message when history &lt; minimum weeks (e.g. 12) in scope. | Proposed |
+| FR-P04 | **Disclaimer text:** every predictive reply includes mandatory warning (projection not fact; based on loaded historical data; accuracy not guaranteed)—standard copy in PREDICTIVE_ANALYTICS.md §5. | Proposed |
+| FR-P05 | **Chart overlay forecast:** when user requests predictive chart, render **historical** period solid (existing styles) and **forecast** period dashed line; optional shaded 80% band; summary cites `Tahun yyyy` and vendors like FR-E20. | Proposed |
+| FR-P06 | **No hallucination:** all forecast numbers, intervals, and scope labels MUST come from forecast module output only; LLM path (if any) may paraphrase but MUST NOT invent metrics (same rule as FR-E09 / FR-R04). | Proposed |
+
+### 3.6 Router (`router.py`)
 
 | ID | Requirement |
 |----|-------------|
@@ -128,7 +141,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-R06 | Load env via `python-dotenv` (`.env` not committed). |
 | FR-R07 | Before each `query_rows` execution, if the user did not name a year, inject `Year=date.today().year` into tool `filters` via `year_scope.apply_default_year_to_spec` (**same rules as FR-E15**, including charts and any future aggregates). Skip for ticket-ID-only lookups; return tool error JSON when current year has no rows in scope. |
 
-### 3.6 Application (`app.py`)
+### 3.7 Application (`app.py`)
 
 | ID | Requirement |
 |----|-------------|
@@ -166,6 +179,8 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
 | `docs/USER_GUIDE.md` | Admins / developers | Install, env, engine modules (`mttr_sa_nsa.py`, `chart_period.py`), smoke test—points to PANDUAN for commands |
 | SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
+| SRS Appendix B | QA / product | Proposed predictive commands mapped to FR-P01–P06 |
+| `docs/PREDICTIVE_ANALYTICS.md` | Product + engineering | Predictive v2 scope, method, disclaimer, phases |
 | PRD §4.3.1 / USER_GUIDE | Product + engineering | Default calendar year and chart capabilities (source of truth) |
 
 ## 7. External interfaces
@@ -190,6 +205,8 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | link_avail.py | FR-E24–E25, FR-E28 |
 | mttr_sa_nsa.py | FR-E27, FR-E29 |
 | chart_response.py | FR-E20 |
+| forecast.py (planned) | FR-P02–P06 |
+| engine.py (forecast dispatch, planned) | FR-P01 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
 
@@ -230,3 +247,21 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 **Deck demo codes (training):** `docs/PANDUAN_PENGGUNA.md` § Kode demo deck maps **A–J** (B1, C4, D1–D4, H2, I1, …) to `Chatbot_Demo_Perintah_Resmi.pptx`; scope examples **D1** (global W43 NSA) vs **H2** (vendor W43 bar) may differ by filter—expected.
 
 User docs: `docs/PANDUAN_PENGGUNA.md` (§ Contoh perintah resmi), `docs/QUICK_REFERENCE.md`, `docs/USER_GUIDE.md`.
+
+## Appendix B — Contoh perintah prediktif (acceptance, proposed)
+
+**Status:** requirements **FR-P01–FR-P06** are **Proposed**; commands below are **not** valid for v1 acceptance until Phase A ships. Copy and behavior spec: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
+
+| # | Example command (future) | Primary FR | Acceptance (when implemented) |
+|---|--------------------------|------------|--------------------------------|
+| P1 | `Prediksi jumlah tiket W51-W52` | FR-P01, FR-P02, FR-P03, FR-P04, FR-P06 | Reply shows point forecast per week + CI text; disclaimer present; numbers traceable to `forecast` module; default year if omitted |
+| P2 | `Forecast tiket 4 minggu ke depan untuk Famika Mandau dan Sentratel` | FR-P01, FR-P02, FR-P03, FR-P04, FR-E16 | Vendor filter matches descriptive FR-E16; per-vendor optional breakdown per product decision |
+| P3 | `Grafik prediksi trend tiket W48 sampai W52` | FR-P01, FR-P05, FR-P02 | Chart: W48 and prior solid historical counts; W49–W52 dashed forecast; caption `Tahun yyyy` |
+| P4 | `Forecast MTTR compliance minggu depan` | FR-P01, FR-P02, FR-P04 | Compliance % forecast uses FR-E10 definition on historical weeks; disclaimer; no LLM-invented % |
+| P5 | `Prediksi kepatuhan MTTR W50 tahun 2026` | FR-P03, FR-P02, FR-P04 | Explicit year 2026 only; horizon relative to last week with data in 2026 |
+| P6 | `Prediksi jumlah tiket minggu depan` (workbook &lt; 12 weeks in scope) | FR-P03 | Clear insufficient-history message; **no** fabricated forecast values |
+
+**Notes:**
+
+- Omitting year → **current calendar year** for historical series (FR-P03 / FR-E15).
+- LLM-enabled deployments: after tool/module returns `ForecastResult`, model must not alter numeric fields (FR-P06 / FR-R04).

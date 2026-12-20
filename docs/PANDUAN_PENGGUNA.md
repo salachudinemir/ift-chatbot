@@ -20,6 +20,10 @@ Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
 
 Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, aplikasi bisa meminta bantuan model—tetap **hanya dengan data dari file Anda**.
 
+## Fitur prediktif (rencana)
+
+**Belum tersedia di rilis saat ini.** Rencana v2 mencakup pertanyaan seperti *prediksi jumlah tiket minggu depan* atau *forecast kepatuhan MTTR*, dengan grafik riwayat + garis proyeksi dan peringatan bahwa angka bukan fakta operasional. Detail untuk manajemen dan tim teknis: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**. Jangan gunakan contoh perintah prediktif di dokumen itu sebagai perintah live sampai fitur diumumkan resmi.
+
 ## Cara membuka (3 langkah)
 
 1. **Pastikan file tracker** (mis. `Master_Tracker_Analysis.xlsx`) ada di folder aplikasi atau siap diunggah. Untuk angka **link availability** selaras dashboard BOD, letakkan juga **`IFT_MFD_Inventory.xlsx`** di folder yang sama (opsional; tanpa file ini chat memakai perkiraan dari segmen di tracker).

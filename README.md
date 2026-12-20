@@ -26,6 +26,7 @@ Natural-language chat over **IFT master tracker** incident data (Excel today; Po
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Current design and future voice/data layers |
 | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | Tracker columns and SLA/MTTR rules |
 | [docs/LINK_AVAILABILITY.md](docs/LINK_AVAILABILITY.md) | Link availability formula and Circle/Zone mapping (dashboard spec) |
+| [docs/PREDICTIVE_ANALYTICS.md](docs/PREDICTIVE_ANALYTICS.md) | Predictive analytics scope proposal (v2, not implemented in v1) |
 
 ## Quick start
 

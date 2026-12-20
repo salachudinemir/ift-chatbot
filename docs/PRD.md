@@ -108,6 +108,14 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 - Saved sessions, export of answers, auth for multi-tenant deployment
 - Scheduled Excel → DB sync
 
+### 5.4 Predictive analytics (proposed v2)
+
+**Not in v1.** The current release answers only **historical / factual** metrics from loaded rows (counts, compliance %, charts on past weeks). **Predictive** questions (forecast ticket volume, projected compliance, anomaly hints) are **out of scope for v1** and listed under [§7 Out of scope](#7-out-of-scope-v1).
+
+**Proposed v2** adds a local forecast layer on weekly (optional monthly) aggregates: rolling mean + linear trend (with optional seasonal naive for long history), **80%/95% confidence bands**, mandatory **disclaimer** on every predictive reply, chart overlay (solid history + dashed forecast), same **year** and **multi-vendor** rules as today. Phased delivery: ticket count → compliance → anomaly flags.
+
+Full product/technical proposal: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**. Software requirements: SRS **FR-P01–FR-P06** (status **Proposed**).
+
 ## 6. Success metrics
 
 | Metric | Target |
@@ -118,6 +126,7 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 
 ## 7. Out of scope (v1)
 
+- **Predictive / forecast analytics** (projections, confidence intervals, forward-looking charts)—see [§5.4](#54-predictive-analytics-proposed-v2) and [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) for the v2 proposal only
 - Writing or updating tickets in source systems
 - Arbitrary SQL or user-defined formulas over non-whitelisted columns
 - Committing customer workbook data to public repositories (sample data stays local)
@@ -125,5 +134,6 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 ## 8. References
 
 - [SRS.md](SRS.md) — software requirements aligned to `src/`
+- [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics scope proposal (v2)
 - [USER_GUIDE.md](USER_GUIDE.md) — run and example questions
 - [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — tracker columns
