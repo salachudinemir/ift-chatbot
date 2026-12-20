@@ -56,7 +56,7 @@ Prediksi jumlah tiket bulan Desember
 Grafik prediksi tiket Jul-Nov
 ```
 
-**Prediktif (fase A):** baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95% (mingguan atau bulanan). Panduan operator: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a). Ringkasan algoritma (trend 8 minggu / seasonal naive): [PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan).
+**Prediktif (fase A):** baris di atas → teks (**CI 80%/95%** + skor backtest RMSE/MAPE + **Arti skor backtest** narasi ID) atau grafik (**pita 90%** + label batas `↓`/`↑`) + **peringatan proyeksi**. CI **bukan** skor akurasi; backtest = fit holdout. [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a) · [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur).
 
 **Setara bulan:** [USER_GUIDE_NOC § Setara bulan](USER_GUIDE_NOC.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 

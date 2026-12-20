@@ -452,6 +452,34 @@ def _plot_year_footers(
         i = j
 
 
+def _annotate_forecast_ci_bounds(
+    ax,
+    x_fc: list[int],
+    fc_points: list[int],
+    ci90_lo: tuple[float, ...],
+    ci90_hi: tuple[float, ...],
+) -> None:
+    """Numeric labels on 90% band edges; offset when close to the point label."""
+    ylim = ax.get_ylim()
+    y_span = max(ylim[1] - ylim[0], 1.0)
+    min_gap = 0.04 * y_span
+    ci_style = dict(ha="center", fontsize=7, color="#b35900")
+    for xi, pt, lo, hi in zip(x_fc, fc_points, ci90_lo, ci90_hi):
+        lo_v, hi_v, pt_f = float(lo), float(hi), float(pt)
+        lo_txt = f"↓{int(round(lo_v))}"
+        hi_txt = f"↑{int(round(hi_v))}"
+        lo_kw = dict(ci_style, va="top")
+        hi_kw = dict(ci_style, va="bottom")
+        if pt_f - lo_v < min_gap:
+            lo_kw["textcoords"] = "offset points"
+            lo_kw["xytext"] = (0, -10)
+        if hi_v - pt_f < min_gap:
+            hi_kw["textcoords"] = "offset points"
+            hi_kw["xytext"] = (0, 10)
+        ax.annotate(lo_txt, (xi, lo_v), **lo_kw)
+        ax.annotate(hi_txt, (xi, hi_v), **hi_kw)
+
+
 def plot_ticket_forecast(
     hist_labels: list[str],
     hist_counts: list[int],
@@ -471,16 +499,16 @@ def plot_ticket_forecast(
     all_labels = hist_labels + fc_labels
     fig, ax = plt.subplots(figsize=(10, 5))
     if hist_labels:
-      bars = ax.bar(hist_labels, hist_counts, color="#1f77b4", label="History")
-      for bar, value in zip(bars, hist_counts):
-        ax.text(
-            bar.get_x() + bar.get_width() / 2,
-            bar.get_height(),
-            str(int(value)),
-            ha="center",
-            va="bottom",
-            fontsize=8,
-        )
+        bars = ax.bar(hist_labels, hist_counts, color="#1f77b4", label="History")
+        for bar, value in zip(bars, hist_counts):
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                bar.get_height(),
+                str(int(value)),
+                ha="center",
+                va="bottom",
+                fontsize=8,
+            )
     if fc_labels:
         x_fc = list(range(len(hist_labels), len(hist_labels) + len(fc_labels)))
         ax.plot(
@@ -510,6 +538,8 @@ def plot_ticket_forecast(
                 va="bottom",
                 fontsize=8,
             )
+        if len(ci90_lo) == len(fc_labels):
+            _annotate_forecast_ci_bounds(ax, x_fc, fc_points, ci90_lo, ci90_hi)
     ax.set_xticks(range(len(all_labels)))
     ax.set_xticklabels(all_labels, rotation=45 if len(all_labels) > 8 else 0)
     ax.set_title(f"Ticket Trend Prediction {span}")

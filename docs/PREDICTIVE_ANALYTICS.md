@@ -70,9 +70,18 @@ Pada residual regresi / naive di window N:
 
 - Tampilkan **pita 80%** dan **95%** di teks (mis. `Proyeksi W51: 42 tiket [80%: 35–49, 95%: 31–53]`).
 - Di grafik: area semi-transparan **pita 90%** (legend: `90% Confidence`); forecast line **putus-putus**; riwayat **solid**.
-- Setelah titik proyeksi di teks: blok **skor backtest** pada **N** periode terakhir riwayat (default N=4, window sama): RMSE, MAE, MSE, MAPE (%) one-step-ahead untuk metode yang dipilih; bukan jaminan ke depan.
+- Setelah titik proyeksi di teks: blok **skor backtest** pada **N** periode terakhir riwayat (default N=4, window sama): RMSE, MAE, MSE, MAPE (%) one-step-ahead untuk metode yang dipilih; bukan jaminan ke depan. Diikuti blok pendek **Arti skor backtest** (Bahasa Indonesia): penjelasan MAPE/MAE/RMSE, kesimpulan kasar, dan 2–3 pegangan operasional (musim/liburan disclaimer).
 
 Metode CI: residual standard error × faktor t (df = N−2) untuk interval regresi sederhana; untuk count, pertimbangkan **Poisson** atau **log-transform** pada iterasi berikutnya jika variance >> mean.
+
+### 4.4 Interval kepercayaan (CI) vs skor backtest — jangan dicampur
+
+| Konsep | Arti | Di UI |
+|--------|------|--------|
+| **Pita CI 80% / 90% / 95%** | **Lebar ketidakpastian** di sekitar titik proyeksi pada level probabilitas yang dipilih. Angka **80 / 90 / 95** = pilihan **kebijakan/tampilan** (pita lebih lebar pada % lebih tinggi), **bukan** skor kualitas model seperti “akurasi 90%”. | Teks: **80%** dan **95%** per periode (`[80%: …–…, 95%: …–…]`). Grafik: pita **90%** (area + legenda `90% Confidence`) dengan **label angka** pada batas bawah/atas pita (`↓` / `↑` di titik forecast). |
+| **Skor backtest** (RMSE, MAE, MSE, MAPE) | **Kecocokan historis** pada **N** periode holdout terakhir (default N=4): one-step-ahead dengan metode yang sama seperti proyeksi. **Semakin kecil** = fit riwayat lebih rapat; **bukan** jaminan akurasi ke depan. | Blok teks setelah baris proyeksi, mis. `Skor backtest (4 periode terakhir): RMSE=…, MAE=…, …` + **Arti skor backtest** (narasi ID) |
+
+**Hubungan (inti):** residual / error historis yang lebih kecil → pada **level CI yang sama**, pita cenderung **lebih sempit**. Memilih **90%** di grafik vs **80%** atau **95%** di teks hanya mengubah **lebar pita**; **MAPE atau RMSE tidak otomatis menjadi “90%”** dan tidak menentukan label % di grafik.
 
 ## 5. Disclaimer wajib (setiap jawaban prediktif)
 
@@ -138,10 +147,12 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **Intent routing:** Keywords + horizon patterns in `engine.py`; if matched, call `forecast` then format; return `None` only when not predictive.
 
-**Charts:** Reuse `charts.py` styling; add dashed line for `points`; historical bars/lines unchanged for past weeks only.
+**Text formatting:** `format_forecast_text` — disclaimer, per-period `[80%: …, 95%: …]`, optional `Skor backtest (N periode…)` line (RMSE, MAE, MSE, MAPE), then `format_backtest_narrative_id` → blok **Arti skor backtest** (MAPE bands, MAE/RMSE notes, **Kesimpulan**, **Pegangan operasional**). Charts do **not** include backtest narrative (text-only).
 
-**Testing:** Golden tests on synthetic weekly series (trend up, flat, sparse zeros); assert disclaimer present; assert numbers match module output for LLM-off path.
+**Charts:** `plot_ticket_forecast` in `charts.py` — dashed forecast line; historical bars solid; **90%** band (`ci90_lo`/`ci90_hi` from `ForecastResult`) with `↓`/`↑` numeric bound labels via `_annotate_forecast_ci_bounds`. Text path uses 80%/95% CI only—see §4.4 (CI width ≠ model score; backtest RMSE/MAPE ≠ choosing 90% on chart).
 
-**SRS:** [FR-P01–FR-P06](SRS.md#35-predictive-analytics-proposed-forecast-engine) — **Phase A implemented** (ticket count); Phase B–C proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance-proposed).
+**Testing:** `scripts/smoke_forecast.py` — synthetic `format_backtest_narrative_id` / full text ordering; with `Master_Tracker_Analysis.xlsx`, local answers, chart CI labels, monthly grain.
+
+**SRS:** [FR-P01–FR-P07](SRS.md#35-predictive-analytics-proposed-forecast-engine) — **Phase A implemented** (ticket count); Phase B–C proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance-proposed).
 
 **References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition.

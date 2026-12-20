@@ -594,7 +594,104 @@ def format_forecast_text(result: ForecastResult) -> str:
             f"MSE={result.backtest_mse:.2f}, MAPE={mape_s} "
             f"(one-step-ahead, metode yang dipilih; tidak menjamin akurasi ke depan)."
         )
+        narrative = format_backtest_narrative_id(result)
+        if narrative:
+            lines.append("")
+            lines.append(narrative)
     return "\n".join(lines)
+
+
+def format_backtest_narrative_id(result: ForecastResult) -> str:
+    """Plain-language Indonesian interpretation of holdout backtest metrics (NOC chat)."""
+    if result.backtest_n <= 0:
+        return ""
+
+    periode = "bulan" if result.grain == "month" else "minggu"
+    mae_r = round(result.backtest_mae)
+    rmse_r = round(result.backtest_rmse)
+
+    lines = ["**Arti skor backtest** (interpretasi operasional, bukan jaminan SLA):"]
+
+    if math.isfinite(result.backtest_mape):
+        mape_band, mape_wording = _mape_quality_band(result.backtest_mape)
+        lines.append(
+            f"- **MAPE ~{result.backtest_mape:.1f}%** — rata-rata selisih relatif "
+            f"antara perkiraan dan aktual di **{result.backtest_n} {periode}** uji terakhir; "
+            f"kategori kasar: **{mape_band}** ({mape_wording})."
+        )
+    else:
+        lines.append(
+            "- **MAPE** — tidak dihitung (ada nilai aktual nol atau data tidak stabil); "
+            "pakai **MAE/RMSE** di bawah sebagai pegangan."
+        )
+
+    lines.append(
+        f"- **MAE ~{mae_r} tiket** — rata-rata meleset ± sekitar **{mae_r} tiket** per {periode} "
+        f"pada uji terakhir."
+    )
+
+    if rmse_r > mae_r * 1.15:
+        rmse_note = (
+            f"RMSE (**~{rmse_r} tiket**) lebih tinggi dari MAE → ada **lonjakan error** "
+            f"pada sebagian {periode}; anggap pita CI **lebih lebar** dan siapkan buffer kapasitas."
+        )
+    elif rmse_r < mae_r * 0.85 and mae_r > 0:
+        rmse_note = (
+            f"RMSE (**~{rmse_r} tiket**) mendekati MAE → error relatif **merata** antar {periode}."
+        )
+    else:
+        rmse_note = (
+            f"**RMSE ~{rmse_r} tiket** — sensitif pada error besar; bandingkan dengan MAE "
+            f"untuk lihat apakah ada minggu/bulan outlier di riwayat uji."
+        )
+    lines.append(f"- {rmse_note}")
+
+    kesimpulan = _backtest_kesimpulan_line(result, periode)
+    lines.append("")
+    lines.append(f"**Kesimpulan:** {kesimpulan}")
+
+    lines.append("")
+    lines.append("**Pegangan operasional:**")
+    lines.append(
+        f"- Per {periode} yang diuji, rencanakan kapasitas dengan toleransi sekitar "
+        f"**±{mae_r} tiket** dari titik proyeksi (bukan batas keras)."
+    )
+    lines.append(
+        "- Gunakan **pita 80%/95%** di atas sebagai rentang ketidakpastian; skor backtest "
+        "hanya menjelaskan seberapa rapat model di **riwayat terakhir**."
+    )
+    lines.append(
+        "- Musim, liburan, atau insiden besar di luar pola Excel bisa membuat aktual "
+        "menyimpang; validasi rutin dengan tiket real dan kebijakan internal."
+    )
+
+    return "\n".join(lines)
+
+
+def _mape_quality_band(mape: float) -> tuple[str, str]:
+    """Rough wording bands; not a certification of SLA readiness."""
+    if mape < 10:
+        return "sangat baik", "selisih relatif kecil pada holdout"
+    if mape < 20:
+        return "baik", "selisih relatif moderat-kecil"
+    if mape < 35:
+        return "sedang", "selisih relatif cukup terasa; buffer kapasitas disarankan"
+    return "lemah", "selisih relatif besar; anggap proyeksi kasar dan waspadai outlier"
+
+
+def _backtest_kesimpulan_line(result: ForecastResult, periode: str) -> str:
+    mae_r = round(result.backtest_mae)
+    if math.isfinite(result.backtest_mape):
+        _, wording = _mape_quality_band(result.backtest_mape)
+        return (
+            f"Pada **{result.backtest_n} {periode}** holdout, model ({result.method_used}) "
+            f"cukup {wording.split(';')[0]} dengan kira-kira **±{mae_r} tiket/{periode}** — "
+            "tetap perkiraan, bukti cukup untuk **perencanaan kasar**, bukan komitmen SLA."
+        )
+    return (
+        f"Pada **{result.backtest_n} {periode}** holdout, kira-kira **±{mae_r} tiket/{periode}** "
+        "adalah pegangan kasar; tidak ada label MAPE karena data uji tidak stabil."
+    )
 
 
 def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
