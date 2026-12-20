@@ -552,7 +552,12 @@ def format_forecast_text(result: ForecastResult) -> str:
 def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
     """Return ChartResponse, error str, or None."""
     from src.chart_response import ChartResponse
-    from src.charts import _chart_caption, _chart_summary, plot_ticket_forecast
+    from src.charts import (
+        _chart_caption,
+        _chart_summary,
+        _split_year_footers_active,
+        plot_ticket_forecast,
+    )
 
     question = _normalize(text)
     if not wants_predictive_chart(question) or not wants_ticket_forecast(question):
@@ -660,6 +665,10 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
         plot_kw["hist_years"] = hist_years
         plot_kw["fc_years"] = fc_years
         plot_kw["base_year"] = base_year
+    omit_year_caption = _split_year_footers_active(
+        fc_years=plot_kw.get("fc_years"),
+        base_year=plot_kw.get("base_year"),
+    )
     fig = plot_ticket_forecast(
         hist_labels,
         hist_counts,
@@ -668,7 +677,7 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
         result.ci80_lo,
         result.ci80_hi,
         span,
-        _chart_caption(base_filters),
+        _chart_caption(base_filters, omit_year=omit_year_caption),
         **plot_kw,
     )
     extra = (

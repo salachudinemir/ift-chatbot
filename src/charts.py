@@ -384,9 +384,22 @@ def _compliance_counts(frame: pd.DataFrame, filters: list[dict]) -> tuple[int, i
     return total, meet
 
 
-def _chart_caption(base_filters: list[dict]) -> str:
-    scope = _scope_label(base_filters).strip()
+def _chart_caption(base_filters: list[dict], *, omit_year: bool = False) -> str:
+    filters = base_filters
+    if omit_year:
+        filters = [f for f in base_filters if f.get("column") != "Year"]
+    scope = _scope_label(filters).strip()
     return scope if scope else "Semua data dalam scope filter"
+
+
+def _split_year_footers_active(
+    *,
+    fc_years: list[int] | None,
+    base_year: int | None,
+) -> bool:
+    if base_year is None or not fc_years:
+        return False
+    return any(y > base_year for y in fc_years)
 
 
 def _chart_summary(title: str, base_filters: list[dict], extra: str) -> str:
@@ -409,7 +422,7 @@ def _plot_year_footers(
     fc_years: list[int] | None,
     base_year: int | None,
 ) -> None:
-    if base_year is None or not fc_years or not any(y > base_year for y in fc_years):
+    if not _split_year_footers_active(fc_years=fc_years, base_year=base_year):
         return
     _year_footer_kw = dict(
         ha="center",
@@ -503,14 +516,16 @@ def plot_ticket_forecast(
     ax.set_xlabel(xlabel)
     ax.set_ylabel("Total Ticket")
     ax.legend(loc="lower right", fontsize=8, bbox_to_anchor=(1.0, 1.01), frameon=True)
+    year_footers = _split_year_footers_active(fc_years=fc_years, base_year=base_year)
     _plot_year_footers(
         ax,
         len(hist_labels),
         fc_years=fc_years,
         base_year=base_year,
     )
-    fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
-    bottom = 0.08 if hist_years and fc_years and base_year else 0.04
+    if caption.strip():
+        fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
+    bottom = 0.08 if year_footers else 0.04
     fig.tight_layout(rect=[0, bottom, 1, 1])
     return fig
 

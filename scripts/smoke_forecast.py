@@ -158,6 +158,10 @@ def main() -> None:
     footer_dj = [t.get_text() for t in ax_dj.texts]
     assert f"Tahun {cy}" in footer_dj, footer_dj
     assert str(cy + 1) in footer_dj, footer_dj
+    foot_y = {round(t.get_position()[1], 4) for t in ax_dj.texts if t.get_text() in (f"Tahun {cy}", str(cy + 1))}
+    assert len(foot_y) == 1, foot_y
+    fig_captions = [t.get_text() for t in chart_dj.figure.texts]
+    assert not any(f"Year {cy}" in t for t in fig_captions), fig_captions
     print("OK predictive chart Desember Januari (monthly, cross-year)")
 
     print("smoke_forecast: all passed")
