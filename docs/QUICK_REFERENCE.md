@@ -54,7 +54,7 @@ Forecast tiket 2 minggu ke depan
 Grafik prediksi tiket W51-W52
 ```
 
-**Prediktif (fase A):** ketiga baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95%. Detail: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a).
+**Prediktif (fase A):** ketiga baris di atas → teks atau grafik + **peringatan proyeksi** + CI 80%/95%. Panduan operator: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a). Ringkasan algoritma (trend 8 minggu / seasonal naive): [PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan).
 
 **Setara bulan:** [USER_GUIDE_NOC § Setara bulan](USER_GUIDE_NOC.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 

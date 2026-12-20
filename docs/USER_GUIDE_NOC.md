@@ -24,9 +24,11 @@ Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, apli
 
 ## Fitur prediktif — **tersedia (fase A)**
 
-Proyeksi **jumlah tiket** per minggu (bukan angka faktual) dari pola historis di file yang dimuat: regresi trend pada window terakhir, opsional seasonal naive jika riwayat panjang. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Setiap jawaban memuat **peringatan proyeksi**, titik proyeksi per minggu, dan pita **80% / 95%**.
+Proyeksi **jumlah tiket** per minggu (bukan angka faktual) dari pola historis di file yang dimuat. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif.
 
-Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase B–C. Spesifikasi: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
+**Cara hitung (ringkas):** metode bawaan **trend** = regresi linear pada **8 minggu terakhir** yang punya data dalam scope Anda. Jika riwayat **≥ 52 minggu** dan Anda meminta paling banyak **4 minggu** ke depan, sistem bisa memilih **seasonal naive** (nilai minggu setahun lalu) bila lebih cocok pada data uji internal—Anda cukup lihat label metode di jawaban. Butuh minimal **12 minggu** riwayat; jika kurang, tidak ada angka proyeksi. Setiap balasan memuat **peringatan proyeksi** (bukan fakta operasional; akurasi tidak dijamin), titik per minggu, dan pita **80% / 95%**. Detail algoritma: **[PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan)**.
+
+Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase B–C. Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
 | Perintah (salin ke chat) | Keluaran | Disclaimer + CI |
 |--------------------------|----------|-----------------|
