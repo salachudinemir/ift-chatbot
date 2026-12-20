@@ -421,7 +421,7 @@ def plot_ticket_forecast(
             str(int(value)),
             ha="center",
             va="bottom",
-            fontsize=10,
+            fontsize=8,
         )
     if fc_labels:
         x_fc = list(range(len(hist_labels), len(hist_labels) + len(fc_labels)))
@@ -450,14 +450,14 @@ def plot_ticket_forecast(
                 str(int(value)),
                 ha="center",
                 va="bottom",
-                fontsize=10,
+                fontsize=8,
             )
     ax.set_xticks(range(len(all_labels)))
     ax.set_xticklabels(all_labels, rotation=45 if len(all_labels) > 8 else 0)
-    ax.set_title(f"Ticket Trend Prediction{span}")
+    ax.set_title(f"Ticket Trend Prediction {span}")
     ax.set_xlabel("Week")
     ax.set_ylabel("Total Ticket")
-    ax.legend(loc="lower right", fontsize=10, bbox_to_anchor=(1.0, 1.01), frameon=True)
+    ax.legend(loc="lower right", fontsize=8, bbox_to_anchor=(1.0, 1.01), frameon=True)
     fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
     fig.tight_layout(rect=[0, 0.04, 1, 1])
     return fig

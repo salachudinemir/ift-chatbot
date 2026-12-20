@@ -239,7 +239,7 @@ def _compliance_scope(filters: list[dict]) -> str:
     if week:
         parts.append(f"Week {week}")
     if year is not None:
-        parts.append(f"Tahun {year}")
+        parts.append(f"Year {year}")
     if month_filter:
         label = _month_scope_label(month_filter)
         if label:
