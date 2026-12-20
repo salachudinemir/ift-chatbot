@@ -413,7 +413,16 @@ def plot_ticket_forecast(
     all_labels = hist_labels + fc_labels
     fig, ax = plt.subplots(figsize=(10, 5))
     if hist_labels:
-        ax.bar(hist_labels, hist_counts, color="#1f77b4", label="Riwayat")
+      bars = ax.bar(hist_labels, hist_counts, color="#1f77b4", label="History")
+      for bar, value in zip(bars, hist_counts):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height(),
+            str(int(value)),
+            ha="center",
+            va="bottom",
+            fontsize=10,
+        )
     if fc_labels:
         x_fc = list(range(len(hist_labels), len(hist_labels) + len(fc_labels)))
         ax.plot(
@@ -423,7 +432,7 @@ def plot_ticket_forecast(
             linestyle="--",
             marker="o",
             linewidth=2,
-            label="Proyeksi",
+            label="Forecast",
         )
         if len(ci80_lo) == len(fc_labels):
             ax.fill_between(
@@ -432,7 +441,7 @@ def plot_ticket_forecast(
                 list(ci80_hi),
                 color="#ff7f0e",
                 alpha=0.2,
-                label="Pita 80%",
+                label="80% Confidence",
             )
         for xi, value in zip(x_fc, fc_points):
             ax.text(
@@ -441,14 +450,14 @@ def plot_ticket_forecast(
                 str(int(value)),
                 ha="center",
                 va="bottom",
-                fontsize=8,
+                fontsize=10,
             )
     ax.set_xticks(range(len(all_labels)))
     ax.set_xticklabels(all_labels, rotation=45 if len(all_labels) > 8 else 0)
-    ax.set_title(f"Prediksi Ticket Trend {span}")
+    ax.set_title(f"Ticket Trend Prediction{span}")
     ax.set_xlabel("Week")
     ax.set_ylabel("Total Ticket")
-    ax.legend(loc="upper left", fontsize=8)
+    ax.legend(loc="lower right", fontsize=10, bbox_to_anchor=(1.0, 1.01), frameon=True)
     fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
     fig.tight_layout(rect=[0, 0.04, 1, 1])
     return fig
