@@ -431,7 +431,7 @@ def _plot_compliance_trend(
         mid = (y_max + y_min) / 2
         y_min, y_max = mid - 3, mid + 3
     ax.set_ylim(max(80, y_min), min(100, y_max))
-    ax.legend(loc="lower right")
+    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.01), frameon=True)
     ax.tick_params(axis="x", rotation=45 if len(labels) > 8 else 0)
     for x, y in zip(labels, pcts):
         ax.annotate(
@@ -459,7 +459,7 @@ def _plot_link_availability_trend(
     xlab: str = "Week",
 ) -> Figure:
     fig, ax = plt.subplots(figsize=(10, 5))
-    bars = ax.bar(labels, pcts, color="#1a9850", edgecolor="#146b38", linewidth=0.6)
+    bars = ax.bar(labels, pcts, color="#1f77b4", edgecolor="#1f77b4", linewidth=0.6)
     ax.axhline(reference, color="#d62728", linestyle="--", linewidth=1.5, label=ref_label)
     ax.set_title(f"{title} {span}")
     ax.set_xlabel(xlab)
@@ -470,7 +470,7 @@ def _plot_link_availability_trend(
         y_floor = min(y_floor, min(pcts) - 0.15)
         y_floor = max(97.5, y_floor)
     ax.set_ylim(y_floor, y_ceil)
-    ax.legend(loc="lower right")
+    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.01), frameon=True)
     ax.tick_params(axis="x", rotation=45 if len(labels) > 8 else 0)
     for bar, value in zip(bars, pcts):
         ax.text(
