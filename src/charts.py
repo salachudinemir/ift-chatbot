@@ -399,6 +399,9 @@ def _chart_summary(title: str, base_filters: list[dict], extra: str) -> str:
     return " ".join(lines)
 
 
+_YEAR_FOOTER_Y = -0.14  # shared vertical position (xaxis transform) for split-year footers
+
+
 def _plot_year_footers(
     ax,
     n_hist: int,
@@ -408,16 +411,19 @@ def _plot_year_footers(
 ) -> None:
     if base_year is None or not fc_years or not any(y > base_year for y in fc_years):
         return
+    _year_footer_kw = dict(
+        ha="center",
+        va="top",
+        transform=ax.get_xaxis_transform(),
+        fontsize=9,
+        style="italic",
+    )
     if n_hist > 0:
         ax.text(
             (n_hist - 1) / 2.0,
-            -0.14,
+            _YEAR_FOOTER_Y,
             f"Tahun {base_year}",
-            ha="center",
-            va="top",
-            transform=ax.get_xaxis_transform(),
-            fontsize=9,
-            style="italic",
+            **_year_footer_kw,
         )
     i = 0
     while i < len(fc_years):
@@ -429,16 +435,7 @@ def _plot_year_footers(
         while j < len(fc_years) and fc_years[j] == year:
             j += 1
         cx = n_hist + (i + j - 1) / 2.0
-        ax.text(
-            cx,
-            -0.14,
-            str(year),
-            ha="center",
-            va="top",
-            transform=ax.get_xaxis_transform(),
-            fontsize=9,
-            style="italic",
-        )
+        ax.text(cx, _YEAR_FOOTER_Y, str(year), **_year_footer_kw)
         i = j
 
 
