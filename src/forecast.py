@@ -364,18 +364,30 @@ def build_monthly_count_series(
     return months, counts
 
 
-def forecast_tickets(
-    weeks: list[str],
-    counts: list[int],
+def _clamp_forecast_value(
+    value: float, *, floor: float, ceiling: float | None
+) -> float:
+    value = max(floor, float(value))
+    if ceiling is not None:
+        value = min(ceiling, value)
+    return value
+
+
+def forecast_from_array(
+    period_labels: list[str],
+    values: list[float],
     horizon_labels: list[str],
     *,
     window_n: int = _DEFAULT_WEEK_WINDOW,
     min_history_weeks: int = _DEFAULT_WEEK_MIN_HISTORY,
     seasonal_lag: int = _WEEK_SEASONAL_LAG,
     grain: Grain = "week",
+    value_floor: float = 0.0,
+    value_ceiling: float | None = None,
 ) -> ForecastResult:
     scope_label = ""
-    if len(weeks) < min_history_weeks:
+    hist_store = tuple(int(round(v)) for v in values)
+    if len(period_labels) < min_history_weeks:
         return ForecastResult(
             points=(),
             ci80_lo=(),
@@ -389,12 +401,12 @@ def forecast_tickets(
             scope_label=scope_label,
             min_history_weeks=min_history_weeks,
             sufficient_history=False,
-            history_weeks=tuple(weeks),
-            history_counts=tuple(counts),
+            history_weeks=tuple(period_labels),
+            history_counts=hist_store,
             grain=grain,
         )
 
-    y = np.array(counts, dtype=float)
+    y = np.array(values, dtype=float)
     n = len(y)
     win = min(window_n, n)
     y_win = y[-win:]
@@ -428,22 +440,31 @@ def forecast_tickets(
             if idx < 0:
                 idx = 0
             pt = float(y[idx]) if idx < n else float(np.mean(y_win))
-            points.append(max(0.0, pt))
+            pt = _clamp_forecast_value(
+                pt, floor=value_floor, ceiling=value_ceiling
+            )
+            points.append(pt)
             for conf, lo_l, hi_l in (
                 (0.80, lo80, hi80),
                 (0.90, lo90, hi90),
                 (0.95, lo95, hi95),
             ):
                 half = _ci_half(se, len(residual) if len(residual) > 2 else win, conf)
-                lo_l.append(max(0.0, pt - half))
-                hi_l.append(pt + half)
+                lo_l.append(
+                    _clamp_forecast_value(pt - half, floor=value_floor, ceiling=value_ceiling)
+                )
+                hi_l.append(
+                    _clamp_forecast_value(pt + half, floor=value_floor, ceiling=value_ceiling)
+                )
     else:
         slope, intercept, se = _ols_trend(x_win, y_win)
         x_last = win - 1
         for h, _label in enumerate(horizon_labels, start=1):
             x_h = x_last + h
             pt = intercept + slope * x_h
-            pt = max(0.0, float(pt))
+            pt = _clamp_forecast_value(
+                float(pt), floor=value_floor, ceiling=value_ceiling
+            )
             points.append(pt)
             for conf, lo_l, hi_l in (
                 (0.80, lo80, hi80),
@@ -451,8 +472,12 @@ def forecast_tickets(
                 (0.95, lo95, hi95),
             ):
                 half = _prediction_ci_half(se, win, x_h, x_win, conf)
-                lo_l.append(max(0.0, pt - half))
-                hi_l.append(pt + half)
+                lo_l.append(
+                    _clamp_forecast_value(pt - half, floor=value_floor, ceiling=value_ceiling)
+                )
+                hi_l.append(
+                    _clamp_forecast_value(pt + half, floor=value_floor, ceiling=value_ceiling)
+                )
 
     bt_n, bt_rmse, bt_mae, bt_mse, bt_mape = _backtest_scores(
         y, method, holdout=holdout, window_n=window_n, seasonal_lag=seasonal_lag
@@ -471,14 +496,37 @@ def forecast_tickets(
         scope_label=scope_label,
         min_history_weeks=min_history_weeks,
         sufficient_history=True,
-        history_weeks=tuple(weeks),
-        history_counts=tuple(counts),
+        history_weeks=tuple(period_labels),
+        history_counts=hist_store,
         grain=grain,
         backtest_n=bt_n,
         backtest_rmse=bt_rmse,
         backtest_mae=bt_mae,
         backtest_mse=bt_mse,
         backtest_mape=bt_mape,
+    )
+
+
+def forecast_tickets(
+    weeks: list[str],
+    counts: list[int],
+    horizon_labels: list[str],
+    *,
+    window_n: int = _DEFAULT_WEEK_WINDOW,
+    min_history_weeks: int = _DEFAULT_WEEK_MIN_HISTORY,
+    seasonal_lag: int = _WEEK_SEASONAL_LAG,
+    grain: Grain = "week",
+) -> ForecastResult:
+    return forecast_from_array(
+        weeks,
+        [float(c) for c in counts],
+        horizon_labels,
+        window_n=window_n,
+        min_history_weeks=min_history_weeks,
+        seasonal_lag=seasonal_lag,
+        grain=grain,
+        value_floor=0.0,
+        value_ceiling=None,
     )
 
 
