@@ -58,6 +58,10 @@ _MONTH_SEASONAL_LAG = 12
 
 _DEFAULT_HOLDOUT = 4
 
+# Chart-only: max historical periods plotted (forecast math still uses window_n above).
+FORECAST_CHART_DISPLAY_WINDOW_N_WEEK = 12
+FORECAST_CHART_DISPLAY_WINDOW_N_MONTH = 12
+
 _HORIZON_N_RE = re.compile(
     r"\b(\d{1,2})\s+minggu\s+ke\s+depan\b|\b(\d{1,2})\s+weeks?\s+ahead\b",
     re.IGNORECASE,
@@ -843,6 +847,16 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
 
     fc_points = [round(p) for p in result.points]
 
+    display_window_n = (
+        FORECAST_CHART_DISPLAY_WINDOW_N_MONTH
+        if grain == "month"
+        else FORECAST_CHART_DISPLAY_WINDOW_N_WEEK
+    )
+    # Text answers use full history; chart x-axis is trimmed for readability only.
+    hist_labels, hist_counts = _trim_chart_display_history(
+        hist_labels, hist_counts, display_window_n
+    )
+
     span = f"{hist_labels[0]} - {fc_labels[-1]}" if hist_labels else fc_labels[-1]
     base_year = next(
         (int(f["value"]) for f in base_filters if f.get("column") == "Year"),
@@ -853,7 +867,7 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
     }
     if grain == "month":
         hist_years, fc_years = _month_years_for_chart(
-            hist_months, list(forecast_months), base_year
+            hist_labels, list(fc_labels), base_year
         )
         plot_kw["hist_years"] = hist_years
         plot_kw["fc_years"] = fc_years
@@ -886,8 +900,15 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
     return ChartResponse(summary=summary, figure=fig)
 
 
-_CHART_HIST_TAIL_WEEKS = 8
-_CHART_HIST_TAIL_MONTHS = 4
+def _trim_chart_display_history(
+    labels: list[str],
+    values: list[int] | list[float],
+    display_window_n: int,
+) -> tuple[list[str], list[int] | list[float]]:
+    """Keep the last display_window_n historical points for chart plotting."""
+    if display_window_n <= 0 or len(labels) <= display_window_n:
+        return labels, values
+    return labels[-display_window_n:], values[-display_window_n:]
 
 
 def _split_hist_forecast_months(
@@ -922,7 +943,8 @@ def _split_hist_forecast_months(
         return months, counts, future_only
 
     hist_start_i = max(
-        MONTH_INDEX[months[0]], hist_end_i - _CHART_HIST_TAIL_MONTHS + 1
+        MONTH_INDEX[months[0]],
+        hist_end_i - FORECAST_CHART_DISPLAY_WINDOW_N_MONTH + 1,
     )
     hist_months = [m for m in months if hist_start_i <= MONTH_INDEX[m] <= hist_end_i]
     hist_counts = [by_month[m] for m in hist_months]
@@ -955,7 +977,10 @@ def _split_hist_forecast_weeks(
     if hist_end_n < int(weeks[0][1:]):
         return weeks, counts, future_only
 
-    hist_start_n = max(int(weeks[0][1:]), hist_end_n - _CHART_HIST_TAIL_WEEKS + 1)
+    hist_start_n = max(
+        int(weeks[0][1:]),
+        hist_end_n - FORECAST_CHART_DISPLAY_WINDOW_N_WEEK + 1,
+    )
     hist_weeks = [w for w in weeks if hist_start_n <= int(w[1:]) <= hist_end_n]
     hist_counts = [by_week[w] for w in hist_weeks]
     return hist_weeks, hist_counts, future_only

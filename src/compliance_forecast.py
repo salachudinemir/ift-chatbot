@@ -11,6 +11,8 @@ import pandas as pd
 from src.engine import _filters, _normalize, _scope_label
 from src.forecast import (
     DISCLAIMER_ID,
+    FORECAST_CHART_DISPLAY_WINDOW_N_MONTH,
+    FORECAST_CHART_DISPLAY_WINDOW_N_WEEK,
     INSUFFICIENT_HISTORY_MSG,
     _DEFAULT_MONTH_MIN_HISTORY,
     _DEFAULT_MONTH_WINDOW,
@@ -28,6 +30,7 @@ from src.forecast import (
     wants_ticket_forecast,
     _split_hist_forecast_months,
     _split_hist_forecast_weeks,
+    _trim_chart_display_history,
 )
 from src.query import QueryError, run_query
 from src.year_scope import apply_default_year_filters
@@ -473,6 +476,14 @@ def try_compliance_forecast_chart(frame: pd.DataFrame, text: str):
         )
 
     fc_points = [round(p, 1) for p in result.points]
+    display_window_n = (
+        FORECAST_CHART_DISPLAY_WINDOW_N_MONTH
+        if grain == "month"
+        else FORECAST_CHART_DISPLAY_WINDOW_N_WEEK
+    )
+    hist_labels, hist_vals = _trim_chart_display_history(
+        hist_labels, hist_vals, display_window_n
+    )
     span = f"{hist_labels[0]} - {fc_labels[-1]}" if hist_labels else fc_labels[-1]
     base_year = next(
         (int(f["value"]) for f in base_filters if f.get("column") == "Year"),

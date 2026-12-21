@@ -151,7 +151,7 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **Text formatting:** `format_forecast_text` — disclaimer, per-period `[80%: …, 95%: …]`, optional `Skor backtest (N periode…)` line (RMSE, MAE, MSE, MAPE), then `format_backtest_narrative_id` → blok **Arti skor backtest** (MAPE bands, MAE/RMSE notes, **Kesimpulan**, **Pegangan operasional**). Charts do **not** include backtest narrative (text-only).
 
-**Charts:** `plot_ticket_forecast` in `charts.py` — dashed forecast line; historical bars solid; **90%** band (`ci90_lo`/`ci90_hi` from `ForecastResult`) with `↓`/`↑` numeric bound labels via `_annotate_forecast_ci_bounds`. Text path uses 80%/95% CI only—see §4.4 (CI width ≠ model score; backtest RMSE/MAPE ≠ choosing 90% on chart).
+**Charts:** `plot_ticket_forecast` in `charts.py` — dashed forecast line; historical bars solid; **90%** band (`ci90_lo`/`ci90_hi` from `ForecastResult`) with `↓`/`↑` numeric bound labels via `_annotate_forecast_ci_bounds`. By default the chart shows only the **last 12** historical weeks/months plus forecast period(s); tune via `FORECAST_CHART_DISPLAY_WINDOW_N_WEEK` / `FORECAST_CHART_DISPLAY_WINDOW_N_MONTH` in `forecast.py` (does not change OLS `window_n`). Text path uses full scope and 80%/95% CI only—see §4.4 (CI width ≠ model score; backtest RMSE/MAPE ≠ choosing 90% on chart).
 
 **Compliance routing:** `wants_compliance_forecast` in `compliance_forecast.py` — requires `is_predictive_question` and compliance markers (`compliance`, `kepatuhan`, `mttr`, …); charts via `wants_predictive_chart` + `try_compliance_forecast_chart` → `plot_compliance_forecast` (history line solid, forecast dashed, 90% band, **95%** reference).
 

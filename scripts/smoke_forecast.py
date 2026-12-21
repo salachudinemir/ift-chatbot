@@ -15,9 +15,11 @@ from src.engine import answer as local_answer
 from src.chart_period import parse_month_range
 from src.forecast import (
     DISCLAIMER_ID,
+    FORECAST_CHART_DISPLAY_WINDOW_N_WEEK,
     ForecastResult,
     _split_hist_forecast_months,
     _split_hist_forecast_weeks,
+    _trim_chart_display_history,
     build_monthly_count_series,
     build_weekly_count_series,
     forecast_tickets,
@@ -29,6 +31,14 @@ from src.forecast import (
 from src.load import load_excel
 from src.year_scope import apply_default_year_filters
 from src.engine import _filters
+
+def _smoke_chart_display_window() -> None:
+    weeks = [f"W{i:02d}" for i in range(1, 51)]
+    counts = list(range(1, 51))
+    tl, tc = _trim_chart_display_history(weeks, counts, FORECAST_CHART_DISPLAY_WINDOW_N_WEEK)
+    assert len(tl) == 12 and tl[0] == "W39" and tc[0] == 39
+    print("OK chart display window trim (12 weeks)")
+
 
 def _smoke_backtest_narrative() -> None:
     fr = ForecastResult(
@@ -97,6 +107,7 @@ def _smoke_backtest_narrative() -> None:
 
 
 def main() -> None:
+    _smoke_chart_display_window()
     _smoke_backtest_narrative()
 
     workbook = ROOT / "Master_Tracker_Analysis.xlsx"
@@ -144,13 +155,13 @@ def main() -> None:
     )
     assert fw == ["W51", "W52"], fw
     assert hw[-1] == "W50" and "W51" not in hw
-    assert len(hw) == 8 and hw[0] == "W43"
+    assert len(hw) == 12 and hw[0] == "W39"
 
     hw2, _, fw2 = _split_hist_forecast_weeks(
         "Grafik prediksi trend tiket W48 sampai W52", synth_weeks, synth_counts
     )
     assert fw2 == ["W51", "W52"], fw2
-    assert hw2[-1] == "W50" and int(hw2[0][1:]) >= 43
+    assert hw2[-1] == "W50" and len(hw2) == 12 and hw2[0] == "W39"
 
     chart_q = "Grafik prediksi trend tiket W48 sampai W52"
     chart = local_answer(frame, chart_q)
