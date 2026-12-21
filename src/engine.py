@@ -101,6 +101,12 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     if forecast_result is not None:
         return forecast_result
 
+    from src.compliance_forecast import try_compliance_forecast_answer
+
+    compliance_forecast = try_compliance_forecast_answer(frame, text)
+    if compliance_forecast is not None:
+        return compliance_forecast
+
     from src.charts import try_chart_answer
 
     chart_result = try_chart_answer(frame, text)

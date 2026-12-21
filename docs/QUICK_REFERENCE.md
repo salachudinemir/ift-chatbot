@@ -54,9 +54,11 @@ Forecast tiket 2 minggu ke depan
 Grafik prediksi tiket W51-W52
 Prediksi jumlah tiket bulan Desember
 Grafik prediksi tiket Jul-Nov
+Forecast MTTR compliance minggu depan
+Grafik prediksi mttr compliance w51 w52
 ```
 
-**Prediktif (fase A):** baris di atas → teks (**CI 80%/95%** + skor backtest RMSE/MAPE + **Arti skor backtest** narasi ID) atau grafik (**pita 90%** + label batas `↓`/`↑`) + **peringatan proyeksi**. CI **bukan** skor akurasi; backtest = fit holdout. [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a) · [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur).
+**Prediktif (fase A–B):** baris di atas → teks (**CI 80%/95%** + skor backtest RMSE/MAPE + **Arti skor backtest** narasi ID) atau grafik (**pita 90%** + label batas `↓`/`↑`) + **peringatan proyeksi**. Kepatuhan % memakai definisi FR-E10. CI **bukan** skor akurasi; backtest = fit holdout. [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ab) · [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur).
 
 **Setara bulan:** [USER_GUIDE_NOC § Setara bulan](USER_GUIDE_NOC.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 
@@ -81,6 +83,7 @@ Grafik prediksi tiket Jul-Nov
 | Link availability | `… W36–W49 Java` | `… Jul - Nov Java` (sumbu minggu turunan + teks `minggu W…`) |
 | MTTR SA / NSA | `Grafik MTTR SA W40–W49 …` | `Grafik MTTR SA & NSA Jul - Nov …` (sumbu minggu + `Bulan …, minggu W…`) |
 | **Prediksi tiket (fase A)** | `Prediksi jumlah tiket W51-W52` (teks) | `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov` (sumbu bulan) |
+| **Prediksi kepatuhan % (fase B)** | `Forecast MTTR compliance minggu depan` | `Grafik prediksi mttr compliance w51 w52` (riwayat + proyeksi, garis 95%) |
 
 Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [USER_GUIDE_NOC § Grafik di chat](USER_GUIDE_NOC.md#grafik-di-chat).
 

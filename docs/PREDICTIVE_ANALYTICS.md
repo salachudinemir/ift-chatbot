@@ -3,8 +3,8 @@
 | Field | Value |
 |-------|-------|
 | Produk | IFT Incident Ticket Chatbot |
-| Versi dokumen | Spesifikasi v2.0 (Fase A live; Fase B–C rencana) |
-| Status | **Phase A implemented** — forecast jumlah tiket mingguan + bulanan aktif (`src/forecast.py`) |
+| Versi dokumen | Spesifikasi v2.0 (Fase A–B live; Fase C rencana) |
+| Status | **Phase A + B implemented** — forecast jumlah tiket (`src/forecast.py`) dan **kepatuhan MTTR %** (`src/compliance_forecast.py`) |
 | Audiens | Manajemen / operator (Bahasa Indonesia) · Engineer (bagian English di bawah) |
 
 ## 1. Tujuan
@@ -13,14 +13,14 @@ Memberi tim operasi dan pelaporan **proyeksi singkat** (bukan laporan historis) 
 
 **Perbedaan dengan chat deskriptif v1 (rilis sekarang):**
 
-| Aspek | Jalur deskriptif (aktif) | Prediktif v2 — **Fase A (sebagian)** |
+| Aspek | Jalur deskriptif (aktif) | Prediktif v2 — **Fase A–B** |
 |--------|-------------------------|--------------------------------------|
 | Pertanyaan | “Berapa jumlah tiket W49?” → angka **faktual** dari data | “Prediksi jumlah tiket W51–W52” → angka **proyeksi** dari pola historis |
 | Sumber angka | `run_query` pada baris yang ada | Modul `forecast` pada agregat mingguan historis |
 | Grafik | Hanya periode dengan data aktual | Garis/batang **riwayat solid** + **forecast putus-putus** + pita CI |
 | Jaminan | 100% selaras query (SRS FR-E09) | **Tidak** dijamin akurat; disclaimer wajib |
 
-Pertanyaan **deskriptif** (count, compliance, MTTR, lookup) **tetap tanpa** prediksi. **Fase A** menambah jalur terpisah hanya untuk **proyeksi jumlah tiket** per minggu; compliance/MTTR/anomali masih rencana Fase B–C. Lihat [PRD.md §5.4](PRD.md#54-predictive-analytics-proposed-v2).
+Pertanyaan **deskriptif** (count, compliance historis, MTTR mean, lookup) **tetap tanpa** prediksi. **Fase A** = proyeksi **jumlah tiket**; **Fase B** = proyeksi **% kepatuhan MTTR** (definisi FR-E10). Anomali = Fase C. Lihat [PRD.md §5.4](PRD.md#54-predictive-analytics-proposed-v2).
 
 ## 2. Contoh pertanyaan bahasa alami
 
@@ -109,14 +109,14 @@ SRS: **FR-P04**.
 - **Router:** intent prediktif di **local path** dulu; LLM hanya memformat teks dari struktur `ForecastResult`, **tidak** mengisi angka (**FR-P06**, selaras FR-R04/FR-E09).
 - **UI:** extend `ChartResponse` atau tipe baru dengan flag `includes_forecast`; matplotlib: hist solid + forecast dashed (**FR-P05**).
 
-Modul: **`src/forecast.py`** (engine Fase A), hook di `engine.py` / `charts.py`.
+Modul: **`src/forecast.py`** (tiket), **`src/compliance_forecast.py`** (kepatuhan %), hook di `engine.py` / `charts.py`.
 
 ## 8. Rencana fase
 
 | Phase | Deliverable | Kriteria selesai |
 |-------|-------------|------------------|
 | **A** | Forecast **jumlah tiket** per minggu **dan per bulan** (rentang/nama bulan via `chart_period`), teks + opsional grafik | **Selesai** — Appendix B P1–P3 + P3b; smoke `scripts/smoke_forecast.py` |
-| **B** | Forecast **compliance %** + opsional mean MTTR | Disclaimer + CI + filter vendor/tahun |
+| **B** | Forecast **compliance %** (+ opsional mean MTTR later) | **Selesai** — `src/compliance_forecast.py`, smoke `scripts/smoke_compliance_forecast.py`; teks + grafik; Appendix B P4–P5 |
 | **C** | **Anomali** (minggu riwayat terakhir di luar pita 95%) | Flag di teks, tanpa alarm eksternal |
 
 ## 9. Ketergantungan dan risiko
@@ -142,6 +142,8 @@ Modul: **`src/forecast.py`** (engine Fase A), hook di `engine.py` / `charts.py`.
 build_weekly_count_series(frame, filters) -> (weeks[], counts[])
 build_monthly_count_series(frame, filters) -> (months[], counts[])  # Jan–Dec order in scope
 forecast_tickets(periods[], counts[], horizon_labels[], grain="week"|"month", ...) -> ForecastResult
+forecast_compliance(periods[], pcts[], horizon_labels[], ...) -> ComplianceForecastResult  # Phase B, clamp 0–100
+forecast_from_array(...) — shared OLS / seasonal-naive core (ticket count or % series)
 ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_label, backtest metrics
 ```
 

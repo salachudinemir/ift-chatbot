@@ -22,13 +22,13 @@ Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
 
 Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, aplikasi bisa meminta bantuan model—tetap **hanya dengan data dari file Anda**.
 
-## Fitur prediktif — **tersedia (fase A)**
+## Fitur prediktif — **tersedia (fase A–B)**
 
-Proyeksi **jumlah tiket** per **minggu** atau per **bulan** (bukan angka faktual) dari pola historis di file yang dimuat. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Jika pertanyaan memuat token **minggu** (`W51`, `minggu depan`), grain **mingguan**; jika memuat **nama/rentang bulan** (`Desember`, `Jul - Nov`) tanpa minggu, grain **bulanan**.
+Proyeksi **jumlah tiket** atau **% kepatuhan MTTR** per **minggu** atau per **bulan** (bukan angka faktual) dari pola historis di file yang dimuat. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Jika pertanyaan memuat token **minggu** (`W51`, `minggu depan`), grain **mingguan**; jika memuat **nama/rentang bulan** (`Desember`, `Jul - Nov`) tanpa minggu, grain **bulanan**.
 
 **Cara hitung (ringkas):** metode bawaan **trend** = regresi linear pada **8 minggu terakhir** yang punya data dalam scope Anda. Jika riwayat **≥ 52 minggu** dan Anda meminta paling banyak **4 minggu** ke depan, sistem bisa memilih **seasonal naive** (nilai minggu setahun lalu) bila lebih cocok pada data uji internal—Anda cukup lihat label metode di jawaban. Butuh minimal **12 minggu** (forecast bulanan minimal **6 bulan**) riwayat; jika kurang, tidak ada angka proyeksi. Setiap balasan memuat **peringatan proyeksi** (bukan fakta operasional; akurasi tidak dijamin), titik per minggu/bulan, pita **80% / 95%** di teks, plus **skor backtest** pada riwayat terakhir (angka RMSE/MAE/MSE/MAPE) dan blok **Arti skor backtest** dalam bahasa operasional (apa arti MAPE/MAE/RMSE, kesimpulan kasar, pegangan kapasitas—bukan jaminan SLA); grafik memakai pita **90%** dengan label angka pada batas pita. Beda CI vs backtest: **[PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)**. Detail algoritma: **[PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan)**.
 
-Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase B–C. Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
+Forecast **mean MTTR** dan flag **anomali** masih rencana fase C. Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
 | Perintah (salin ke chat) | Keluaran | Disclaimer + CI / backtest |
 |--------------------------|----------|------------------------------|
@@ -37,6 +37,8 @@ Forecast **kepatuhan MTTR**, mean MTTR, dan flag **anomali** masih rencana fase 
 | `Grafik prediksi tiket W51-W52` | Grafik: riwayat solid + garis proyeksi putus-putus + pita **90%** dengan **label angka** pada batas bawah/atas pita (`↓` / `↑`) tiap periode forecast | Ya — di ringkasan grafik; teks chat untuk pertanyaan sama memakai CI **80% / 95%** + skor backtest (lihat [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)) |
 | `Prediksi jumlah tiket bulan Desember` | Teks: proyeksi **Dec** (sumbu bulan) + metode trend / seasonal | Ya — CI 80%/95% per bulan + skor backtest + **Arti skor backtest** (unit **bulan** di narasi) |
 | `Grafik prediksi tiket Jul-Nov` | Grafik bulanan: riwayat + Nov (atau bulan future dalam rentang) putus-putus + pita **90%** + label `↓`/`↑` | Ya — di ringkasan grafik; gunakan perintah teks terpisah untuk skor backtest |
+| `Forecast MTTR compliance minggu depan` | Teks: proyeksi **% kepatuhan** (Meet SLA ÷ total, 1 desimal) + metode + CI 80%/95% | Ya — skor backtest dalam **poin %**; narasi **Arti skor backtest** |
+| `Grafik prediksi mttr compliance w51 w52` | Grafik garis: riwayat % solid + forecast putus-putus + pita **90%** + garis acuan **95%** | Ya — bukan grafik deskriptif 0/0 untuk minggu tanpa tiket |
 
 ```
 Prediksi jumlah tiket W51-W52
@@ -44,6 +46,8 @@ Forecast tiket 2 minggu ke depan
 Grafik prediksi tiket W51-W52
 Prediksi jumlah tiket bulan Desember
 Grafik prediksi tiket Jul-Nov
+Forecast MTTR compliance minggu depan
+Grafik prediksi mttr compliance w51 w52
 ```
 
 ## Cara membuka (3 langkah)

@@ -36,7 +36,8 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse:
         return (
             "Pertanyaan prediktif hanya dijawab lewat modul forecast lokal. "
             "Coba misalnya: «Prediksi jumlah tiket W51-W52» atau «Forecast tiket 2 minggu ke depan». "
-            "Forecast kepatuhan MTTR belum tersedia (fase B)."
+            "Forecast kepatuhan MTTR: coba «Forecast MTTR compliance minggu depan» "
+            "atau «Grafik prediksi MTTR compliance W51-W52»."
         )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
