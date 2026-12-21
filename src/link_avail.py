@@ -53,7 +53,7 @@ _TRACKER_TO_MFD_VENDOR = {
     "famika": "FAMIKA",
     "mandau": "MANDAU",
     "lintasarta": "LINTASARTA",
-    "sentratel": "SUBMARINE",
+    "sentratel": "SENTRATEL",
 }
 
 _mfd_cache: pd.DataFrame | None = None
@@ -238,7 +238,7 @@ def link_inventory_count(
 
     When ``IFT_MFD_Inventory.xlsx`` is present, count distinct ``Unique_ID`` rows
     in MFD after Circle band and chart filters (Vendor mapped to ``Vendor_MS``;
-    Sentratel → Submarine). Matches dashboard MFD inventory denominators.
+    Sentratel → ``SENTRATEL``). Matches dashboard MFD inventory denominators.
 
     Otherwise fall back to distinct ``IFT_Segment_ID`` on tracker fact rows
     (segments with downtime tickets in scope).

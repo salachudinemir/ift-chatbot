@@ -161,7 +161,7 @@ Scope filters typically use `Week`, `Vendor`, `Month`, `Year`, `Region`, etc.
 | References | Java ≥ **99.7%**; Non Java ≥ **99.5%** (chart dashed lines) |
 | Bar labels | Two decimals + **`%`** suffix on matplotlib bars (FR-E26) |
 
-Full dashboard spec (IFT week calendar, MFD inventory): [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). Chat vendor mapping: **Sentratel** → MFD `SUBMARINE`.
+Full dashboard spec (IFT week calendar, MFD inventory): [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md). Chat vendor mapping: **Sentratel** → MFD `SENTRATEL`.
 
 ## 6. Ticket ID formats and lookup display (engine)
 
@@ -184,15 +184,15 @@ Optional workbook in the **same folder as** `Master_Tracker_Analysis.xlsx` / `ap
 | `Zone` | `JAVA`, `NON-JAVA`, … (normalized on load) |
 | `Circle` | `JAYA`, `JAVA`, `SMTR`, `KSMP`, … |
 | `Region` | e.g. `JBRO`, `EJBN` — honors Region filters from chat |
-| `Vendor_MS` | MFD vendor: `FAMIKA`, `MANDAU`, `LINTASARTA`, `SUBMARINE` |
+| `Vendor_MS` | MFD vendor: `FAMIKA`, `MANDAU`, `LINTASARTA`, `SENTRATEL` |
 
-**Vendor mapping (chat → MFD):** tracker `Vendor` filters map to `Vendor_MS`. `Sentratel` → `SUBMARINE`. Famika / Mandau / Lintasarta match case-insensitively.
+**Vendor mapping (chat → MFD):** tracker `Vendor` filters map to `Vendor_MS`. `Sentratel` → `SENTRATEL`. Famika / Mandau / Lintasarta match case-insensitively.
 
 **Denominator is not hardcoded in Git.** At runtime, `link_inventory_count()` counts `nunique(Unique_ID)` on rows in `IFT_MFD_Inventory.xlsx` after Circle band (Java = `JAYA`+`JAVA`) and chart filters. Replace the workbook beside the app when inventory changes; restart the app (or call `reset_mfd_inventory_cache()` in tests) so counts refresh.
 
 Example inventory snapshots (Java `JAYA`+`JAVA`, distinct `Unique_ID`):
 
-| Inventory version | `SUBMARINE` (Sentratel) | Famika+Mandau+Submarine (3-vendor LA filter) | All Java circles |
+| Inventory version | `SENTRATEL` (Sentratel) | Famika+Mandau+Sentratel (3-vendor LA filter) | All Java circles |
 |-------------------|-------------------------|----------------------------------------------|------------------|
 | Before Sentratel segments in MFD | 0 | ~3297 | ~3455 |
 | After Sentratel segments added (55) | **55** | ~**3352** (+55) | ~**3510** (+55) |

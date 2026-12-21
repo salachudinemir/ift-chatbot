@@ -17,7 +17,7 @@ from src.load import clean_mfd_frame
 
 
 def _mfd_fixture() -> pd.DataFrame:
-    """Synthetic MFD inventory: Famika 3, Mandau 2, Sentratel (SUBMARINE) 55 in Java circles."""
+    """Synthetic MFD inventory: Famika 3, Mandau 2, Sentratel (SENTRATEL) 55 in Java circles."""
     rows: list[dict] = []
     uid = 0
     for vendor in ("FAMIKA",) * 3 + ("MANDAU",) * 2:
@@ -35,7 +35,7 @@ def _mfd_fixture() -> pd.DataFrame:
             {
                 "Unique_ID": f"S{i}",
                 "Circle": "JAVA" if i % 2 else "JAYA",
-                "Vendor_MS": "SUBMARINE",
+                "Vendor_MS": "SENTRATEL",
                 "Year": 2026,
             }
         )
@@ -56,7 +56,7 @@ def _tracker_fixture() -> pd.DataFrame:
 
 
 class LinkAvailMfdDenominatorTests(unittest.TestCase):
-    def test_sentratel_maps_to_submarine_row_count(self) -> None:
+    def test_sentratel_maps_to_sentratel_row_count(self) -> None:
         mfd = _mfd_fixture()
         frame = _tracker_fixture()
         year_filters = [{"column": "Year", "op": "eq", "value": 2026}]
@@ -69,7 +69,7 @@ class LinkAvailMfdDenominatorTests(unittest.TestCase):
         self.assertEqual(source, "mfd")
         self.assertEqual(count, 55)
 
-    def test_multi_vendor_includes_submarine_segments(self) -> None:
+    def test_multi_vendor_includes_sentratel_segments(self) -> None:
         mfd = _mfd_fixture()
         frame = _tracker_fixture()
         filters = [
@@ -85,7 +85,7 @@ class LinkAvailMfdDenominatorTests(unittest.TestCase):
         self.assertEqual(count, 3 + 2 + 55)
 
     def test_inventory_growth_increases_denominator_for_same_downtime(self) -> None:
-        """Adding SUBMARINE rows (+55) widens link_hours; fixed downtime → higher Avail %."""
+        """Adding SENTRATEL rows (+55) widens link_hours; fixed downtime → higher Avail %."""
         mfd_without_sub = clean_mfd_frame(
             pd.DataFrame(
                 {
@@ -101,7 +101,7 @@ class LinkAvailMfdDenominatorTests(unittest.TestCase):
                 {
                     "Unique_ID": [f"L{i}" for i in range(10)] + [f"S{i}" for i in range(55)],
                     "Circle": ["JAYA"] * 65,
-                    "Vendor_MS": ["FAMIKA"] * 10 + ["SUBMARINE"] * 55,
+                    "Vendor_MS": ["FAMIKA"] * 10 + ["SENTRATEL"] * 55,
                     "Year": [2026] * 65,
                 }
             )

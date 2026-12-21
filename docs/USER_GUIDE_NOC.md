@@ -147,7 +147,7 @@ Grafik MTTR SA & NSA Jul - Nov untuk vendor Famika Mandau dan Sentratel
 | **Kepatuhan MTTR %** | 5–6 | Minggu + vendor opsional; Meet SLA ÷ total × 100%. |
 | **Grafik tiket & compliance** | 7–10 | Rentang minggu `W36 sampai W49` / `W36-W49`; angka dari data, bukan AI. |
 | **Riwayat tahun lama** | 11–12 | Wajib sebut `tahun 2025` / `2025` agar tidak tercampur 2026. |
-| **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. Denominator = inventory MFD jika `IFT_MFD_Inventory.xlsx` ada (caption **~N link inventory MFD**); Sentratel di chat dipetakan ke vendor MFD Submarine. |
+| **Grafik link availability** | 13–16 | Wajib **Java** atau **Non Java**; `vendor …` = filter multi-vendor seperti jumlah tiket. Denominator = inventory MFD jika `IFT_MFD_Inventory.xlsx` ada (caption **~N link inventory MFD**); Sentratel di chat dipetakan ke vendor MFD **SENTRATEL**. |
 | **Grafik MTTR SA / NSA (jam)** | 17–19 | Rata-rata jam per minggu dari kolom `MTTR_SA` / `MTTR_NSA` **hanya tiket dengan nilai &gt; 0** (bukan filter `NSA_SA`); oranye SA, biru NSA; acuan **4:00** / **8:00**. |
 | **Lookup tiket** | 20 | `INC-…` / `TT…` — cari **seluruh file**, tanpa filter tahun otomatis. |
 | **Setara bulan** (blok di atas) | — | Filter `Month`; semua grafik trend rentang bulan memakai sumbu **bulan**; ringkasan bisa menyertakan rentang minggu data (`data minggu W…`). |
@@ -412,7 +412,7 @@ Rumus dan pemetaan Circle/Zone: [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md).
 
 **Denominator (jam link):**
 
-- Jika **`IFT_MFD_Inventory.xlsx`** ada di folder aplikasi: jumlah link dari inventory MFD untuk pita + filter (vendor chat → `Vendor_MS` di MFD; **Sentratel** dipetakan ke **SUBMARINE** di MFD). Ringkasan grafik dapat menyebut **~N link inventory MFD**.
+- Jika **`IFT_MFD_Inventory.xlsx`** ada di folder aplikasi: jumlah link dari inventory MFD untuk pita + filter (vendor chat → `Vendor_MS` di MFD; **Sentratel** dipetakan ke **SENTRATEL** di MFD). Ringkasan grafik dapat menyebut **~N link inventory MFD**.
 - Tanpa file MFD: chat memakai **proxy** — jumlah `IFT_Segment_ID` unik pada baris tracker dalam scope. Angka % bisa sedikit lebih tinggi (mis. ~**99,85%** dengan MFD vs ~**99,6%** proxy pada data contoh yang sama) karena definisi denominator berbeda — **bukan bug**, selaras penjelasan di [LINK_AVAILABILITY.md §2.1](LINK_AVAILABILITY.md#21-chatbot-pre_deploychatbot-srclink_availpy).
 
 ### Zona dan region (singkat)

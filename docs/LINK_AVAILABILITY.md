@@ -116,7 +116,7 @@ the week axis is used (IFT calendar cap not applied in v1).
 | Distinct `IFT_Segment_ID` on tracker fact rows in scope | MFD file missing |
 
 Vendor filter: multi-vendor `in` from NL (`vendor Famika Mandau Sentratel`);
-`Sentratel` maps to MFD `SUBMARINE`. Segment totals (e.g. **55** Sentratel/`SUBMARINE` rows) come from the live `IFT_MFD_Inventory.xlsx` — not constants in this repo. Caption / summary state **inventory MFD**
+`Sentratel` maps to MFD `SENTRATEL`. Segment totals (e.g. **55** Sentratel/`SENTRATEL` rows) come from the live `IFT_MFD_Inventory.xlsx` — not constants in this repo. Caption / summary state **inventory MFD**
 or **inventory proxy** accordingly.
 
 Bar **data labels** on the matplotlib chart use **two decimals and a `%` suffix**
