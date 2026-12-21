@@ -159,4 +159,4 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **SRS:** [FR-P01–FR-P07](SRS.md#35-predictive-analytics-forecast-engine) — **Phase A + B implemented** (ticket count + compliance %); Phase C (anomaly) proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance).
 
-**References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition, [Claude presentation prompt](prompt-slide-predictive-analytics-claude.md).
+**References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition, [Claude presentation prompt](prompt-slide-predictive-analytics-claude.md), [contoh screenshot deck](presentation-examples/README.md).
