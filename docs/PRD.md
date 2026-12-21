@@ -60,6 +60,7 @@ Manual filtering is slow and error-prone; generic chatbots invent numbers. This 
 | Geo filters | **Zone** (Java / Non Java), **Region**, **Circle**; `Region Jawa` → Zone Java |
 | Column catalog | Sidebar shows allowed column names and dtypes for the loaded file |
 | **Week-range charts (chat)** | Local matplotlib charts: **ticket trend** (bar, counts per Week) and **MTTR compliance trend** (line, % per Week, dashed **95%** reference). Week range e.g. `W36–W49`; optional vendor filters; numbers from `run_query` only. |
+| **Predictive analytics (Phase A–B)** | Local forecast on weekly/monthly aggregates: **ticket count** and **MTTR compliance %** (FR-E10). Text: 80%/95% CI + backtest skor + disclaimer; charts: solid history + dashed forecast + **90%** band + **95%** reference on compliance forecast. Routing: `prediksi` / `forecast` + horizon; compliance when `compliance` / `kepatuhan` / `mttr` (not ticket-count wording). See [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ab). |
 
 ### 4.3.1 Default calendar year (all features)
 
@@ -108,13 +109,22 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 - Saved sessions, export of answers, auth for multi-tenant deployment
 - Scheduled Excel → DB sync
 
-### 5.4 Predictive analytics (proposed v2)
+### 5.4 Predictive analytics (v2 — Phase A–B shipped)
 
-**Not in v1.** The current release answers only **historical / factual** metrics from loaded rows (counts, compliance %, charts on past weeks). **Predictive** questions (forecast ticket volume, projected compliance, anomaly hints) are **out of scope for v1** and listed under [§7 Out of scope](#7-out-of-scope-v1).
+**Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** (same Meet SLA ÷ total rule as v1 descriptive). Local modules `src/forecast.py`, `src/compliance_forecast.py`; routing before descriptive compliance when predictive markers match.
 
-**Proposed v2** adds a local forecast layer on weekly (optional monthly) aggregates: rolling mean + linear trend (with optional seasonal naive for long history), **80%/95% confidence bands**, mandatory **disclaimer** on every predictive reply, chart overlay (solid history + dashed forecast), same **year** and **multi-vendor** rules as today. Phased delivery: ticket count → compliance → anomaly flags.
+| Aspect | Product behavior |
+|--------|------------------|
+| Intent | `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict` + horizon (week tokens win over month) |
+| Compliance vs tickets | `Forecast MTTR compliance …` / `prediksi kepatuhan …` → % series; ticket phrases → count series |
+| Method | Rolling mean + linear trend (default window 8); optional seasonal naive when history long enough |
+| Text output | Mandatory disclaimer; **80% / 95%** CI; holdout **skor backtest** + **Arti skor backtest** (MAE in **poin %** for compliance) |
+| Charts | History **solid**; forecast **dashed**; **90%** shaded band with bound labels; compliance chart keeps **95%** reference line |
+| Scope | Same default **year** (FR-E15) and multi-vendor (FR-E16) as descriptive paths |
 
-Full product/technical proposal: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**. Software requirements: SRS **FR-P01–FR-P06** (status **Proposed**).
+**Phase C (future):** anomaly flag on last historical week outside forecast band — not yet implemented.
+
+Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **FR-P01–FR-P07** (Appendix B acceptance).
 
 ## 6. Success metrics
 
@@ -126,7 +136,7 @@ Full product/technical proposal: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTIC
 
 ## 7. Out of scope (v1)
 
-- **Predictive / forecast analytics** (projections, confidence intervals, forward-looking charts)—see [§5.4](#54-predictive-analytics-proposed-v2) and [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) for the v2 proposal only
+- **Predictive Phase C** (anomaly flags) and optional mean-MTTR forecast — Phase A–B are in scope (§4.3, [§5.4](#54-predictive-analytics-v2--phase-ab-shipped))
 - Writing or updating tickets in source systems
 - Arbitrary SQL or user-defined formulas over non-whitelisted columns
 - Committing customer workbook data to public repositories (sample data stays local)
@@ -134,6 +144,6 @@ Full product/technical proposal: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTIC
 ## 8. References
 
 - [SRS.md](SRS.md) — software requirements aligned to `src/`
-- [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics scope proposal (v2)
+- [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics (Phase A–B live; Phase C planned)
 - [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) — operator commands and examples · [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) — run and engine
 - [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — tracker columns

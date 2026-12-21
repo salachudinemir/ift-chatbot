@@ -46,7 +46,7 @@ Kata pemicu (non-eksklusif): `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `r
 
 Semua filter deskriptif yang sudah ada (vendor multi, zona, region, **tahun eksplisit**) harus **parity** dengan FR-E15 / FR-E16 sebelum agregat historis dibentuk.
 
-## 4. Metode v2.0 (diimplementasi Fase A untuk tiket mingguan)
+## 4. Metode v2.0 (Fase A–B: tiket mingguan/bulanan + kepatuhan % mingguan/bulanan)
 
 Data insiden telekom **jarang, ber-noise, dan tidak selalu musiman panjang**. Model berat (ARIMA penuh, deep learning) berisiko overfit pada ~20–52 titik mingguan per tahun. Proposal **v2.0**:
 
@@ -134,7 +134,7 @@ Modul: **`src/forecast.py`** (tiket), **`src/compliance_forecast.py`** (kepatuha
 
 ## For engineers (English)
 
-**Scope:** **Forecasting layer** (Phase A live) on top of existing `run_query` weekly aggregates—not replacement. No ML training pipeline; **transparent baselines** (OLS trend on last N=8 weeks; optional seasonal naive when ≥52 weeks and horizon ≤4, chosen by holdout RMSE).
+**Scope:** **Forecasting layer** (Phase A–B live) on top of existing `run_query` weekly/monthly aggregates—not replacement. Ticket counts and compliance % share `forecast_from_array`. No ML training pipeline; **transparent baselines** (OLS trend on last N=8 periods; optional seasonal naive when history long enough, chosen by holdout RMSE).
 
 **API (implemented):**
 
@@ -153,8 +153,10 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **Charts:** `plot_ticket_forecast` in `charts.py` — dashed forecast line; historical bars solid; **90%** band (`ci90_lo`/`ci90_hi` from `ForecastResult`) with `↓`/`↑` numeric bound labels via `_annotate_forecast_ci_bounds`. Text path uses 80%/95% CI only—see §4.4 (CI width ≠ model score; backtest RMSE/MAPE ≠ choosing 90% on chart).
 
-**Testing:** `scripts/smoke_forecast.py` — synthetic `format_backtest_narrative_id` / full text ordering; with `Master_Tracker_Analysis.xlsx`, local answers, chart CI labels, monthly grain.
+**Compliance routing:** `wants_compliance_forecast` in `compliance_forecast.py` — requires `is_predictive_question` and compliance markers (`compliance`, `kepatuhan`, `mttr`, …); charts via `wants_predictive_chart` + `try_compliance_forecast_chart` → `plot_compliance_forecast` (history line solid, forecast dashed, 90% band, **95%** reference).
 
-**SRS:** [FR-P01–FR-P07](SRS.md#35-predictive-analytics-proposed-forecast-engine) — **Phase A implemented** (ticket count); Phase B–C proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance-proposed).
+**Testing:** `scripts/smoke_forecast.py` (ticket); `scripts/smoke_compliance_forecast.py` (compliance text + chart).
+
+**SRS:** [FR-P01–FR-P07](SRS.md#35-predictive-analytics-forecast-engine) — **Phase A + B implemented** (ticket count + compliance %); Phase C (anomaly) proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance).
 
 **References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition.

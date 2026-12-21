@@ -25,7 +25,8 @@ src/schema.py       → Column and aggregation whitelist
 src/query.py        → Filter / group / aggregate runner (no eval)
 src/year_scope.py   → Default Year=current calendar year when omitted
 src/engine.py       → Pattern-based NL → query spec → formatted reply
-src/charts.py       → Week/month ticket/compliance matplotlib charts; ticket **forecast** overlay (FR-P05)
+src/charts.py       → Week/month ticket/compliance charts; ticket + compliance % **forecast** overlay (FR-P05)
+src/compliance_forecast.py → MTTR compliance % forecast (Phase B), text + chart dispatch
 src/chart_period.py → Week & month range parsing for charts
 src/forecast.py     → Ticket count forecast engine, text format (`format_forecast_text`, `format_backtest_narrative_id`)
 src/chart_response.py → ChartResponse(summary, figure) for UI
@@ -117,15 +118,15 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E31 | **Month scope (charts):** charts accept month range when week range absent; **all** trend charts (ticket, compliance, MTTR duration, link availability) use **month axis** (one bucket per month, labels `Jul` … `Nov`). Summary/caption may include **`data minggu Wn - Wm`** from distinct weeks in scoped data. Explicit week range still wins (week axis). Chart path disables single-month NL filter duplication (`include_single_month=False`). | Implemented (`src/chart_period.py`, `charts.py`, `mttr_sa_nsa.py`, `link_avail.py`) |
 | FR-E32 | **Compliance trend chart summary (multi bucket):** line plot = % per Week or Month (FR-E10 per bucket). Footer shows **aggregate** compliance % = total Meet SLA ÷ total tickets in range **with those counts** (must match text C4 for same filters). If bucket count > 1, also state **arithmetic mean of per-bucket line values** separately—not paired with aggregate counts (mirror `mttr_sa_nsa._duration_summary_extra`). Single bucket: one % + counts aligned with text. | Implemented (`charts._compliance_summary_extra`) |
 
-### 3.5 Predictive analytics (proposed forecast engine)
+### 3.5 Predictive analytics (forecast engine)
 
 Modules `src/forecast.py`, `src/compliance_forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A–B** implemented (ticket count + MTTR compliance %); Phase C anomaly proposed. Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| FR-P01 | **Predictive intent detection:** recognize NL phrases (`prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict`) with horizon (e.g. next week, `W51-W52`, “minggu depan”, `4 minggu ke depan`; or month names / `Jul-Nov`, `bulan Desember`, `bulan depan`); week tokens take precedence over month; distinguish from descriptive count/compliance/chart intents. | **Implemented** (weekly + monthly ticket count) |
+| FR-P01 | **Predictive intent detection:** recognize NL phrases (`prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict`) with horizon (e.g. next week, `W51-W52`, “minggu depan”, `4 minggu ke depan`; or month names / `Jul-Nov`, `bulan Desember`, `bulan depan`); week tokens take precedence over month; **compliance %** when predictive + (`compliance` / `kepatuhan` / `mttr` / SLA+%), not ticket-count wording; distinguish from descriptive count/compliance/chart intents. | **Implemented** (ticket count + compliance %, weekly + monthly) |
 | FR-P02 | **Forecast engine module:** build **weekly** (primary) or **monthly** aggregate series via existing `run_query` + filters; compute point forecast using **rolling mean + linear trend** on last **N** periods (default N=8 weeks or 8 months); optional **seasonal naive** when history ≥52 weeks / ≥12 months in scope year and better holdout RMSE (lag 52 / 12); monthly path uses minimum **6** bulan riwayat; expose structured result (points, ci80/ci90/ci95, backtest metrics on last holdout periods, method, scope label, grain). | **Implemented** (ticket count + **MTTR compliance %** via `forecast_from_array` / `forecast_compliance`) |
-| FR-P03 | **Scoped filters:** before series build, apply **FR-E15** (`year_scope`) and **FR-E16** (multi-vendor `Vendor` op `in`) parity with descriptive paths; reject or message when history &lt; minimum weeks (e.g. 12) in scope. | **Implemented** (weekly ticket count) |
+| FR-P03 | **Scoped filters:** before series build, apply **FR-E15** (`year_scope`) and **FR-E16** (multi-vendor `Vendor` op `in`) parity with descriptive paths; reject or message when history &lt; minimum weeks (e.g. 12) or months (e.g. 6) in scope. | **Implemented** (ticket count + compliance %) |
 | FR-P04 | **Disclaimer text:** every predictive reply includes mandatory warning (projection not fact; based on loaded historical data; accuracy not guaranteed)—standard copy in PREDICTIVE_ANALYTICS.md §5. | **Implemented** |
 | FR-P07 | **Backtest narrative (text):** when holdout backtest metrics are shown, append concise Indonesian **Arti skor backtest** (plain-language MAPE/MAE/RMSE, one-line conclusion, operational pegangan with seasonality disclaimer; not SLA certification). | **Implemented** |
 | FR-P05 | **Chart overlay forecast:** when user requests predictive chart, render **historical** period solid (existing styles) and **forecast** period dashed line; shaded **90%** prediction band with **readable numeric labels** on lower/upper band bounds at each forecast period (so users need not read the y-axis); summary cites `Tahun yyyy` and vendors like FR-E20. Text replies keep **80% / 95%** intervals per FR-P02. | **Implemented** (ticket + **compliance %** `plot_compliance_forecast`) |
@@ -251,7 +252,7 @@ Modules `src/forecast.py`, `src/compliance_forecast.py` + hooks in `engine.py` /
 
 User docs: `docs/USER_GUIDE_NOC.md` (§ Contoh perintah resmi), `docs/QUICK_REFERENCE.md`, `docs/USER_GUIDE_DEVELOPER.md`.
 
-## Appendix B — Contoh perintah prediktif (acceptance, proposed)
+## Appendix B — Contoh perintah prediktif (acceptance)
 
 **Status:** Phase A — P1–P3b; Phase B — **P4–P5** compliance % (`scripts/smoke_compliance_forecast.py`). P6 insufficient-history ticket path. Copy: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
 
