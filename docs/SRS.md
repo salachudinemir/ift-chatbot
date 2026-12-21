@@ -247,6 +247,7 @@ Modules `src/forecast.py`, `src/compliance_forecast.py` + hooks in `engine.py` /
 - **Famika Mandau** in one phrase → vendors **Famika** and **Mandau** (FR-E16).
 - Row 20 is **ticket lookup** by `CUST_TT_Number`; searches full loaded workbook.
 - Extra variants (e.g. link availability `tahun 2025`) are valid but not in the canonical 20; document new primary examples in USER_GUIDE_NOC first.
+- **Link availability + Sentratel (rows 15–16):** With MFD inventory loaded, denominator counts `Vendor_MS` after Circle band; chat vendor **Sentratel** must map to **`SENTRATEL`** (not legacy `SUBMARINE`). Acceptance: multi-vendor Java LA with Famika+Mandau+Sentratel includes Sentratel inventory rows when present (e.g. **55** distinct `Unique_ID` on sample MFD export—see `DATA_DICTIONARY.md` §7).
 
 **Deck demo codes (training):** `docs/USER_GUIDE_NOC.md` § Kode demo deck maps **A–J** (B1, C4, D1–D4, H2, I1, …) to `Chatbot_Demo_Perintah_Resmi.pptx`; scope examples **D1** (global W43 NSA) vs **H2** (vendor W43 bar) may differ by filter—expected.
 
