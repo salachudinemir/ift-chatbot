@@ -58,7 +58,7 @@ Forecast MTTR compliance minggu depan
 Grafik prediksi mttr compliance w51 w52
 ```
 
-**Prediktif (fase A–B):** baris di atas → teks (**CI 80%/95%** + skor backtest RMSE/MAPE + **Arti skor backtest** narasi ID) atau grafik (**pita 90%** + label batas `↓`/`↑`) + **peringatan proyeksi**. Kepatuhan % memakai definisi FR-E10. CI **bukan** skor akurasi; backtest = fit holdout. [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ab) · [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur).
+**Prediktif (fase A–B):** baris di atas → teks (**CI 80%/95%** + skor backtest RMSE/MAPE + **Arti skor backtest** narasi ID) atau grafik (**pita 90%** + label batas `↓`/`↑`; sumbu riwayat **maks. 12** minggu/bulan + proyeksi; regresi trend tetap **8** periode) + **peringatan proyeksi**. Kepatuhan % memakai definisi FR-E10. CI **bukan** skor akurasi; backtest = fit holdout. [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ab) · [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur).
 
 **Setara bulan:** [USER_GUIDE_NOC § Setara bulan](USER_GUIDE_NOC.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 

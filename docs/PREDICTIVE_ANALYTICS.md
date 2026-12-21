@@ -69,7 +69,7 @@ Jika history ≥ **52 minggu dalam tahun yang sama** dan user meminta horizon �
 Pada residual regresi / naive di window N:
 
 - Tampilkan **pita 80%** dan **95%** di teks (mis. `Proyeksi W51: 42 tiket [80%: 35–49, 95%: 31–53]`).
-- Di grafik: area semi-transparan **pita 90%** (legend: `90% Confidence`); forecast line **putus-putus**; riwayat **solid**.
+- Di grafik: area semi-transparan **pita 90%** (legend: `90% Confidence`); forecast line **putus-putus**; riwayat **solid** — sumbu riwayat dipotong ke **12** minggu/bulan terakhir (`FORECAST_CHART_DISPLAY_WINDOW_N_WEEK` / `_MONTH`, `_trim_chart_display_history`); **N = 8** untuk OLS di §4.1 tidak berubah.
 - Setelah titik proyeksi di teks: blok **skor backtest** pada **N** periode terakhir riwayat (default N=4, window sama): RMSE, MAE, MSE, MAPE (%) one-step-ahead untuk metode yang dipilih; bukan jaminan ke depan. Diikuti blok pendek **Arti skor backtest** (Bahasa Indonesia): penjelasan MAPE/MAE/RMSE, kesimpulan kasar, dan 2–3 pegangan operasional (musim/liburan disclaimer).
 
 Metode CI: residual standard error × faktor t (df = N−2) untuk interval regresi sederhana; untuk count, pertimbangkan **Poisson** atau **log-transform** pada iterasi berikutnya jika variance >> mean.

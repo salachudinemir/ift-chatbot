@@ -119,7 +119,7 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 | Compliance vs tickets | `Forecast MTTR compliance …` / `prediksi kepatuhan …` → % series; ticket phrases → count series |
 | Method | Rolling mean + linear trend (default window 8); optional seasonal naive when history long enough |
 | Text output | Mandatory disclaimer; **80% / 95%** CI; holdout **skor backtest** + **Arti skor backtest** (MAE in **poin %** for compliance) |
-| Charts | History **solid**; forecast **dashed**; **90%** shaded band with bound labels; compliance chart keeps **95%** reference line |
+| Charts | History **solid** (default **last 12** weeks/months on axis only—tune `FORECAST_CHART_DISPLAY_WINDOW_N_*` in `forecast.py`; model still trains on **8** periods); forecast **dashed**; **90%** shaded band with bound labels; compliance chart keeps **95%** reference line |
 | Scope | Same default **year** (FR-E15) and multi-vendor (FR-E16) as descriptive paths |
 
 **Phase C (future):** anomaly flag on last historical week outside forecast band — not yet implemented.
