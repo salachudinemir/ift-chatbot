@@ -66,7 +66,10 @@ def _apply_filters(frame: pd.DataFrame, filters: list) -> pd.DataFrame:
         if column not in data.columns:
             raise QueryError(f"Column is not in this file: {column}")
         series = data[column]
-        if op == "eq":
+        if op == "eq" and column == "Year":
+            numeric = pd.to_numeric(series, errors="coerce")
+            mask = numeric == int(value)
+        elif op == "eq":
             mask = series.astype(str).str.casefold() == str(value).casefold()
         elif op == "in":
             if not isinstance(value, list):
