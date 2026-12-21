@@ -90,6 +90,8 @@ def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
         data["Zone"] = data["Zone"].map(_normalize_zone)
     if "Vendor" in data.columns:
         data["Vendor"] = data["Vendor"].map(_normalize_vendor)
+    if "Week" in data.columns:
+        data["Week"] = data["Week"].map(_normalize_week)
 
     data = data.dropna(how="all")
     return data.reset_index(drop=True)
@@ -153,6 +155,30 @@ def _normalize_zone(value: str | None) -> str | None:
     if key in {"non-java", "non java", "nonjawa", "non jawa"}:
         return "Non Java"
     return value
+
+
+def _normalize_week(value) -> str | None:
+    """Map Excel week variants (50, 50.0, w50) to canonical W{nn} for filters."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        number = int(round(float(value)))
+        if 1 <= number <= 53:
+            return f"W{number:02d}"
+        return _clean_text(value)
+    text = _clean_text(value)
+    if text is None:
+        return None
+    compact = re.sub(r"\s+", "", text)
+    match = re.fullmatch(r"(?i)w0*(\d{1,2})", compact)
+    if match:
+        return f"W{int(match.group(1)):02d}"
+    match = re.fullmatch(r"0*(\d{1,2})(?:\.0+)?", compact)
+    if match:
+        number = int(match.group(1))
+        if 1 <= number <= 53:
+            return f"W{number:02d}"
+    return text
 
 
 def _normalize_vendor(value: str | None) -> str | None:

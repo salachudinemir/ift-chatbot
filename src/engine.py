@@ -239,7 +239,7 @@ def _compliance_scope(filters: list[dict]) -> str:
     if week:
         parts.append(f"Week {week}")
     if year is not None:
-        parts.append(f"Year {year}")
+        parts.append(f"Tahun {year}")
     if month_filter:
         label = _month_scope_label(month_filter)
         if label:
@@ -444,7 +444,15 @@ def _vendor_blob_from_question(question: str) -> str | None:
         if re.match(r"^\s*vendor\s+", blob, re.IGNORECASE):
             blob = re.sub(r"^\s*vendor\s+", "", blob, flags=re.IGNORECASE)
     blob = re.sub(r"[?.!,;:]+$", "", blob).strip()
-    return blob or None
+    if blob:
+        return blob
+    week_match = WEEK_RE.search(question)
+    if week_match:
+        tail = question[week_match.end() :].strip()
+        tail = re.sub(r"[?.!,;:]+$", "", tail).strip()
+        if tail:
+            return tail
+    return None
 
 
 def _resolve_vendors_from_question(frame: pd.DataFrame, question: str) -> list[str] | None:
