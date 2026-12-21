@@ -681,7 +681,7 @@ def format_backtest_narrative_id(result: ForecastResult) -> str:
     if rmse_r > mae_r * 1.15:
         rmse_note = (
             f"RMSE (**~{rmse_r} tiket**) lebih tinggi dari MAE → ada **lonjakan error** "
-            f"pada sebagian {periode}; anggap pita CI **lebih lebar** dan siapkan buffer kapasitas."
+            f"pada sebagian {periode}; anggap confidence band CI **lebih lebar** dan siapkan buffer kapasitas."
         )
     elif rmse_r < mae_r * 0.85 and mae_r > 0:
         rmse_note = (
@@ -705,7 +705,7 @@ def format_backtest_narrative_id(result: ForecastResult) -> str:
         f"**±{mae_r} tiket** dari titik proyeksi (bukan batas keras)."
     )
     lines.append(
-        "- Gunakan **pita 80%/95%** di atas sebagai rentang ketidakpastian; skor backtest "
+        "- Gunakan **confidence band 80%/95%** di atas sebagai rentang ketidakpastian; skor backtest "
         "hanya menjelaskan seberapa rapat model di **riwayat terakhir**."
     )
     lines.append(
