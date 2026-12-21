@@ -279,11 +279,9 @@ def _link_avail_caption(
 
 def _link_avail_dashboard_note(link_source: LinkInventorySource) -> str:
     if link_source == "mfd":
-        return " Denominator = inventory MFD (`IFT_MFD_Inventory.xlsx`), selaras dashboard."
-    return (
-        " Denominator = segmen unik di tracker (file MFD tidak ditemukan); "
-        "angka bisa menyimpang dari kartu BOD Link Availability di dashboard."
-    )
+        return (
+            "angka bisa menyimpang untuk Link Availability di dashboard."
+        )
 
 
 def _compliance_trend_chart(
