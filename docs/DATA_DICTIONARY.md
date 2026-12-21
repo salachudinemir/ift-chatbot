@@ -186,9 +186,18 @@ Optional workbook in the **same folder as** `Master_Tracker_Analysis.xlsx` / `ap
 | `Region` | e.g. `JBRO`, `EJBN` — honors Region filters from chat |
 | `Vendor_MS` | MFD vendor: `FAMIKA`, `MANDAU`, `LINTASARTA`, `SUBMARINE` |
 
-**Vendor mapping (chat → MFD):** tracker `Vendor` filters map to `Vendor_MS`. `Sentratel` → `SUBMARINE` (Sentratel may have zero MFD rows — denominator for that vendor alone is 0). Famika / Mandau / Lintasarta match case-insensitively.
+**Vendor mapping (chat → MFD):** tracker `Vendor` filters map to `Vendor_MS`. `Sentratel` → `SUBMARINE`. Famika / Mandau / Lintasarta match case-insensitively.
 
-Sample counts (local file, Java `JAYA`+`JAVA`): ~3455 links total; Famika+Mandau+Submarine ≈ 3297 (Submarine 0).
+**Denominator is not hardcoded in Git.** At runtime, `link_inventory_count()` counts `nunique(Unique_ID)` on rows in `IFT_MFD_Inventory.xlsx` after Circle band (Java = `JAYA`+`JAVA`) and chart filters. Replace the workbook beside the app when inventory changes; restart the app (or call `reset_mfd_inventory_cache()` in tests) so counts refresh.
+
+Example inventory snapshots (Java `JAYA`+`JAVA`, distinct `Unique_ID`):
+
+| Inventory version | `SUBMARINE` (Sentratel) | Famika+Mandau+Submarine (3-vendor LA filter) | All Java circles |
+|-------------------|-------------------------|----------------------------------------------|------------------|
+| Before Sentratel segments in MFD | 0 | ~3297 | ~3455 |
+| After Sentratel segments added (55) | **55** | ~**3352** (+55) | ~**3510** (+55) |
+
+With MFD loaded, multi-vendor link availability uses the combined denominator (e.g. **3352** × **168** h/week per chart week when three vendors are selected and inventory matches the table above).
 
 ## 8. Data quality notes
 
