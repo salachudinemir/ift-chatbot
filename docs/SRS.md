@@ -86,8 +86,9 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 | FR-E05 | Top-N via `top` / `teratas` + number; default limit 10 when ranking. |
 | FR-E06 | Group-by hints: vendor, region, circle, category, root cause, month, week. |
 | FR-E07 | MTTR mean when question mentions rata/average/mttr and `mttr` in text. |
-| FR-E08 | Return `None` when pattern not recognized (delegates to router LLM path). |
+| FR-E08 | Return `None` when pattern not recognized (delegates to router LLM path). Must **not** run a count aggregate when the only scope is implicit `Year=current` (FR-E15) without count/TOP/group/explicit-year/filter intent. |
 | FR-E09 | All numeric answers MUST come from `run_query` results only. |
+| FR-E33 | **Out-of-scope guard (`scope_guard.py`):** Before aggregates, detect meta/dev asks (slide, prompt, Cursor/Claude, repo/commit) and low-confidence predictive misfires (`predict` without ticket/compliance/MTTR forecast cues). Reply in Indonesian with supported examples; slide/prompt edits → `docs/prompt-slide-predictive-analytics-claude.md` via Cursor/Claude, not this app. Implemented in `engine.answer` (early) + `router` fallback when local engine declines. |
 
 **MTTR / SLA compliance % (local engine):**
 
@@ -138,7 +139,7 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | ID | Requirement |
 |----|-------------|
 | FR-R01 | Call `engine.answer` first; if non-`None`, return immediately. |
-| FR-R02 | Without `OPENAI_API_KEY`, return Indonesian message explaining limited local patterns. |
+| FR-R02 | Without `OPENAI_API_KEY`, return FR-E33 out-of-scope / supported-examples message (not silent LLM). |
 | FR-R03 | With API key, use OpenAI chat completions with one tool `query_rows` whose parameters enum lists `ALLOWED_COLUMNS`, `FILTER_OPS`, `ALLOWED_AGGS`. |
 | FR-R04 | System prompt: every number must come from tool; do not invent data. |
 | FR-R05 | If model returns no tool calls, return safe message without fabricated metrics. |
@@ -204,7 +205,8 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | schema.py | FR-S01–S07 |
 | query.py | FR-Q01–Q05 |
 | year_scope.py | FR-E15, FR-R07 |
-| engine.py | FR-E01–E23 (incl. E10–E14 compliance), chart dispatch to `charts.py` |
+| scope_guard.py | FR-E33 |
+| engine.py | FR-E01–E23, E33 (incl. E10–E14 compliance), chart dispatch to `charts.py` |
 | charts.py | FR-E17–E21, FR-E24–E28, FR-P05 |
 | link_avail.py | FR-E24–E25, FR-E28 |
 | mttr_sa_nsa.py | FR-E27, FR-E29 |

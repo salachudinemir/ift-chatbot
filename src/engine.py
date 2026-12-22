@@ -9,7 +9,7 @@ import pandas as pd
 
 from src.chart_response import ChartResponse
 from src.query import QueryError, run_query
-from src.year_scope import apply_default_year_filters
+from src.year_scope import apply_default_year_filters, question_has_explicit_year
 
 MONTHS = {
     "jan": "Jan",
@@ -91,6 +91,12 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     if not question:
         return "Tulis pertanyaan tentang tiket, vendor, bulan, atau MTTR."
 
+    from src.scope_guard import try_scope_refusal
+
+    scope_refusal = try_scope_refusal(text)
+    if scope_refusal is not None:
+        return scope_refusal
+
     ticket = _ticket_id(text)
     if ticket:
         return _lookup(frame, ticket)
@@ -142,7 +148,13 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
 
     multi_vendors = _vendor_in_values(filters)
 
-    if not (wants_mean or wants_count or wants_rank or filters):
+    if not (
+        wants_mean
+        or wants_count
+        or wants_rank
+        or group
+        or _has_user_scope(filters, question)
+    ):
         return None
 
     if year_notice:
@@ -172,6 +184,13 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     except QueryError as exc:
         return str(exc)
     return _format(result, spec)
+
+
+def _has_user_scope(filters: list[dict], question: str) -> bool:
+    """User-named scope beyond the implicit current-year default from year_scope."""
+    if any(item.get("column") != "Year" for item in filters):
+        return True
+    return question_has_explicit_year(question)
 
 
 def _wants_compliance(question: str) -> bool:

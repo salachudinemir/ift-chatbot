@@ -30,22 +30,32 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse:
     local = local_answer(frame, text)
     if local is not None:
         return local
-    from src.forecast import is_predictive_question
-
-    if is_predictive_question(text):
+    if _local_forecast_intent(text):
         return (
             "Pertanyaan prediktif hanya dijawab lewat modul forecast lokal. "
             "Coba misalnya: «Prediksi jumlah tiket W51-W52» atau «Forecast tiket 2 minggu ke depan». "
             "Forecast kepatuhan MTTR: coba «Forecast MTTR compliance minggu depan» "
             "atau «Grafik prediksi MTTR compliance W51-W52»."
         )
+    from src.scope_guard import out_of_scope_refusal
+
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
-        return (
-            "Pertanyaan ini di luar pola lokal (jumlah, TOP N, MTTR, lookup tiket). "
-            "Isi OPENAI_API_KEY di .env kalau ingin jawaban analitis lewat model."
-        )
+        return out_of_scope_refusal(include_slide_hint=False)
     return _model_answer(frame, text, api_key)
+
+
+def _local_forecast_intent(text: str) -> bool:
+    """Predictive phrasing that maps to a local forecast module (not bare «predict»)."""
+    from src.compliance_forecast import wants_compliance_forecast
+    from src.forecast import wants_ticket_forecast
+    from src.mttr_duration_forecast import wants_mttr_duration_forecast
+
+    return (
+        wants_ticket_forecast(text)
+        or wants_compliance_forecast(text)
+        or wants_mttr_duration_forecast(text)
+    )
 
 
 def _model_answer(frame: pd.DataFrame, text: str, api_key: str) -> str:

@@ -8,6 +8,8 @@
 
 Di bawah ini panduan **teknis** untuk menjalankan aplikasi, variabel lingkungan, dan detail engine (developer / admin).
 
+**Cakupan chat:** pertanyaan tentang prompt slide, Cursor/Claude, atau repo dijawab penolakan sopan (FR-E33); edit materi slide → `docs/prompt-slide-predictive-analytics-claude.md` di luar app Streamlit ini.
+
 ## Prerequisites
 
 - Python 3.11 or newer
