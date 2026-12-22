@@ -61,7 +61,7 @@ Manual filtering is slow and error-prone; generic chatbots invent numbers. This 
 | Column catalog | Sidebar shows allowed column names and dtypes for the loaded file |
 | **Week-range charts (chat)** | Local matplotlib charts: **ticket trend** (bar), **MTTR compliance trend** (line, dashed **95%** reference), **link availability** (Java / Non Java), **MTTR SA/NSA duration**, and forecasts (§5.4). Week or month range; optional multi-vendor filters; numbers from `run_query` / `link_avail.py` only—not the LLM. |
 | **Link availability MFD denominator** | When `IFT_MFD_Inventory.xlsx` is beside the app, link count = distinct inventory rows after Circle band + filters; multi-vendor uses the same NL vendor list as ticket counts (SRS **FR-E28**). Chat vendor **Sentratel** maps to MFD column `Vendor_MS` = **`SENTRATEL`** (sample inventory may add **55** Sentratel segments vs 0 before—see [DATA_DICTIONARY.md §7](DATA_DICTIONARY.md#7-ift_mfd_inventoryxlsx-mfd-link-inventory)). |
-| **Predictive analytics (Phase A–C)** | Local forecast: **ticket count**, **MTTR compliance %** (FR-E10), **mean MTTR duration (hours)**; **anomaly flag** on last historical period outside one-step **95%** band. Text: 80%/95% CI + backtest + disclaimer; charts: solid history (≤12 periods) + dashed forecast + **90%** band. Routing: compliance vs mean duration vs tickets per FR-P01. See [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a-c). |
+| **Predictive analytics (Phase A–D)** | Local forecast: **ticket count**, **MTTR compliance %** (FR-E10), **mean MTTR duration (hours)**; **anomaly flag** (Phase C); **RCA label share %**, **text classify**, **phrase/topic trends** (Phase D; `scikit-learn`). Text: 80%/95% CI + backtest + disclaimer; charts: solid history (≤12 periods) + dashed forecast + **90%** band. Routing per FR-P01 / FR-P09–P15. See [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ad). |
 
 ### 4.3.1 Default calendar year (all features)
 
@@ -110,7 +110,7 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 - Saved sessions, export of answers, auth for multi-tenant deployment
 - Scheduled Excel → DB sync
 
-### 5.4 Predictive analytics (v2 — Phase A–C shipped)
+### 5.4 Predictive analytics (v2 — Phase A–D shipped)
 
 **Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** and **mean MTTR duration (hours)** on `MTTR_Hours` / `MTTR_SA_Hours` where &gt; 0. **Phase C** = optional **Anomali terdeteksi** when the last historical period’s actual lies outside a one-step **95%** band. **Phase D** = forecast **Root Cause / Sub Cause label share %** (top-K + Lainnya); **TF-IDF + logistic text classify** (`rca_text_classify.py`); **phrase/topic trends** on chronology (`rca_topic_trends.py`, requires `scikit-learn`). Modules: `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py`, `src/rca_text_classify.py`, `src/rca_topic_trends.py`.
 
@@ -123,7 +123,7 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 | Charts | History **solid** (default **last 12** weeks/months on axis); forecast **dashed**; **90%** band; compliance chart keeps **95%** reference line |
 | Scope | Same default **year** (FR-E15) and multi-vendor (FR-E16) as descriptive paths |
 
-Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **FR-P01–FR-P12** (Appendix B acceptance; FR-P12 deferred NLP).
+Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **FR-P01–FR-P15** (Appendix B acceptance P1–P15).
 
 ## 6. Success metrics
 
@@ -135,7 +135,7 @@ Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **F
 
 ## 7. Out of scope (v1)
 
-- Predictive metrics beyond ticket/compliance/mean-duration/RCA-share series (e.g. link availability forecast; full text classifier until Phase D pillar 2 ships)
+- Predictive metrics beyond ticket/compliance/mean-duration/RCA pillars (e.g. link availability forecast; dense embedding RCA models)
 - Writing or updating tickets in source systems
 - Arbitrary SQL or user-defined formulas over non-whitelisted columns
 - Committing customer workbook data to public repositories (sample data stays local)
@@ -143,6 +143,6 @@ Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **F
 ## 8. References
 
 - [SRS.md](SRS.md) — software requirements aligned to `src/`
-- [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics (Phase A–C live)
+- [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics (Phase A–D live)
 - [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) — operator commands and examples · [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) — run and engine
 - [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — tracker columns

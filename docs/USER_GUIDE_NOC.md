@@ -22,9 +22,9 @@ Anda bisa menanyakan (dalam Bahasa Indonesia atau Inggris sederhana):
 
 Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, aplikasi bisa meminta bantuan model—tetap **hanya dengan data dari file Anda**.
 
-## Fitur prediktif — **tersedia (fase A–C)**
+## Fitur prediktif — **tersedia (fase A–D)**
 
-Proyeksi **jumlah tiket**, **% kepatuhan MTTR**, atau **rata-rata durasi MTTR (jam)** per **minggu** atau per **bulan** (bukan angka faktual) dari pola historis di file yang dimuat. Jika nilai **minggu/bulan terakhir** di riwayat jauh dari rentang prediksi forecast **one-step 95%**, balasan teks (dan ringkasan grafik prediktif) bisa menampilkan blok **Anomali terdeteksi** — bukan alarm eksternal. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Jika pertanyaan memuat token **minggu** (`W51`, `minggu depan`), grain **mingguan**; jika memuat **nama/rentang bulan** (`Desember`, `Jul - Nov`) tanpa minggu, grain **bulanan**.
+Proyeksi **jumlah tiket**, **% kepatuhan MTTR**, atau **rata-rata durasi MTTR (jam)** per **minggu** atau per **bulan** (bukan angka faktual) dari pola historis di file yang dimuat. **Fase D** menambah proyeksi **proporsi label Root Cause / Sub Cause**, **klasifikasi teks** dari kronologi/judul (indikatif), dan **tren frasa/topik** kronologi (deskriptif). Jika nilai **minggu/bulan terakhir** di riwayat jauh dari rentang prediksi forecast **one-step 95%**, balasan teks (dan ringkasan grafik prediktif) bisa menampilkan blok **Anomali terdeteksi** — bukan alarm eksternal. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Jika pertanyaan memuat token **minggu** (`W51`, `minggu depan`), grain **mingguan**; jika memuat **nama/rentang bulan** (`Desember`, `Jul - Nov`) tanpa minggu, grain **bulanan**.
 
 **Cara hitung (ringkas):** metode bawaan **trend** = regresi linear pada **8 minggu terakhir** yang punya data dalam scope Anda. Jika riwayat **≥ 52 minggu** dan Anda meminta paling banyak **4 minggu** ke depan, sistem bisa memilih **seasonal naive** (nilai minggu setahun lalu) bila lebih cocok pada data uji internal—Anda cukup lihat label metode di jawaban. Butuh minimal **12 minggu** (forecast bulanan minimal **6 bulan**) riwayat; jika kurang, tidak ada angka proyeksi. Setiap balasan memuat **peringatan proyeksi** (bukan fakta operasional; akurasi tidak dijamin), titik per minggu/bulan, interval prediksi **80% / 95%** di teks, plus **skor backtest** pada riwayat terakhir (angka RMSE/MAE/MSE/MAPE) dan blok **Arti skor backtest** dalam bahasa operasional (apa arti MAPE/MAE/RMSE, kesimpulan kasar, pegangan kapasitas—bukan jaminan SLA); grafik memakai rentang **90%** dengan label angka pada batas prediksi. **Grafik prediktif** menampilkan paling banyak **12 minggu** atau **12 bulan** riwayat terakhir di sumbu X (agar terbaca), ditambah periode proyeksi—**bukan** seluruh riwayat scope; perhitungan proyeksi di teks tetap memakai riwayat penuh dan **8** periode terakhir untuk regresi trend (bukan 12). Beda CI vs backtest: **[PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)**. Detail algoritma: **[PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan)**.
 
@@ -42,6 +42,27 @@ Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 | `Prediksi rata-rata durasi MTTR minggu depan` | Teks: proyeksi **mean MTTR NSA (jam)** per minggu (`MTTR_Hours`, hanya baris &gt; 0) + CI 80%/95%; label teks **MTTR NSA**, bukan "MTTR" saja | Ya — skor backtest dalam **jam** + **Arti skor backtest**; opsional **Anomali terdeteksi** |
 | `Prediksi rata-rata durasi MTTR SA minggu depan` | Sama untuk **MTTR SA** (`MTTR_SA_Hours`) | Sama |
 | `Grafik prediksi rata-rata durasi mttr w51 w52` | Grafik garis jam **MTTR NSA**: ≤12 minggu riwayat + forecast putus-putus + rentang **90%** | Ya — ringkasan grafik; anomaly jika terpicu |
+
+### Fase D — RCA (share, klasifikasi teks, tren frasa)
+
+| Perintah (salin ke chat) | Keluaran | Disclaimer |
+|--------------------------|----------|------------|
+| `Prediksi proporsi root cause minggu depan` | Teks: proyeksi **%** per label (top-5 + **Lainnya**) per minggu | Peringatan proyeksi (FR-P04) **plus** proporsi label historis — **bukan** klasifikasi otomatis penyebab bencana |
+| `Forecast share sub cause W51-W52 tahun 2026` | Teks: proporsi **Sub_Cause1** multi-minggu | Sama |
+| `Klasifikasi root cause dari chronology audit sample` | Teks: holdout audit + contoh pred vs aktual | **Bukan** RCA resmi di tracker; butuh ≥30 baris berlabel + `scikit-learn` terpasang |
+| `Prediksi sub cause dari judul tiket kronologi` | Teks: saran label atau penolakan sopan jika data kurang | Sama |
+| `Tren frasa kronologi minggu W49` | Teks: istilah TF-IDF dominan dalam scope | Indikatif, bukan hitungan pasti |
+| `Cluster chronology minggu W49 tahun 2026` | Teks: topik NMF + frasa per topik | Sama |
+
+```
+Prediksi proporsi root cause minggu depan
+Forecast share sub cause W51-W52 tahun 2026
+Klasifikasi root cause dari chronology audit sample
+Tren frasa kronologi minggu W49
+Cluster chronology minggu W49 tahun 2026
+```
+
+Detail metode & ambang data: **[PREDICTIVE_ANALYTICS.md §9](PREDICTIVE_ANALYTICS.md#9-phase-d--nlp--rca-p4)** · SRS **FR-P09–P15**.
 
 ```
 Prediksi jumlah tiket W51-W52

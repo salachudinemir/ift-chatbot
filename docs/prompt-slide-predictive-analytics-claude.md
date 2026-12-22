@@ -17,11 +17,12 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 
 ### Fakta produk (wajib akurat — jangan mengarang angka contoh operasional)
 
-**Apa yang sudah live (Phase A + B + C):**
+**Apa yang sudah live (Phase A + B + C + D):**
 
 1. **Phase A — Prediksi jumlah tiket** per minggu dan per bulan (filter vendor, tahun, geo sama seperti chat deskriptif).
 2. **Phase B — Prediksi % kepatuhan MTTR** (Meet SLA ÷ total tiket dalam scope, definisi sama v1) **dan rata-rata durasi MTTR (jam)** pada tiket yang sudah punya durasi tercatat.
 3. **Phase C — Flag anomali (live):** jika **periode riwayat terakhir** jatuh **di luar rentang prediksi one-step 95%**, jawaban teks menambahkan blok **Anomali terdeteksi** (tiket, compliance %, dan durasi MTTR); ringkasan grafik bisa menyebut flag yang sama — **bukan** alarm eksternal atau klasifikasi penyebab.
+4. **Phase D — RCA / NLP (live):** proyeksi **proporsi %** label Root Cause / Sub Cause; **klasifikasi teks** TF-IDF + logistik pada kronologi/judul (indikatif, butuh `scikit-learn`); **tren frasa / topik** deskriptif — semua dengan disclaimer (bukan RCA resmi / bukan klasifikasi bencana).
 
 **Perbedaan deskriptif vs prediktif:**
 
@@ -37,6 +38,9 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 - `Grafik prediksi tiket W51 Famika Mandau dan Sentratel`
 - `Forecast MTTR compliance minggu depan`
 - `Grafik prediksi mttr compliance w51 w52`
+- `Prediksi proporsi root cause minggu depan`
+- `Klasifikasi root cause dari chronology audit sample`
+- `Tren frasa kronologi minggu W49`
 
 **Kata pemicu:** prediksi, forecast, proyeksi, perkiraan, ramalan, predict (+ horizon minggu/bulan).
 
@@ -69,6 +73,7 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 - ✅ Phase A: forecast tiket  
 - ✅ Phase B: forecast compliance % + mean durasi MTTR (jam)  
 - ✅ Phase C: flag anomali statistik (rentang prediksi 95% one-step)  
+- ✅ Phase D: RCA share % + klasifikasi teks + tren frasa/topik (TF-IDF/NMF; embedding dense ditunda)
 
 **Risiko / batasan (slide «PERSYARATAN & BATASAN» — jujur untuk ops):**
 
@@ -129,5 +134,5 @@ Gunakan markdown dengan heading `## Slide N: Judul`. Setelah outline selesai, ta
 
 ## Catatan pemakai (Salachudin)
 
-- Sumber kebenaran teknis: repo `ift-chatbot` — `docs/PREDICTIVE_ANALYTICS.md`, `docs/PRD.md` §5.4, `docs/SRS.md` FR-P01–P07.
+- Sumber kebenaran teknis: repo `ift-chatbot` — `docs/PREDICTIVE_ANALYTICS.md`, `docs/PRD.md` §5.4, `docs/SRS.md` FR-P01–P15, `docs/USER_GUIDE_NOC.md` § Fitur prediktif (fase A–D).
 - Setelah Claude menghasilkan outline, bisa minta turunan: "Ubah jadi teks speaker notes lengkap" atau "Export poin untuk Gamma / Google Slides".

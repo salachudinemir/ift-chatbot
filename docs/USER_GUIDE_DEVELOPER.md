@@ -14,6 +14,7 @@ Di bawah ini panduan **teknis** untuk menjalankan aplikasi, variabel lingkungan,
 
 - Python 3.11 or newer
 - Windows, macOS, or Linux
+- **`scikit-learn`** (via `requirements.txt`) for Phase D RCA text classify and topic trends (TF-IDF, `LogisticRegression`, NMF)
 
 ## Quick start (local)
 
@@ -105,7 +106,11 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 | **MTTR SA / NSA (hours)** | `Grafik MTTR SA …` / `MTTR NSA …` / `SA & NSA …` + week or month range | **Week** or **Month** axis; month → title `MTTR SA & NSA Jul - Nov`, X = bulan. Means on rows with value **&gt; 0** only (no `NSA_SA`). **Grouped** side-by-side bars for SA & NSA (not stacked); `h:mm`, references **4:00** / **8:00**. Multi-period chart **summary** = arithmetic mean of bar values—see [USER_GUIDE_NOC § MTTR rules](USER_GUIDE_NOC.md#mttr-durasi--aturan-angka-teks--grafik). |
 | **MTTR SA / NSA (text)** | `Berapa MTTR NSA di W43?` / `Berapa MTTR SA …` (+ vendor, year) | Same mean rule as charts; reply includes **`dari N tiket`** (denominator count); **`h:mm`** (≥ 1 h) or minutes only (&lt; 1 h); references **4:00** / **8:00**—never implicit `NSA_SA=NSA`. Bar label for the same week/month + filters **matches** text. See [USER_GUIDE_NOC § MTTR SA/NSA](USER_GUIDE_NOC.md#rata-rata-durasi-mttr-sa--nsa-jam). |
 | **Ticket forecast (Phase A)** | `Prediksi jumlah tiket …` / `Grafik prediksi tiket …` (+ week or month horizon) | **Text:** `src/forecast.py` → `format_forecast_text` (80%/95% CI, holdout RMSE/MAE/MSE/MAPE) + `format_backtest_narrative_id` (**Arti skor backtest**); series/training use full scoped history, OLS `window_n` default **8**. **Chart:** `try_ticket_forecast_chart` trims history with `_trim_chart_display_history` (default **12** periods via `FORECAST_CHART_DISPLAY_WINDOW_N_WEEK` / `_MONTH`) then `plot_ticket_forecast` with **90%** band and `_annotate_forecast_ci_bounds` (`↓`/`↑` labels)—no backtest block on the figure. SRS **FR-P02**, **FR-P05**, **FR-P07**. |
-| **Compliance % forecast (Phase B)** | `Forecast MTTR compliance …` / `Prediksi kepatuhan …` / `Grafik prediksi mttr compliance …` | **Text:** `src/compliance_forecast.py` → `try_compliance_forecast_answer` → `format_compliance_forecast_text` (FR-E10 % per period; backtest MAE in **poin %**). **Chart:** `try_compliance_forecast_chart` → same display-window trim as ticket charts → `plot_compliance_forecast` (line %, dashed forecast, **90%** band, dashed **95%** reference). Dispatched from `engine.answer` **before** descriptive `_compliance`. User-facing: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ab), [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur). |
+| **Compliance % forecast (Phase B)** | `Forecast MTTR compliance …` / `Prediksi kepatuhan …` / `Grafik prediksi mttr compliance …` | **Text:** `src/compliance_forecast.py` → `try_compliance_forecast_answer` → `format_compliance_forecast_text` (FR-E10 % per period; backtest MAE in **poin %**). **Chart:** `try_compliance_forecast_chart` → same display-window trim as ticket charts → `plot_compliance_forecast` (line %, dashed forecast, **90%** band, dashed **95%** reference). Dispatched from `engine.answer` **before** descriptive `_compliance`. User-facing: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ad), [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur). |
+| **Mean MTTR duration forecast (Phase B)** | `Prediksi rata-rata durasi MTTR …` / `Grafik prediksi rata-rata durasi mttr …` | **Text/chart:** `src/mttr_duration_forecast.py`; labels **MTTR SA** / **MTTR NSA** via `mttr_sa_nsa.py`. SRS **FR-P01**–**P08**. |
+| **RCA share % forecast (Phase D)** | `Prediksi proporsi root cause …` / `Forecast share sub cause …` | **Text:** `src/rca_share_forecast.py` → `try_rca_share_forecast_answer` → `format_rca_share_forecast_text` (top-K + **Lainnya**; extra RCA disclaimer). SRS **FR-P09**–**P11**. Dispatched after scope guard, before ticket forecast. |
+| **RCA text classify (Phase D)** | `Klasifikasi root cause dari chronology …` / `Prediksi sub cause dari judul …` | **Text:** `src/rca_text_classify.py` → `try_rca_text_classify_answer` (TF-IDF + multinomial logistic; requires **scikit-learn**). Checked **before** share forecast in `engine.answer`. SRS **FR-P12**–**P13**. Shared helpers: `src/rca_text_common.py`, `rca_label_column` from `rca_share_forecast.py`. |
+| **RCA phrase/topic trends (Phase D)** | `Tren frasa kronologi …` / `Cluster chronology …` | **Text:** `src/rca_topic_trends.py` → `try_rca_topic_trends_answer` (TF-IDF; optional NMF). Descriptive only. SRS **FR-P14**–**P15**. |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
@@ -222,6 +227,9 @@ User-facing behavior (deck codes D1/H2/I1, text vs bar): **[USER_GUIDE_NOC.md §
 python scripts/smoke_charts.py
 python scripts/smoke_forecast.py
 python scripts/smoke_compliance_forecast.py
+python scripts/smoke_mttr_duration_forecast.py
+python scripts/smoke_rca_share_forecast.py
+python scripts/smoke_rca_text_nlp.py
 ```
 
 `smoke_charts.py` asserts: W43 / November / vendor W43 MTTR NSA **text** equals matching **bar labels**; Jul–Nov compliance text aggregates full month range (**C4**-style); MTTR SA & NSA charts are **grouped** (bar bottom at 0); link availability bar labels end with `%`.
@@ -229,6 +237,14 @@ python scripts/smoke_compliance_forecast.py
 `smoke_forecast.py` asserts (synthetic + workbook): disclaimer; **Arti skor backtest** content and order after **Skor backtest**; forecast chart **90%** band `↓`/`↑` labels; monthly grain narrative uses **bulan**.
 
 `smoke_compliance_forecast.py` asserts: `Forecast MTTR compliance minggu depan` text (disclaimer, % CI, backtest); `Grafik prediksi mttr compliance w51 w52` returns `ChartResponse`; explicit `tahun 2026` scope on P5-style query.
+
+`smoke_mttr_duration_forecast.py` asserts mean MTTR hour forecasts (disclaimer, CI, backtest, SA/NSA labels).
+
+`smoke_rca_share_forecast.py` asserts `wants_rca_share_forecast` routing and end-to-end share answer when workbook present.
+
+`smoke_rca_text_nlp.py` asserts `wants_rca_text_classify` / `wants_rca_topic_trends` intent detection (unit-level; full classify needs labeled rows + sklearn).
+
+Unit tests: `pytest tests/test_rca_share_forecast.py tests/test_rca_text_classify.py tests/test_rca_topic_trends.py`.
 
 **Manual check (conceptual):**
 

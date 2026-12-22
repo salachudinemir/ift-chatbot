@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Produk | IFT Incident Ticket Chatbot |
-| Versi dokumen | Spesifikasi v2.0 (Fase A–C live) |
+| Versi dokumen | Spesifikasi v2.0 (Fase A–D live) |
 | Status | **Phase A–D (pillars 1–3 live)** — tiket (`src/forecast.py`), kepatuhan % (`src/compliance_forecast.py`), **mean durasi MTTR** (`src/mttr_duration_forecast.py`), **flag anomali**, **proyeksi proporsi Root/Sub Cause** (`src/rca_share_forecast.py`), **klasifikasi teks RCA** (`src/rca_text_classify.py`), **tren frasa/topik** (`src/rca_topic_trends.py`) |
 | Audiens | Manajemen / operator (Bahasa Indonesia) · Engineer (bagian English di bawah) |
 
@@ -24,7 +24,7 @@ Pertanyaan **deskriptif** (count, compliance historis, MTTR mean, lookup) **teta
 
 ## 2. Contoh pertanyaan bahasa alami
 
-Contoh niat (ID/EN) yang harus dikenali di Phase A–C (detail SRS **FR-P01**):
+Contoh niat (ID/EN) yang harus dikenali di Phase A–D (detail SRS **FR-P01**, **FR-P09–P15**):
 
 - `Prediksi jumlah tiket W51-W52`
 - `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov`
@@ -34,8 +34,13 @@ Contoh niat (ID/EN) yang harus dikenali di Phase A–C (detail SRS **FR-P01**):
 - `Prediksi kepatuhan MTTR W50 tahun 2026`
 - `Prediksi rata-rata durasi MTTR minggu depan` / `Forecast mean MTTR W51-W52`
 - `Grafik prediksi rata-rata durasi mttr w51 w52`
+- `Prediksi proporsi root cause minggu depan` / `Forecast share sub cause W51-W52` (§9)
+- `Klasifikasi root cause dari chronology audit sample` (§9.7)
+- `Tren frasa kronologi minggu W49` / `Cluster chronology minggu W49 tahun 2026` (§9.8)
 
-Kata pemicu (non-eksklusif): `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict`.
+Kata pemicu (non-eksklusif): `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict`; RCA: `root cause`, `sub cause`, `rca`, `share`, `proporsi`, `komposisi`, `klasifikasi`, `chronology`, `cluster`, `topik`.
+
+Panduan operator: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ad) · ringkas: [QUICK_REFERENCE.md](QUICK_REFERENCE.md).
 
 ## 3. Metrik yang dapat diprediksi
 
@@ -169,13 +174,11 @@ Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
 
 > Proyeksi ini memperkirakan **proporsi label** dari kolom Root Cause / Sub Cause yang sudah diisi di data historis — **bukan klasifikasi otomatis penyebab bencana**.
 
-**Tidak** ada istilah atau route produk **«Pita»** pada fase ini.
-
 ### 9.7 Pilar 2 — klasifikasi teks (live)
 
 **Intent:** «Klasifikasi root cause dari chronology», «Prediksi sub cause dari judul tiket», «audit sample» — **bukan** mengganti kolom resmi di tracker.
 
-**Routing:** `engine.answer` setelah share forecast; `scope_guard` / `router` mengenali intent ini agar «prediksi … dari kronologi» tidak ditolak sebagai misfire prediktif.
+**Routing:** `engine.answer` memanggil `try_rca_text_classify_answer` sebelum `try_rca_share_forecast_answer`; `scope_guard` / `router` mengenali intent ini agar «prediksi … dari kronologi» tidak ditolak sebagai misfire prediktif.
 
 **Pelatihan:** baris dalam scope **FR-E15** (`year_scope`) + filter minggu/bulan/vendor/geo seperti jalur deskriptif. Teks = `Chronology` + `CUST_TT_Title` (bagian kosong diabaikan). Label = **Root_Cause** (default) atau **Sub_Cause1** bila niat user menyebut sub-cause (aturan sama `rca_label_column`).
 
@@ -203,7 +206,7 @@ Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
 
 **Disclaimer wajib:** indikatif, bukan angka pasti; bukan RCA resmi; boleh menyebut Phase C hanya sebagai catatan narasi (anomali numerik ≠ penyebab teks).
 
-**Embedding / model dense:** **ditunda** hingga korpus besar — kandidat ambang dokumentasi: ≥ **500** baris berlabel dan ≥ **20** contoh per kelas (lihat §9.7); tidak ada route produk bernama «Pita».
+**Embedding / model dense:** **ditunda** hingga korpus besar — kandidat ambang dokumentasi: ≥ **500** baris berlabel dan ≥ **20** contoh per kelas (lihat §9.7).
 
 ### 9.9 Contoh pertanyaan (pilar 2–3)
 
@@ -258,11 +261,11 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **Anomaly (Phase C):** setelah proyeksi forward, evaluasi **periode historis terakhir**: one-step forecast dari riwayat tanpa periode itu; jika aktual ∉ rentang **95%**, tambahkan blok **Anomali terdeteksi** (Bahasa Indonesia).
 
-**Testing:** `smoke_forecast.py`, `smoke_compliance_forecast.py`, `smoke_mttr_duration_forecast.py`, `tests/test_forecast_anomaly.py`.
+**Testing:** `smoke_forecast.py`, `smoke_compliance_forecast.py`, `smoke_mttr_duration_forecast.py`, `smoke_rca_share_forecast.py`, `smoke_rca_text_nlp.py`, `tests/test_forecast_anomaly.py`, `tests/test_rca_share_forecast.py`, `tests/test_rca_text_classify.py`, `tests/test_rca_topic_trends.py`.
 
 **RCA share routing:** `wants_rca_share_forecast` — prediktif + marker RCA/share/proporsi/komposisi; **sebelum** ticket count bila bentrok; kolom `Sub_Cause1` bila sub-cause disebut.
 
-**RCA text classify routing:** `wants_rca_text_classify` — setelah share forecast; **bukan** prediktif proporsi; ambang §9.7.
+**RCA text classify routing:** `wants_rca_text_classify` — before share forecast in `engine.answer`; **bukan** prediktif proporsi; ambang §9.7.
 
 **RCA topic routing:** `wants_rca_topic_trends` — deskriptif; TF-IDF / NMF §9.8.
 

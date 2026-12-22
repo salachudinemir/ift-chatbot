@@ -31,6 +31,10 @@ src/chart_period.py → Week & month range parsing for charts
 src/forecast.py     → Ticket count forecast engine, text format (`format_forecast_text`, `format_backtest_narrative_id`)
 src/chart_response.py → ChartResponse(summary, figure) for UI
 src/router.py       → Local first; optional OpenAI tool-calling fallback
+src/rca_share_forecast.py → RCA label share % forecast (Phase D pilar 1)
+src/rca_text_classify.py  → TF-IDF + logistic text classify (Phase D pilar 2; needs scikit-learn)
+src/rca_topic_trends.py   → Phrase/topic trends on chronology (Phase D pilar 3)
+src/scope_guard.py  → Out-of-scope / predictive misfire guard (FR-E33)
 ```
 
 ## 3. Functional requirements
@@ -121,7 +125,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 
 ### 3.5 Predictive analytics (forecast engine)
 
-Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py`, `src/rca_text_classify.py`, `src/rca_topic_trends.py` + hooks in `engine.py` / `charts.py`. **Phase A–C** implemented (ticket count, compliance %, mean MTTR hours, last-period anomaly flag); **Phase D** (RCA share + text classify + topic trends) live. Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
+Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py`, `src/rca_text_classify.py`, `src/rca_topic_trends.py` + hooks in `engine.py` / `charts.py`. **Phase A–D** live: ticket count, compliance %, mean MTTR hours, last-period anomaly flag, RCA share %, text classify, phrase/topic trends. **Dependency:** `scikit-learn` in `requirements.txt` for FR-P13 / FR-P15 (TF-IDF, `LogisticRegression`, NMF). Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
 
 | ID | Requirement | Status |
 |----|-------------|--------|
@@ -136,10 +140,10 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | FR-P09 | **RCA share forecast intent:** when predictive + (`root cause`, `akar penyebab`, `sub cause`, `rca`, `share`, `proporsi`, `komposisi`), route to `rca_share_forecast` **before** generic ticket forecast; column **Sub_Cause1** when sub-cause wording present, else **Root_Cause**. | **Implemented** (text path) |
 | FR-P10 | **Compositional share engine:** weekly/monthly series of label **counts** (top-K by total in scope, default K=5; remainder **Lainnya** including blanks); forecast counts via `forecast_from_array`; normalize projected counts per horizon to **~100%** proportions; same min history as FR-P03 (12 weeks / 6 months). | **Implemented** |
 | FR-P11 | **RCA disclaimer:** in addition to FR-P04, state that output is historical **label proportion projection**, **not** automatic disaster root-cause classification (`PREDICTIVE_ANALYTICS.md` §9.6). | **Implemented** |
-| FR-P12 | **RCA text classify intent:** `wants_rca_text_classify` — «klasifikasi», audit sample, atau prediksi label dari chronology/judul (**not** share forecast); route `try_rca_text_classify_answer` after share forecast. | **Implemented** |
+| FR-P12 | **RCA text classify intent:** `wants_rca_text_classify` — «klasifikasi», audit sample, atau prediksi label dari chronology/judul (**not** share forecast); in `engine.answer`, dispatch `try_rca_text_classify_answer` **before** `try_rca_share_forecast_answer` (disjoint intents). | **Implemented** |
 | FR-P13 | **RCA text classifier:** TF-IDF (uni+bi-gram) + multinomial logistic on concat `Chronology` + `CUST_TT_Title`; target `Root_Cause` or `Sub_Cause1` via `rca_label_column`; min **30** rows, **2** labels, **≥5** samples/class — polite refusal with counts; optional user snippet top-3; holdout audit when «audit»; disclaimer not official RCA. | **Implemented** |
 | FR-P14 | **RCA topic trends intent:** `wants_rca_topic_trends` — tren frasa / cluster / topik kronologi within scoped week/month; descriptive only. | **Implemented** |
-| FR-P15 | **RCA topic engine:** corpus TF-IDF top terms; optional NMF topics when cluster/topik asked; min **8** narratives; Indonesian disclaimer (indicative, not exact counts); **no** «Pita» route; dense embeddings deferred per PREDICTIVE_ANALYTICS.md §9.8. | **Implemented** |
+| FR-P15 | **RCA topic engine:** corpus TF-IDF top terms; optional NMF topics when cluster/topik asked; min **8** narratives; Indonesian disclaimer (indicative, not exact counts); dense embeddings deferred per PREDICTIVE_ANALYTICS.md §9.8. | **Implemented** |
 
 ### 3.6 Router (`router.py`)
 
