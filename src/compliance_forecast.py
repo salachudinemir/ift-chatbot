@@ -72,6 +72,10 @@ def wants_compliance_forecast(question: str) -> bool:
         return False
     if wants_ticket_forecast(question):
         return False
+    from src.mttr_duration_forecast import wants_mttr_duration_forecast
+
+    if wants_mttr_duration_forecast(question):
+        return False
     if any(m in q for m in COMPLIANCE_FORECAST_MARKERS):
         return True
     if "mttr" in q:
@@ -237,6 +241,23 @@ def format_compliance_forecast_text(result: ComplianceForecastResult) -> str:
         if narrative:
             lines.append("")
             lines.append(narrative)
+    if result.sufficient_history:
+        from src.forecast import append_last_period_anomaly_block, forecast_window_for_grain
+
+        win_n, _min_h, lag = forecast_window_for_grain(result.grain)  # type: ignore[arg-type]
+        append_last_period_anomaly_block(
+            lines,
+            list(result.history_periods),
+            [float(v) for v in result.history_pcts],
+            window_n=win_n,
+            min_history_periods=result.min_history_periods,
+            seasonal_lag=lag,
+            grain=result.grain,  # type: ignore[arg-type]
+            unit_label="%",
+            value_fmt="{:.1f}",
+            value_floor=0.0,
+            value_ceiling=100.0,
+        )
     return "\n".join(lines)
 
 
@@ -517,6 +538,28 @@ def try_compliance_forecast_chart(frame: pd.DataFrame, text: str):
         + ", ".join(f"{lbl}≈{pt:.1f}%" for lbl, pt in zip(fc_labels, fc_points))
         + f". Metode: {result.method_used}."
     )
+    if result.sufficient_history:
+        from src.forecast import (
+            format_anomaly_flag_block_id,
+            forecast_window_for_grain,
+            last_period_outside_ci95,
+        )
+
+        win_n, _min_h, lag = forecast_window_for_grain(result.grain)  # type: ignore[arg-type]
+        anom = last_period_outside_ci95(
+            list(result.history_periods),
+            [float(v) for v in result.history_pcts],
+            window_n=win_n,
+            min_history_periods=result.min_history_periods,
+            seasonal_lag=lag,
+            grain=result.grain,  # type: ignore[arg-type]
+            value_floor=0.0,
+            value_ceiling=100.0,
+        )
+        if anom:
+            extra += " " + format_anomaly_flag_block_id(
+                anom, unit_label="%", value_fmt="{:.1f}", grain=result.grain  # type: ignore[arg-type]
+            )
     title = f"Prediksi MTTR compliance {span}"
     summary = _chart_summary(title, base_filters, extra=extra)
     summary = f"{DISCLAIMER_ID}\n\n{summary}"

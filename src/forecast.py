@@ -511,6 +511,114 @@ def forecast_from_array(
     )
 
 
+def _one_step_min_history(min_history_periods: int) -> int:
+    return max(3, min_history_periods - 1)
+
+
+def last_period_outside_ci95(
+    period_labels: list[str],
+    values: list[float],
+    *,
+    window_n: int = _DEFAULT_WEEK_WINDOW,
+    min_history_periods: int = _DEFAULT_WEEK_MIN_HISTORY,
+    seasonal_lag: int = _WEEK_SEASONAL_LAG,
+    grain: Grain = "week",
+    value_floor: float = 0.0,
+    value_ceiling: float | None = None,
+) -> tuple[str, float, float, float, float] | None:
+    """One-step forecast into the last historical period; return details if outside 95% band."""
+    n = len(period_labels)
+    if n < min_history_periods or n < 2 or len(values) != n:
+        return None
+    train_labels = period_labels[:-1]
+    train_vals = [float(v) for v in values[:-1]]
+    target = period_labels[-1]
+    actual = float(values[-1])
+    one_step_min = _one_step_min_history(min_history_periods)
+    if len(train_labels) < one_step_min:
+        return None
+    raw = forecast_from_array(
+        train_labels,
+        train_vals,
+        [target],
+        window_n=window_n,
+        min_history_weeks=one_step_min,
+        seasonal_lag=seasonal_lag,
+        grain=grain,
+        value_floor=value_floor,
+        value_ceiling=value_ceiling,
+    )
+    if not raw.sufficient_history or not raw.points:
+        return None
+    lo95, hi95 = float(raw.ci95_lo[0]), float(raw.ci95_hi[0])
+    if actual < lo95 or actual > hi95:
+        return (target, actual, float(raw.points[0]), lo95, hi95)
+    return None
+
+
+def format_anomaly_flag_block_id(
+    anomaly: tuple[str, float, float, float, float],
+    *,
+    unit_label: str,
+    value_fmt: str,
+    grain: Grain = "week",
+) -> str:
+    label, actual, _pt, lo95, hi95 = anomaly
+    periode = "bulan" if grain == "month" else "minggu"
+
+    def disp(v: float) -> str:
+        return value_fmt.format(v)
+
+    return (
+        f"**Anomali terdeteksi ({periode} riwayat terakhir):** nilai aktual **{label}** "
+        f"({disp(actual)} {unit_label}) berada **di luar** pita forecast one-step **95%** "
+        f"[{disp(lo95)}–{disp(hi95)} {unit_label}]. Bukan alarm eksternal — validasi dengan data aktual."
+    )
+
+
+def append_last_period_anomaly_block(
+    lines: list[str],
+    period_labels: list[str],
+    values: list[float],
+    *,
+    window_n: int,
+    min_history_periods: int,
+    seasonal_lag: int,
+    grain: Grain,
+    unit_label: str,
+    value_fmt: str,
+    value_floor: float = 0.0,
+    value_ceiling: float | None = None,
+) -> None:
+    anomaly = last_period_outside_ci95(
+        period_labels,
+        values,
+        window_n=window_n,
+        min_history_periods=min_history_periods,
+        seasonal_lag=seasonal_lag,
+        grain=grain,
+        value_floor=value_floor,
+        value_ceiling=value_ceiling,
+    )
+    if anomaly:
+        lines.append("")
+        lines.append(
+            format_anomaly_flag_block_id(
+                anomaly,
+                unit_label=unit_label,
+                value_fmt=value_fmt,
+                grain=grain,
+            )
+        )
+
+
+def forecast_window_for_grain(grain: Grain) -> tuple[int, int, int]:
+    """Return (window_n, min_history, seasonal_lag) for week or month grain."""
+    if grain == "month":
+        return _DEFAULT_MONTH_WINDOW, _DEFAULT_MONTH_MIN_HISTORY, _MONTH_SEASONAL_LAG
+    return _DEFAULT_WEEK_WINDOW, _DEFAULT_WEEK_MIN_HISTORY, _WEEK_SEASONAL_LAG
+
+
 def forecast_tickets(
     weeks: list[str],
     counts: list[int],
@@ -650,6 +758,19 @@ def format_forecast_text(result: ForecastResult) -> str:
         if narrative:
             lines.append("")
             lines.append(narrative)
+    if result.sufficient_history:
+        win_n, _min_h, lag = forecast_window_for_grain(result.grain)
+        append_last_period_anomaly_block(
+            lines,
+            list(result.history_weeks),
+            [float(v) for v in result.history_counts],
+            window_n=win_n,
+            min_history_periods=result.min_history_weeks,
+            seasonal_lag=lag,
+            grain=result.grain,
+            unit_label="tiket",
+            value_fmt="{:.0f}",
+        )
     return "\n".join(lines)
 
 
@@ -892,6 +1013,20 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
         + ", ".join(f"{lbl}≈{pt}" for lbl, pt in zip(fc_labels, fc_points))
         + f". Metode: {result.method_used}."
     )
+    if result.sufficient_history:
+        win_n, _min_h, lag = forecast_window_for_grain(grain)
+        anom = last_period_outside_ci95(
+            list(result.history_weeks),
+            [float(v) for v in result.history_counts],
+            window_n=win_n,
+            min_history_periods=result.min_history_weeks,
+            seasonal_lag=lag,
+            grain=grain,
+        )
+        if anom:
+            extra += " " + format_anomaly_flag_block_id(
+                anom, unit_label="tiket", value_fmt="{:.0f}", grain=grain
+            )
     title = f"Prediksi trend tiket {span}"
     if grain == "month":
         title = f"Prediksi trend tiket per bulan {span}"

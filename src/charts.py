@@ -39,6 +39,7 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
     """Return a chart, an error string, or None if the text is not a chart request."""
     from src.compliance_forecast import try_compliance_forecast_chart
     from src.forecast import try_ticket_forecast_chart
+    from src.mttr_duration_forecast import try_mttr_duration_forecast_chart
 
     forecast_chart = try_ticket_forecast_chart(frame, text)
     if forecast_chart is not None:
@@ -47,6 +48,10 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
     compliance_fc_chart = try_compliance_forecast_chart(frame, text)
     if compliance_fc_chart is not None:
         return compliance_fc_chart
+
+    mttr_duration_fc_chart = try_mttr_duration_forecast_chart(frame, text)
+    if mttr_duration_fc_chart is not None:
+        return mttr_duration_fc_chart
 
     question = _normalize(text)
     if not question or not _wants_chart(question):
@@ -682,6 +687,95 @@ def plot_compliance_forecast(
     if y_max <= y_min:
         y_min, y_max = 80.0, 100.0
     ax.set_ylim(y_min, y_max)
+    ax.legend(loc="lower right", fontsize=8, bbox_to_anchor=(1.0, 1.01), frameon=True)
+    year_footers = _split_year_footers_active(fc_years=fc_years, base_year=base_year)
+    _plot_year_footers(
+        ax,
+        len(hist_labels),
+        fc_years=fc_years,
+        base_year=base_year,
+    )
+    if caption.strip():
+        fig.text(0.5, 0.01, caption, ha="center", fontsize=9, style="italic")
+    bottom = 0.08 if year_footers else 0.04
+    fig.tight_layout(rect=[0, bottom, 1, 1])
+    return fig
+
+
+def plot_mttr_duration_forecast(
+    hist_labels: list[str],
+    hist_hours: list[float],
+    fc_labels: list[str],
+    fc_points: list[float],
+    ci90_lo: tuple[float, ...],
+    ci90_hi: tuple[float, ...],
+    span: str,
+    caption: str,
+    *,
+    col_label: str = "MTTR",
+    xlabel: str = "Week",
+    hist_years: list[int] | None = None,
+    fc_years: list[int] | None = None,
+    base_year: int | None = None,
+) -> Figure:
+    all_labels = hist_labels + fc_labels
+    fig, ax = plt.subplots(figsize=(10, 5))
+    x_hist = list(range(len(hist_labels)))
+    if hist_labels:
+        ax.plot(
+            x_hist,
+            hist_hours,
+            color="#2ca02c",
+            linestyle="-",
+            marker="o",
+            linewidth=2,
+            label="History",
+        )
+        for xi, value in zip(x_hist, hist_hours):
+            ax.text(
+                xi,
+                value,
+                f"{value:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+            )
+    if fc_labels:
+        x_fc = list(range(len(hist_labels), len(hist_labels) + len(fc_labels)))
+        ax.plot(
+            x_fc,
+            fc_points,
+            color="#ff7f0e",
+            linestyle="--",
+            marker="o",
+            linewidth=2,
+            label="Forecast",
+        )
+        if len(ci90_lo) == len(fc_labels):
+            ax.fill_between(
+                x_fc,
+                list(ci90_lo),
+                list(ci90_hi),
+                color="#ff7f0e",
+                alpha=0.2,
+                label="90% Confidence",
+            )
+        for xi, value in zip(x_fc, fc_points):
+            ax.text(
+                xi,
+                value,
+                f"{value:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+            )
+        if len(ci90_lo) == len(fc_labels):
+            _annotate_forecast_ci_bounds_pct(ax, x_fc, fc_points, ci90_lo, ci90_hi)
+    ax.set_xticks(range(len(all_labels)))
+    ax.set_xticklabels(all_labels, rotation=45 if len(all_labels) > 8 else 0)
+    ax.set_title(f"Mean {col_label} Duration Prediction {span}")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Hours")
     ax.legend(loc="lower right", fontsize=8, bbox_to_anchor=(1.0, 1.01), frameon=True)
     year_footers = _split_year_footers_active(fc_years=fc_years, base_year=base_year)
     _plot_year_footers(

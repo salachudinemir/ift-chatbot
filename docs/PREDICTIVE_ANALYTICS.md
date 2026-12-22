@@ -3,8 +3,8 @@
 | Field | Value |
 |-------|-------|
 | Produk | IFT Incident Ticket Chatbot |
-| Versi dokumen | Spesifikasi v2.0 (Fase A–B live; Fase C rencana) |
-| Status | **Phase A + B implemented** — forecast jumlah tiket (`src/forecast.py`) dan **kepatuhan MTTR %** (`src/compliance_forecast.py`) |
+| Versi dokumen | Spesifikasi v2.0 (Fase A–C live) |
+| Status | **Phase A–C implemented** — tiket (`src/forecast.py`), kepatuhan % (`src/compliance_forecast.py`), **mean durasi MTTR** (`src/mttr_duration_forecast.py`), **flag anomali** (teks + ringkasan grafik) |
 | Audiens | Manajemen / operator (Bahasa Indonesia) · Engineer (bagian English di bawah) |
 
 ## 1. Tujuan
@@ -32,6 +32,8 @@ Contoh niat (ID/EN) yang harus dikenali di Phase A–C (detail SRS **FR-P01**):
 - `Proyeksi trend tiket 4 minggu ke depan`
 - `Forecast MTTR compliance minggu depan`
 - `Prediksi kepatuhan MTTR W50 tahun 2026`
+- `Prediksi rata-rata durasi MTTR minggu depan` / `Forecast mean MTTR W51-W52`
+- `Grafik prediksi rata-rata durasi mttr w51 w52`
 
 Kata pemicu (non-eksklusif): `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict`.
 
@@ -41,8 +43,8 @@ Kata pemicu (non-eksklusif): `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `r
 |-----------|--------|----------|--------------|-------|
 | P0 | **Jumlah tiket** | `count` | per `Week` (utama); opsional per `Month` | A |
 | P1 | **MTTR compliance %** | Meet SLA ÷ total × 100 (sama definisi v1) | per `Week` / `Month` | B |
-| P2 | **Rata-rata durasi MTTR** (mean `MTTR_Hours` atau SA/NSA terpisah) | `mean` pada subset > 0 | per `Week` | B (opsional) |
-| P3 | **Flag anomali** | Sinyal “jauh dari band forecast” pada minggu terakhir riwayat | per `Week` | C |
+| P2 | **Rata-rata durasi MTTR** (mean `MTTR_Hours` atau `MTTR_SA_Hours` jika diminta) | `mean` pada subset > 0 | per `Week` / `Month` | **B (live)** |
+| P3 | **Flag anomali** | Aktual **periode riwayat terakhir** di luar pita forecast **one-step 95%** | per `Week` / `Month` | **C (live)** |
 
 Semua filter deskriptif yang sudah ada (vendor multi, zona, region, **tahun eksplisit**) harus **parity** dengan FR-E15 / FR-E16 sebelum agregat historis dibentuk.
 
@@ -109,15 +111,15 @@ SRS: **FR-P04**.
 - **Router:** intent prediktif di **local path** dulu; LLM hanya memformat teks dari struktur `ForecastResult`, **tidak** mengisi angka (**FR-P06**, selaras FR-R04/FR-E09).
 - **UI:** extend `ChartResponse` atau tipe baru dengan flag `includes_forecast`; matplotlib: hist solid + forecast dashed (**FR-P05**).
 
-Modul: **`src/forecast.py`** (tiket), **`src/compliance_forecast.py`** (kepatuhan %), hook di `engine.py` / `charts.py`.
+Modul: **`src/forecast.py`** (tiket + anomali), **`src/compliance_forecast.py`** (kepatuhan %), **`src/mttr_duration_forecast.py`** (mean jam), hook di `engine.py` / `charts.py`.
 
 ## 8. Rencana fase
 
 | Phase | Deliverable | Kriteria selesai |
 |-------|-------------|------------------|
 | **A** | Forecast **jumlah tiket** per minggu **dan per bulan** (rentang/nama bulan via `chart_period`), teks + opsional grafik | **Selesai** — Appendix B P1–P3 + P3b; smoke `scripts/smoke_forecast.py` |
-| **B** | Forecast **compliance %** (+ opsional mean MTTR later) | **Selesai** — `src/compliance_forecast.py`, smoke `scripts/smoke_compliance_forecast.py`; teks + grafik; Appendix B P4–P5 |
-| **C** | **Anomali** (minggu riwayat terakhir di luar pita 95%) | Flag di teks, tanpa alarm eksternal |
+| **B** | Forecast **compliance %** + **mean durasi MTTR (jam)** | **Selesai** — `compliance_forecast.py` + `mttr_duration_forecast.py`; smoke compliance + `smoke_mttr_duration_forecast.py` |
+| **C** | **Anomali** (periode riwayat terakhir di luar pita 95% one-step) | **Selesai** — blok **Anomali terdeteksi** di jawaban teks prediktif tiket/compliance/durasi; opsional di ringkasan grafik |
 
 ## 9. Ketergantungan dan risiko
 
@@ -143,7 +145,9 @@ build_weekly_count_series(frame, filters) -> (weeks[], counts[])
 build_monthly_count_series(frame, filters) -> (months[], counts[])  # Jan–Dec order in scope
 forecast_tickets(periods[], counts[], horizon_labels[], grain="week"|"month", ...) -> ForecastResult
 forecast_compliance(periods[], pcts[], horizon_labels[], ...) -> ComplianceForecastResult  # Phase B, clamp 0–100
-forecast_from_array(...) — shared OLS / seasonal-naive core (ticket count or % series)
+forecast_mttr_duration(...) / try_mttr_duration_forecast_answer  # mean MTTR hours (P2)
+last_period_outside_ci95(...) / append_last_period_anomaly_block  # Phase C
+forecast_from_array(...) — shared OLS / seasonal-naive core (ticket count, %, or hours series)
 ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_label, backtest metrics
 ```
 
@@ -153,10 +157,14 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **Charts:** `plot_ticket_forecast` in `charts.py` — dashed forecast line; historical bars solid; **90%** band (`ci90_lo`/`ci90_hi` from `ForecastResult`) with `↓`/`↑` numeric bound labels via `_annotate_forecast_ci_bounds`. By default the chart shows only the **last 12** historical weeks/months plus forecast period(s); tune via `FORECAST_CHART_DISPLAY_WINDOW_N_WEEK` / `FORECAST_CHART_DISPLAY_WINDOW_N_MONTH` in `forecast.py` (does not change OLS `window_n`). Text path uses full scope and 80%/95% CI only—see §4.4 (CI width ≠ model score; backtest RMSE/MAPE ≠ choosing 90% on chart).
 
-**Compliance routing:** `wants_compliance_forecast` in `compliance_forecast.py` — requires `is_predictive_question` and compliance markers (`compliance`, `kepatuhan`, `mttr`, …); charts via `wants_predictive_chart` + `try_compliance_forecast_chart` → `plot_compliance_forecast` (history line solid, forecast dashed, 90% band, **95%** reference).
+**Compliance routing:** `wants_compliance_forecast` — predictive + compliance/kepatuhan/`mttr` **tanpa** kata durasi/rata-rata/mean jam.
 
-**Testing:** `scripts/smoke_forecast.py` (ticket); `scripts/smoke_compliance_forecast.py` (compliance text + chart).
+**MTTR duration routing:** `wants_mttr_duration_forecast` — predictive + `mttr` + (`durasi`, `rata-rata`, `mean`, `jam`, …); **bukan** % kepatuhan.
 
-**SRS:** [FR-P01–FR-P07](SRS.md#35-predictive-analytics-forecast-engine) — **Phase A + B implemented** (ticket count + compliance %); Phase C (anomaly) proposed. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance).
+**Anomaly (Phase C):** setelah proyeksi forward, evaluasi **periode historis terakhir**: one-step forecast dari riwayat tanpa periode itu; jika aktual ∉ pita **95%**, tambahkan blok **Anomali terdeteksi** (Bahasa Indonesia).
+
+**Testing:** `smoke_forecast.py`, `smoke_compliance_forecast.py`, `smoke_mttr_duration_forecast.py`, `tests/test_forecast_anomaly.py`.
+
+**SRS:** [FR-P01–FR-P08](SRS.md#35-predictive-analytics-forecast-engine) — Phase A–C implemented. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance).
 
 **References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition, [Claude presentation prompt](prompt-slide-predictive-analytics-claude.md), [contoh screenshot deck](presentation-examples/README.md).

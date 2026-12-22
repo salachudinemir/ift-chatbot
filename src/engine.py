@@ -107,6 +107,12 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     if compliance_forecast is not None:
         return compliance_forecast
 
+    from src.mttr_duration_forecast import try_mttr_duration_forecast_answer
+
+    mttr_duration_forecast = try_mttr_duration_forecast_answer(frame, text)
+    if mttr_duration_forecast is not None:
+        return mttr_duration_forecast
+
     from src.charts import try_chart_answer
 
     chart_result = try_chart_answer(frame, text)

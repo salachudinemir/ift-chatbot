@@ -61,7 +61,7 @@ Manual filtering is slow and error-prone; generic chatbots invent numbers. This 
 | Column catalog | Sidebar shows allowed column names and dtypes for the loaded file |
 | **Week-range charts (chat)** | Local matplotlib charts: **ticket trend** (bar), **MTTR compliance trend** (line, dashed **95%** reference), **link availability** (Java / Non Java), **MTTR SA/NSA duration**, and forecasts (§5.4). Week or month range; optional multi-vendor filters; numbers from `run_query` / `link_avail.py` only—not the LLM. |
 | **Link availability MFD denominator** | When `IFT_MFD_Inventory.xlsx` is beside the app, link count = distinct inventory rows after Circle band + filters; multi-vendor uses the same NL vendor list as ticket counts (SRS **FR-E28**). Chat vendor **Sentratel** maps to MFD column `Vendor_MS` = **`SENTRATEL`** (sample inventory may add **55** Sentratel segments vs 0 before—see [DATA_DICTIONARY.md §7](DATA_DICTIONARY.md#7-ift_mfd_inventoryxlsx-mfd-link-inventory)). |
-| **Predictive analytics (Phase A–B)** | Local forecast on weekly/monthly aggregates: **ticket count** and **MTTR compliance %** (FR-E10). Text: 80%/95% CI + backtest skor + disclaimer; charts: solid history + dashed forecast + **90%** band + **95%** reference on compliance forecast. Routing: `prediksi` / `forecast` + horizon; compliance when `compliance` / `kepatuhan` / `mttr` (not ticket-count wording). See [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ab). |
+| **Predictive analytics (Phase A–C)** | Local forecast: **ticket count**, **MTTR compliance %** (FR-E10), **mean MTTR duration (hours)**; **anomaly flag** on last historical period outside one-step **95%** band. Text: 80%/95% CI + backtest + disclaimer; charts: solid history (≤12 periods) + dashed forecast + **90%** band. Routing: compliance vs mean duration vs tickets per FR-P01. See [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-a-c). |
 
 ### 4.3.1 Default calendar year (all features)
 
@@ -110,22 +110,20 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 - Saved sessions, export of answers, auth for multi-tenant deployment
 - Scheduled Excel → DB sync
 
-### 5.4 Predictive analytics (v2 — Phase A–B shipped)
+### 5.4 Predictive analytics (v2 — Phase A–C shipped)
 
-**Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** (same Meet SLA ÷ total rule as v1 descriptive). Local modules `src/forecast.py`, `src/compliance_forecast.py`; routing before descriptive compliance when predictive markers match.
+**Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** and **mean MTTR duration (hours)** on `MTTR_Hours` / `MTTR_SA_Hours` where &gt; 0. **Phase C** = optional **Anomali terdeteksi** when the last historical period’s actual lies outside a one-step **95%** band. Modules: `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`.
 
 | Aspect | Product behavior |
 |--------|------------------|
 | Intent | `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict` + horizon (week tokens win over month) |
-| Compliance vs tickets | `Forecast MTTR compliance …` / `prediksi kepatuhan …` → % series; ticket phrases → count series |
+| Routing | Compliance %: `compliance` / `kepatuhan` / `mttr` (without `durasi`/`mean`/`jam`). Mean hours: `mttr` + duration markers. Tickets: `tiket` / `jumlah`. |
 | Method | Rolling mean + linear trend (default window 8); optional seasonal naive when history long enough |
-| Text output | Mandatory disclaimer; **80% / 95%** CI; holdout **skor backtest** + **Arti skor backtest** (MAE in **poin %** for compliance) |
-| Charts | History **solid** (default **last 12** weeks/months on axis only—tune `FORECAST_CHART_DISPLAY_WINDOW_N_*` in `forecast.py`; model still trains on **8** periods); forecast **dashed**; **90%** shaded band with bound labels; compliance chart keeps **95%** reference line |
+| Text output | Mandatory disclaimer; **80% / 95%** CI; holdout **skor backtest** + **Arti skor backtest**; optional **anomaly** block (FR-P08) |
+| Charts | History **solid** (default **last 12** weeks/months on axis); forecast **dashed**; **90%** band; compliance chart keeps **95%** reference line |
 | Scope | Same default **year** (FR-E15) and multi-vendor (FR-E16) as descriptive paths |
 
-**Phase C (future):** anomaly flag on last historical week outside forecast band — not yet implemented.
-
-Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **FR-P01–FR-P07** (Appendix B acceptance).
+Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **FR-P01–FR-P08** (Appendix B acceptance).
 
 ## 6. Success metrics
 
@@ -137,7 +135,7 @@ Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **F
 
 ## 7. Out of scope (v1)
 
-- **Predictive Phase C** (anomaly flags) and optional mean-MTTR forecast — Phase A–B are in scope (§4.3, [§5.4](#54-predictive-analytics-v2--phase-ab-shipped))
+- Predictive metrics beyond ticket/compliance/mean-duration series (e.g. link availability forecast)
 - Writing or updating tickets in source systems
 - Arbitrary SQL or user-defined formulas over non-whitelisted columns
 - Committing customer workbook data to public repositories (sample data stays local)
@@ -145,6 +143,6 @@ Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **F
 ## 8. References
 
 - [SRS.md](SRS.md) — software requirements aligned to `src/`
-- [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics (Phase A–B live; Phase C planned)
+- [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md) — predictive analytics (Phase A–C live)
 - [USER_GUIDE_NOC.md](USER_GUIDE_NOC.md) — operator commands and examples · [USER_GUIDE_DEVELOPER.md](USER_GUIDE_DEVELOPER.md) — run and engine
 - [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — tracker columns
