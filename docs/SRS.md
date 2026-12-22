@@ -34,6 +34,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 src/rca_share_forecast.py → RCA label share % forecast (Phase D pilar 1)
 src/rca_text_classify.py  → TF-IDF + logistic text classify (Phase D pilar 2; needs scikit-learn)
 src/rca_topic_trends.py   → Phrase/topic trends on chronology (Phase D pilar 3)
+src/rca_trend_chart.py    → Descriptive RCA composition trend charts (stacked %)
 src/scope_guard.py  → Out-of-scope / predictive misfire guard (FR-E33)
 ```
 
@@ -122,6 +123,7 @@ src/scope_guard.py  → Out-of-scope / predictive misfire guard (FR-E33)
 | FR-E30 | **Month scope (text):** parse single month or range (`Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `Nov`) → filter `Month` eq or `in`; scope label `Bulan Jul - Nov` (not raw list). **Month range** aggregates the **full range** in one text answer (compliance %, counts, MTTR means)—not only the first month; acceptance: `Berapa MTTR compliance Jul - Nov` must not read as “Bulan Jul:” only. Same default year rules as week (FR-E15). | Implemented (`engine._filters`, `chart_period`) |
 | FR-E31 | **Month scope (charts):** charts accept month range when week range absent; **all** trend charts (ticket, compliance, MTTR duration, link availability) use **month axis** (one bucket per month, labels `Jul` … `Nov`). Summary/caption may include **`data minggu Wn - Wm`** from distinct weeks in scoped data. Explicit week range still wins (week axis). Chart path disables single-month NL filter duplication (`include_single_month=False`). | Implemented (`src/chart_period.py`, `charts.py`, `mttr_sa_nsa.py`, `link_avail.py`) |
 | FR-E32 | **Compliance trend chart summary (multi bucket):** line plot = % per Week or Month (FR-E10 per bucket). Footer shows **aggregate** compliance % = total Meet SLA ÷ total tickets in range **with those counts** (must match text C4 for same filters). If bucket count > 1, also state **arithmetic mean of per-bucket line values** separately—not paired with aggregate counts (mirror `mttr_sa_nsa._duration_summary_extra`). Single bucket: one % + counts aligned with text. | Implemented (`charts._compliance_summary_extra`) |
+| FR-E34 | **RCA composition trend chart:** `grafik` + `trend`/`tren`/`komposisi` + `rca` / root cause / akar penyebab — **not** predictive share forecast, **not** phrase-topic text (`rca_trend_chart.py`). Week range or month buckets; **cross-year months** when user names years per segment (`Oct Nov Dec 2025 Jan Feb 2026` via `parse_month_year_buckets`). Stacked bar **% share** per period: top-K `Root_Cause` + Lainnya (optional rule **kategori aturan** on chronology+title). Multi-vendor FR-E16. | Implemented (`tests/test_rca_trend_chart.py`) |
 
 ### 3.5 Predictive analytics (forecast engine)
 

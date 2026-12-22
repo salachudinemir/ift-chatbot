@@ -65,6 +65,7 @@ class ChartPeriod:
     months: tuple[str, ...]
     week_source: Literal["explicit", "from_months", "none"]
     derived_week_span: str = ""
+    year_month_buckets: tuple[tuple[int, str], ...] = ()
 
     @property
     def weeks(self) -> list[str]:
@@ -84,6 +85,8 @@ class ChartPeriod:
         return _week_title_span(self.buckets)
 
     def month_title_span(self) -> str:
+        if self.year_month_buckets:
+            return _year_month_title_span(self.year_month_buckets)
         months = self.month_list
         if not months:
             return ""
@@ -98,10 +101,53 @@ class ChartPeriod:
             if self.buckets:
                 parts.append(f"minggu {_week_title_span(self.buckets)}")
         elif self.axis == "month" and self.buckets:
-            parts.append(f"per bulan {_month_title_span(self.buckets)}")
+            if self.year_month_buckets:
+                parts.append(f"per bulan {_year_month_title_span(self.year_month_buckets)}")
+            else:
+                parts.append(f"per bulan {_month_title_span(self.buckets)}")
             if self.derived_week_span:
                 parts.append(f"data minggu {self.derived_week_span}")
         return ", ".join(parts)
+
+
+def parse_month_year_buckets(question: str) -> list[tuple[int, str]] | None:
+    """Parse month sequences tied to explicit years, e.g. Oct–Dec 2025 then Jan–Feb 2026."""
+    parts = re.split(r"\b(20\d{2})\b", question)
+    if len(parts) < 3:
+        return None
+    buckets: list[tuple[int, str]] = []
+    for i in range(1, len(parts), 2):
+        year = int(parts[i])
+        month_blob = parts[i - 1]
+        months = parse_month_range(month_blob)
+        if not months and i + 1 < len(parts):
+            months = parse_month_range(parts[i + 1])
+        if not months:
+            continue
+        for month in months:
+            buckets.append((year, month))
+    if not buckets:
+        return None
+    deduped: list[tuple[int, str]] = []
+    for item in buckets:
+        if not deduped or deduped[-1] != item:
+            deduped.append(item)
+    return deduped if deduped else None
+
+
+def year_month_axis_label(year: int, month: str) -> str:
+    return f"{month} '{year % 100:02d}"
+
+
+def _year_month_title_span(buckets: tuple[tuple[int, str], ...] | list[tuple[int, str]]) -> str:
+    if not buckets:
+        return ""
+    if len(buckets) == 1:
+        y, m = buckets[0]
+        return f"{m} {y}"
+    y0, m0 = buckets[0]
+    y1, m1 = buckets[-1]
+    return f"{m0} {y0} – {m1} {y1}"
 
 
 def parse_week_range(question: str) -> list[str] | None:
@@ -175,6 +221,7 @@ def resolve_chart_period(
     """Resolve chart time buckets; returns ChartPeriod or an error message."""
     weeks = parse_week_range(question)
     months = parse_month_range(question)
+    ym_buckets = parse_month_year_buckets(question)
 
     if weeks:
         month_span = tuple(months) if months else ()
@@ -183,6 +230,16 @@ def resolve_chart_period(
             buckets=weeks,
             months=month_span,
             week_source="explicit",
+        )
+
+    if ym_buckets and not weeks:
+        display = [year_month_axis_label(y, m) for y, m in ym_buckets]
+        return ChartPeriod(
+            axis="month",
+            buckets=display,
+            months=tuple(m for _, m in ym_buckets),
+            week_source="none",
+            year_month_buckets=tuple(ym_buckets),
         )
 
     if not months:
@@ -231,10 +288,22 @@ def chart_base_filters_without_month(
 def apply_month_scope_filters(
     base_filters: list[dict], period: ChartPeriod
 ) -> list[dict]:
+    if period.year_month_buckets:
+        return chart_scope_filters_without_year_month(base_filters)
     if not period.months:
         return list(base_filters)
     base = chart_base_filters_without_month(base_filters, period.months)
     return base + month_filters_for_scope(list(period.months))
+
+
+def chart_scope_filters_without_year_month(base_filters: list[dict]) -> list[dict]:
+    """Drop Year/Month NL filters when chart buckets own calendar scope."""
+    cleaned: list[dict] = []
+    for item in base_filters:
+        if item.get("column") in {"Year", "Month"}:
+            continue
+        cleaned.append(dict(item))
+    return cleaned
 
 
 def period_scope_suffix(period: ChartPeriod) -> str:

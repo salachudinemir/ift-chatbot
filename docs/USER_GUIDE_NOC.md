@@ -421,6 +421,8 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik MTTR compliance Jul - Nov` | Garis kepatuhan per **bulan** + acuan 95% |
 | `Grafik trend link availability Jul - Nov Java` | Batang per **bulan** (Jul … Nov), label batang **%** (2 desimal); ringkasan bisa menyebut `data minggu W…` |
 | `Grafik MTTR SA & NSA Jul - Nov untuk vendor …` | Batang per **bulan**; judul `MTTR SA & NSA Jul - Nov`; [contoh lengkap](#6-grafik-mttr-sa--nsa-jul---nov-untuk-vendor-famika-mandau-dan-sentratel) |
+| `Grafik trend RCA Oct-Dec 2025 Jan-Feb 2026 untuk Famika dan Mandau` | Batang bertumpuk: **% komposisi Root Cause** per bulan (label `Oct '25` …), filter multi-vendor; bukan prediksi |
+| `Grafik trend root cause W36-W49` | Komposisi RCA per **minggu** (tahun berjalan kecuali Anda sebut `tahun 20xx`) |
 
 **Rentang minggu:** `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
 

@@ -53,6 +53,12 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
     if mttr_duration_fc_chart is not None:
         return mttr_duration_fc_chart
 
+    from src.rca_trend_chart import try_rca_trend_chart
+
+    rca_trend = try_rca_trend_chart(frame, text)
+    if rca_trend is not None:
+        return rca_trend
+
     question = _normalize(text)
     if not question or not _wants_chart(question):
         return None
@@ -62,6 +68,7 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
         return (
             "Jenis grafik tidak jelas. Contoh: grafik trend tiket W36-W49 atau Jul-Nov, "
             "grafik MTTR compliance W36 sampai W49, grafik MTTR SA & NSA Jul - Nov, "
+            "grafik trend RCA Oct-Dec 2025 Jan-Feb 2026 untuk Famika dan Mandau, "
             "atau grafik trend link availability W36 sampai W49 Java."
         )
 
@@ -93,6 +100,10 @@ def try_chart_answer(frame: pd.DataFrame, text: str) -> ChartResponse | str | No
 
 
 def _wants_chart(question: str) -> bool:
+    from src.rca_trend_chart import wants_rca_trend_chart
+
+    if wants_rca_trend_chart(question):
+        return True
     if wants_link_availability_chart(question) and any(h in question for h in CHART_HINTS):
         return True
     if any(hint in question for hint in CHART_HINTS):
@@ -108,6 +119,10 @@ def _wants_chart(question: str) -> bool:
 
 
 def _chart_kind(question: str) -> str | None:
+    from src.rca_trend_chart import wants_rca_trend_chart
+
+    if wants_rca_trend_chart(question):
+        return "rca_trend"
     if wants_link_availability_chart(question):
         return "link_availability"
     mttr_duration = parse_mttr_duration_chart_kind(question)

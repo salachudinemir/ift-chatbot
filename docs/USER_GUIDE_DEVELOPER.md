@@ -218,7 +218,8 @@ User-facing behavior (deck codes D1/H2/I1, text vs bar): **[USER_GUIDE_NOC.md §
 |---------|-------------------|
 | Single mean for text + chart bars | `src/mttr_sa_nsa.py` → `mean_mttr_duration_hours`, `format_mttr_duration_text`, `mttr_mean_chart_label`, `answer_mttr_duration_mean`, `mttr_duration_chart` |
 | NL dispatch from `engine.answer` | `src/engine.py` → MTTR duration phrases; `_mttr_chart_filters` drops inferred `NSA_SA` |
-| Week vs month axis for charts | `src/chart_period.py` → `ChartPeriod`; explicit week range wins; month range → one bucket per `Month` |
+| Week vs month axis for charts | `src/chart_period.py` → `ChartPeriod`; explicit week range wins; month range → one bucket per `Month`; cross-year month+year sequences → `parse_month_year_buckets` |
+| **RCA composition trend chart** | `grafik trend rca …` → `src/rca_trend_chart.py` (stacked % Root Cause); distinct from predictive share (`rca_share_forecast`) and phrase trends (`rca_topic_trends`). SRS **FR-E34**. |
 | Month-range **text** (full Jul–Nov aggregate, not first month only) | `src/engine.py` → `_filters` + `Month` op `in`; compliance/count/MTTR text share month parser (SRS **FR-E30**) |
 
 **Smoke tests** (require local `Master_Tracker_Analysis.xlsx` when integration cases run):
