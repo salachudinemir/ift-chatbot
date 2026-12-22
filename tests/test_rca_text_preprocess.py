@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from src.rca_text_preprocess import (
@@ -12,6 +14,8 @@ from src.rca_text_preprocess import (
     adaptive_min_df,
     clean_chronology,
     make_tfidf_vectorizer,
+    make_tfidf_vectorizer_for_topic_chronology,
+    make_tfidf_vectorizer_for_topics,
     preprocess_texts,
 )
 from src.stopwords_id_tala import TALA_INDONESIAN_STOPWORDS
@@ -51,6 +55,29 @@ def test_stopwords_exclude_domain_noise() -> None:
     assert "team" in STOPWORDS
     assert "tim" in STOPWORDS
     assert "prepare" in STOPWORDS
+    assert "berkali" in STOPWORDS
+    assert "kali" in STOPWORDS
+
+
+def test_tfidf_fit_transform_no_stopword_preprocess_warning() -> None:
+    """Hyphenated TALA stop entries must expand to token-level stops (no sklearn warn)."""
+    sample = preprocess_texts(
+        [
+            "gangguan fiber cut backbone berkali kali verifikasi otdr splice site",
+            "insiden power genset fail rodent bite duct kabel luar span",
+        ]
+        * 6
+    )
+    factories = (
+        make_tfidf_vectorizer,
+        make_tfidf_vectorizer_for_topics,
+        make_tfidf_vectorizer_for_topic_chronology,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", category=UserWarning)
+        for factory in factories:
+            vec = factory(len(sample), min_df=1, max_features=500)
+            vec.fit_transform(sample)
 
 
 def test_adaptive_min_df_small_scope() -> None:

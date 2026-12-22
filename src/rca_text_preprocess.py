@@ -23,6 +23,8 @@ _DATE_TIME_RE = re.compile(
 _STANDALONE_NUM_RE = re.compile(r"\b\d+\b")
 _NON_ALPHA_RE = re.compile(r"[^a-z\s]+", re.UNICODE)
 _WHITESPACE_RE = re.compile(r"\s+")
+# Must match token pieces produced by ``RCA_TFIDF_TOKEN_PATTERN`` (hyphenated TALA entries).
+_TOKEN_RE = re.compile(r"[a-z]{3,}")
 
 # RCA-relevant tokens removed from merged stoplists (also in TALA or sklearn English).
 _RCA_KEEP_WORDS: frozenset[str] = frozenset(
@@ -139,6 +141,14 @@ def _strip_vendors_enabled() -> bool:
     return raw in ("1", "true", "yes", "on")
 
 
+def _tokenize_stopword_entries(words: frozenset[str]) -> frozenset[str]:
+    """Expand raw stoplist entries into tokens sklearn will emit (min length 3)."""
+    tokens: set[str] = set()
+    for word in words:
+        tokens.update(_TOKEN_RE.findall(word.casefold()))
+    return frozenset(tokens)
+
+
 def build_stopwords() -> frozenset[str]:
     extra = _OPTIONAL_VENDOR_STOPWORDS if _strip_vendors_enabled() else frozenset()
     merged = (
@@ -148,8 +158,9 @@ def build_stopwords() -> frozenset[str]:
         | STOPWORDS_TELECOM_FO
         | extra
     )
+    tokenized = _tokenize_stopword_entries(merged)
     # Keep «down» for topic bigrams (e.g. power down); retain RCA field terms in vocab.
-    return merged - {"down"} - _RCA_KEEP_WORDS
+    return tokenized - {"down"} - _RCA_KEEP_WORDS
 
 
 STOPWORDS: frozenset[str] = build_stopwords()
@@ -157,7 +168,8 @@ STOPWORDS: frozenset[str] = build_stopwords()
 
 def build_stopwords_topic_chronology() -> frozenset[str]:
     """Default topic stopwords + alarm/vendor tokens for chronology-only phrase lists."""
-    return STOPWORDS | STOPWORDS_ALARM_VENDOR
+    alarm_tokens = _tokenize_stopword_entries(STOPWORDS_ALARM_VENDOR)
+    return STOPWORDS | alarm_tokens
 
 
 STOPWORDS_TOPIC_CHRONOLOGY: frozenset[str] = build_stopwords_topic_chronology()
