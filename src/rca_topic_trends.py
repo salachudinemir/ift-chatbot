@@ -19,6 +19,7 @@ from src.rca_text_common import (
 )
 from src.rca_rule_categories import map_detailed_rca, summarize_categories, summarize_detail
 from src.rca_text_preprocess import (
+    STOPWORDS_TOPIC_CHRONOLOGY,
     make_tfidf_vectorizer_for_topic_chronology,
     preprocess_texts,
 )
@@ -101,6 +102,14 @@ class ScopedNarratives:
     chronology_texts: tuple[str, ...]
 
 
+def _ngram_is_only_stopwords(term: str) -> bool:
+    """Drop n-grams whose tokens are all stopwords (safety net after vectorizer)."""
+    parts = term.split()
+    if not parts:
+        return True
+    return all(token in STOPWORDS_TOPIC_CHRONOLOGY for token in parts)
+
+
 def _collect_scoped_narratives(
     frame: pd.DataFrame,
     filters: list[dict],
@@ -137,7 +146,10 @@ def _corpus_top_terms(
     for idx in order:
         if scores[idx] <= 0:
             continue
-        ranked.append((terms[idx], round(float(scores[idx]), 4)))
+        term = str(terms[idx])
+        if _ngram_is_only_stopwords(term):
+            continue
+        ranked.append((term, round(float(scores[idx]), 4)))
     return tuple(ranked)
 
 
@@ -154,7 +166,11 @@ def _nmf_topics(texts: list[str], n_topics: int) -> tuple[tuple[int, tuple[str, 
     for topic_idx in range(n_topics):
         weights = h[topic_idx]
         order = np.argsort(weights)[::-1][:TOP_TERMS_PER_TOPIC]
-        top = tuple(str(terms[i]) for i in order if weights[i] > 0.01)
+        top = tuple(
+            str(terms[i])
+            for i in order
+            if weights[i] > 0.01 and not _ngram_is_only_stopwords(str(terms[i]))
+        )
         doc_count = int(np.sum(np.argmax(w, axis=1) == topic_idx))
         out.append((doc_count, top))
     out.sort(key=lambda x: -x[0])

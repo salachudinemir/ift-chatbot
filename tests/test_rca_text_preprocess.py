@@ -38,6 +38,10 @@ def test_stopwords_exclude_domain_noise() -> None:
     assert "famika" in STOPWORDS_ALARM_VENDOR
     assert "down" in STOPWORDS_ALARM_VENDOR
     assert "dwdm" in STOPWORDS_TOPIC_CHRONOLOGY
+    assert "sementara" in STOPWORDS
+    assert "team" in STOPWORDS
+    assert "tim" in STOPWORDS
+    assert "prepare" in STOPWORDS
 
 
 def test_adaptive_min_df_small_scope() -> None:
@@ -74,4 +78,23 @@ def test_top_terms_exclude_wib_tt_numeric_noise() -> None:
     assert any(
         needle in joined
         for needle in ("fiber cut", "gangguan fiber", "power genset", "genset fail", "rodent bite")
+    )
+
+
+def test_top_terms_exclude_sementara_team_boilerplate() -> None:
+    filler = (
+        "sementara team tim lapangan prepare template menunggu vendor "
+        "optical splice pigtail connector patchcord otdr verifikasi redaman"
+    )
+    texts = [
+        f"Tiket {i}: {filler} insiden backbone site {i % 4} narasi operasional panjang."
+        for i in range(12)
+    ]
+    ranked = _corpus_top_terms(texts)
+    joined = " ".join(term for term, _ in ranked)
+    assert "sementara team" not in joined
+    assert "team sementara" not in joined
+    assert any(
+        needle in joined
+        for needle in ("optical splice", "splice pigtail", "patchcord otdr")
     )
