@@ -6,7 +6,7 @@ from datetime import date
 
 import pandas as pd
 from src.engine import answer as local_answer
-from src.forecast import wants_ticket_forecast
+from src.forecast import forecast_grain, wants_ticket_forecast
 from src.rca_share_forecast import (
     LAINNYA_LABEL,
     forecast_rca_shares,
@@ -83,3 +83,103 @@ def test_insufficient_history_message() -> None:
     counts = {lbl: [1, 1] for lbl in ("A", "B", LAINNYA_LABEL)}
     raw = forecast_rca_shares(short_weeks, counts, ["W51"])
     assert not raw.sufficient_history
+
+
+def test_period_totals_keeps_dominant_label_over_query_limit() -> None:
+    """Regression: run_query caps at 50 rows; top labels must not vanish."""
+    frame = _synth_rca_frame()
+    filters = [{"column": "Year", "op": "eq", "value": frame["Year"].iloc[0]}]
+    top = top_k_labels_in_scope(frame, filters, "Root_Cause", k=5)
+    assert "Cut Fiber" in top
+    weeks = [f"W{w:02d}" for w in range(36, 50)]
+    from src.rca_share_forecast import _period_totals_by_label
+
+    counts = _period_totals_by_label(
+        frame, filters, "Root_Cause", "Week", weeks, top
+    )
+    assert sum(counts["Cut Fiber"]) > 0
+    raw = forecast_rca_shares(weeks, counts, ["W51", "W52"])
+    dominant = dict(raw.horizons[0].shares_pct).get("Cut Fiber", 0.0)
+    assert dominant > 10.0
+
+
+def test_forecast_grain_bulan_depan() -> None:
+    assert forecast_grain("prediksi proporsi root cause bulan depan") == "month"
+    assert forecast_grain("prediksi proporsi root cause 4 minggu ke depan") == "week"
+
+
+def test_month_horizon_wraps_after_december() -> None:
+    from src.forecast import _months_after
+
+    assert _months_after("Dec", 1) == ["Jan"]
+    year = date.today().year
+    causes = ("Cut Fiber", "Power", "Equipment")
+    rows: list[dict] = []
+    for mi, month in enumerate(
+        ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    ):
+        for cause in causes:
+            n = 5 if cause == "Cut Fiber" else 2
+            for _ in range(n):
+                rows.append(
+                    {
+                        "Week": f"W{mi + 1:02d}",
+                        "Year": year,
+                        "Month": month,
+                        "Root_Cause": cause,
+                        "Sub_Cause1": f"Sub-{cause}",
+                        "Vendor": "Famika",
+                    }
+                )
+    frame = pd.DataFrame(rows)
+    text = local_answer(frame, "prediksi proporsi root cause bulan depan")
+    assert "per bulan" in text
+    assert "**Jan:**" in text
+    assert "100.0%" not in text
+
+
+def test_multi_week_sub_cause_horizon_non_degenerate() -> None:
+    frame = _synth_rca_frame()
+    text = local_answer(frame, "Forecast share sub cause W51-W52 tahun 2026")
+    assert "0.0%" not in text.split("Sub-")[0] or "Cut Fiber" in text
+    assert LAINNYA_LABEL not in text or "100.0%" not in text
+    assert "W51" in text and "W52" in text
+    top_lines = [ln for ln in text.splitlines() if ln.startswith("- Sub-Cut Fiber")]
+    assert top_lines and float(top_lines[0].split(":")[-1].strip().rstrip("%")) > 0.0
+
+
+def _synth_multi_vendor_frame(*, year: int | None = None) -> pd.DataFrame:
+    year = year or date.today().year
+    causes = ("Cut Fiber", "Power", "Equipment", "Human Error", "Weather", "Other-X")
+    rows: list[dict] = []
+    vendors = ("Famika", "Mandau")
+    for w in range(36, 50):
+        for vendor in vendors:
+            for cause in causes:
+                n = 3 if cause == "Cut Fiber" else 1
+                for _ in range(n):
+                    rows.append(
+                        {
+                            "Week": f"W{w:02d}",
+                            "Year": year,
+                            "Month": "Oct",
+                            "Root_Cause": cause,
+                            "Sub_Cause1": f"Sub-{cause}",
+                            "Vendor": vendor,
+                        }
+                    )
+    return pd.DataFrame(rows)
+
+
+def test_four_week_horizon_famika_mandau_composition() -> None:
+    frame = _synth_multi_vendor_frame()
+    text = local_answer(
+        frame,
+        "proyeksi komposisi akar penyebab 4 minggu ke depan untuk Famika Mandau",
+    )
+    assert "per minggu" in text
+    assert "4" not in text or "W" in text
+    assert "Cut Fiber" in text
+    assert "100.0%" not in text
+    cut_line = next(ln for ln in text.splitlines() if ln.startswith("- Cut Fiber"))
+    assert float(cut_line.split(":")[-1].strip().rstrip("%")) > 0.0

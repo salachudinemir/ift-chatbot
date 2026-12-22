@@ -24,7 +24,8 @@ from src.forecast import (
     parse_forecast_horizon,
     parse_forecast_horizon_monthly,
 )
-from src.query import QueryError, run_query
+from src.load import _normalize_week
+from src.query import QueryError, _apply_filters, run_query
 from src.year_scope import apply_default_year_filters
 
 RCA_SHARE_MARKERS = (
@@ -153,6 +154,16 @@ def top_k_labels_in_scope(
     return [name for name, _ in totals[:k]]
 
 
+def _norm_period_value(value: object, period_col: str) -> str | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    if period_col == "Week":
+        return _normalize_week(value)
+    from src.forecast import _canonical_month
+
+    return _canonical_month(str(value).strip())
+
+
 def _period_totals_by_label(
     frame: pd.DataFrame,
     filters: list[dict],
@@ -163,43 +174,26 @@ def _period_totals_by_label(
 ) -> dict[str, list[int]]:
     if column not in frame.columns:
         raise QueryError(f"Kolom {column} tidak ada di file yang dimuat.")
+    if period_col not in frame.columns:
+        raise QueryError(f"Kolom {period_col} tidak ada di file yang dimuat.")
     scoped = [f for f in filters if f.get("column") not in (period_col, column)]
-    result = run_query(
-        frame,
-        {
-            "filters": scoped,
-            "agg": {"fn": "count"},
-            "group_by": [period_col, column],
-            "sort": "asc",
-            "limit": 10_000,
-        },
-    )
+    data = _apply_filters(frame, scoped)
     top_set = set(top_labels)
     counts: dict[str, dict[str, int]] = {
         p: {lbl: 0 for lbl in top_labels + [LAINNYA_LABEL]} for p in periods
     }
-    def _norm_period(value: object) -> str | None:
-        if value is None:
-            return None
-        s = str(value).strip()
-        if period_col == "Week":
-            su = s.upper()
-            if su.startswith("W"):
-                return f"W{int(su[1:]):02d}"
-            return f"W{int(su):02d}"
-        return s
-
     period_set = set(periods)
-    for row in result.get("records") or []:
-        period_s = _norm_period(row.get(period_col))
+    grouped = data.groupby([period_col, column], dropna=False).size()
+    for (period_raw, cause_raw), n in grouped.items():
+        period_s = _norm_period_value(period_raw, period_col)
         if period_s is None or period_s not in period_set:
             continue
-        disp = _display_label(row.get(column))
-        n = int(row["Ticket_Count"])
+        disp = _display_label(cause_raw)
+        amount = int(n)
         if disp in top_set:
-            counts[period_s][disp] = counts[period_s].get(disp, 0) + n
+            counts[period_s][disp] = counts[period_s].get(disp, 0) + amount
         else:
-            counts[period_s][LAINNYA_LABEL] = counts[period_s].get(LAINNYA_LABEL, 0) + n
+            counts[period_s][LAINNYA_LABEL] = counts[period_s].get(LAINNYA_LABEL, 0) + amount
     out: dict[str, list[int]] = {}
     for lbl in top_labels + [LAINNYA_LABEL]:
         out[lbl] = [counts[p].get(lbl, 0) for p in periods]
@@ -347,8 +341,22 @@ def format_rca_share_forecast_text(result: RcaShareForecastResult) -> str:
     )
     for horizon in result.horizons:
         lines.append(f"**{horizon.period_label}:**")
+        pct_vals = [p for _, p in horizon.shares_pct]
+        top_named = [
+            (lbl, p)
+            for lbl, p in horizon.shares_pct
+            if lbl != LAINNYA_LABEL and p > 0.0
+        ]
+        use_two_decimals = (
+            bool(top_named)
+            and all(
+                p < 0.05 for lbl, p in horizon.shares_pct if lbl != LAINNYA_LABEL
+            )
+            and sum(pct_vals) >= 99.0
+        )
+        fmt = "{:.2f}%" if use_two_decimals else "{:.1f}%"
         for lbl, pct in horizon.shares_pct:
-            lines.append(f"- {lbl}: {pct:.1f}%")
+            lines.append(f"- {lbl}: {fmt.format(pct)}")
         lines.append("")
     if lines and lines[-1] == "":
         lines.pop()

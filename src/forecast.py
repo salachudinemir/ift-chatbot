@@ -177,7 +177,11 @@ def forecast_grain(question: str) -> Grain:
         or _NEXT_WEEK_RE.search(question)
     ):
         return "week"
-    if parse_month_range(question) is not None:
+    if (
+        parse_month_range(question) is not None
+        or _HORIZON_MONTHS_RE.search(question)
+        or _NEXT_MONTH_RE.search(question)
+    ):
         return "month"
     return "week"
 
@@ -262,9 +266,7 @@ def _months_after(last_month: str | None, n: int) -> list[str]:
     start = MONTH_INDEX[last_month] + 1
     out: list[str] = []
     for offset in range(n):
-        idx = start + offset
-        if idx >= len(MONTH_ORDER):
-            break
+        idx = (start + offset) % len(MONTH_ORDER)
         out.append(MONTH_ORDER[idx])
     return out
 
