@@ -50,11 +50,11 @@ CATEGORY_DISCLAIMER = (
 )
 
 TOPIC_DISCLAIMER = (
-    "**Catatan:** Ringkasan frasa/topik ini **indikatif** dari teks kronologi dalam scope — "
+    "**Catatan:** Ringkasan ini **indikatif** dari teks kronologi dalam scope — "
     "**bukan angka pasti**, bukan klasifikasi RCA resmi, dan **bukan** proyeksi volume. "
     "Gunakan untuk ringkasan narasi; keputusan RCA tetap dari kolom Root/Sub Cause dan data lapangan. "
-    "Jika periode terakhir juga terdeteksi anomali pada metrik numerik (Phase C), validasi "
-    "manual tetap diperlukan — pola teks tidak menyatakan penyebab operasional."
+    "Jika metrik numerik (tiket/MTTR/compliance) periode terakhir juga terdeteksi anomali, "
+    "validasi manual tetap diperlukan — pola teks tidak menyatakan penyebab operasional."
 )
 
 MIN_SUBPHRASE_DOCS = 5
@@ -206,9 +206,9 @@ def analyze_topic_trends(frame: pd.DataFrame, question: str) -> TopicTrendResult
     use_cluster = "cluster" in q or "topik" in q
     category_rows = summarize_categories(rule_texts)
     detail_rows = summarize_detail(rule_texts)
-    top_terms = _corpus_top_terms(chronology_texts)
+    top_terms: tuple[tuple[str, float], ...] = ()
     topics: tuple[tuple[int, tuple[str, ...]], ...] = ()
-    mode = "kategori aturan (teks penuh) + frasa dominan (TF-IDF kronologi saja, 2–3 gram)"
+    mode = "kategori aturan saja"
     subphrase_category: str | None = None
     subphrase_terms: tuple[tuple[str, float], ...] = ()
     if detail_rows:
@@ -223,10 +223,7 @@ def analyze_topic_trends(frame: pd.DataFrame, question: str) -> TopicTrendResult
             subphrase_terms = _corpus_top_terms(cat_chronology, max_terms=TOP_SUBPHRASES)
     if use_cluster and n_docs >= MIN_CHRONOLOGY_DOCS + 2:
         topics = _nmf_topics(chronology_texts, DEFAULT_N_TOPICS)
-        mode = (
-            "kategori aturan (teks penuh) + frasa dominan + topik NMF "
-            "(TF-IDF kronologi saja, 2–3 gram)"
-        )
+        mode = "kategori aturan + topik NMF (indikatif)"
 
     return TopicTrendResult(
         scope_label=scope.strip(),
@@ -243,7 +240,7 @@ def analyze_topic_trends(frame: pd.DataFrame, question: str) -> TopicTrendResult
 
 def format_topic_trends(result: TopicTrendResult) -> str:
     lines = [
-        "**Tren frasa / topik RCA** (TF-IDF hanya kolom **Chronology**; aturan kategori pakai kronologi + judul)",
+        "**Tren frasa / topik RCA** (ringkasan **kategori aturan** dari kronologi + judul)",
         result.scope_label or "",
         f"Dasar: **{result.n_docs}** naratif kronologi — mode: {result.mode}.",
     ]
@@ -263,22 +260,6 @@ def format_topic_trends(result: TopicTrendResult) -> str:
     else:
         for main, sub, count, pct in result.detail_rows:
             lines.append(f"• **{main}** · {sub} — {count} ({pct}%)")
-    lines.append("")
-    lines.append("**Frasa paling menonjol (rerata TF-IDF, 2–3 kata):**")
-    if not result.top_terms:
-        lines.append("• (tidak ada istilah di atas ambang)")
-    else:
-        for term, score in result.top_terms[:12]:
-            lines.append(f"• {term} ({score})")
-
-    if result.subphrase_category and result.subphrase_terms:
-        lines.append("")
-        lines.append(
-            f"**Frasa dalam kategori «{result.subphrase_category}»** "
-            f"(subset TF-IDF, n≥{MIN_SUBPHRASE_DOCS}):"
-        )
-        for term, score in result.subphrase_terms:
-            lines.append(f"• {term} ({score})")
 
     if result.topics:
         lines.append("")

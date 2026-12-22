@@ -9,6 +9,7 @@ import pandas as pd
 from src.rca_text_classify import wants_rca_text_classify
 from src.rca_topic_trends import (
     MIN_CHRONOLOGY_DOCS,
+    _corpus_top_terms,
     analyze_topic_trends,
     format_topic_trends,
     wants_rca_topic_trends,
@@ -44,13 +45,16 @@ def test_wants_topic_trends() -> None:
     assert not wants_rca_text_classify("Tren frasa kronologi minggu W49")
 
 
-def test_analyze_top_terms() -> None:
+def test_analyze_category_summary() -> None:
     frame = _synth_topic_frame(n=12)
     result = analyze_topic_trends(frame, "Tren frasa sub cause minggu W49 tahun 2026")
     assert not isinstance(result, str)
     assert result.n_docs >= MIN_CHRONOLOGY_DOCS
-    assert len(result.top_terms) >= 1
+    assert result.top_terms == ()
+    assert result.mode == "kategori aturan saja"
     assert len(result.category_rows) >= 1
+    chronology = [str(row["Chronology"]) for _, row in frame.iterrows()]
+    assert len(_corpus_top_terms(chronology)) >= 1
 
 
 def test_format_includes_category_summary_block() -> None:
@@ -63,6 +67,11 @@ def test_format_includes_category_summary_block() -> None:
     assert "Ringkasan sub-kategori RCA" in text
     assert " · " in text
     assert "Kategori berikut dari **aturan kata kunci**" in text
+    assert "kategori aturan saja" in text
+    assert "Frasa paling menonjol" not in text
+    assert "subset TF-IDF" not in text
+    assert "Phase C" not in text
+    assert "metrik numerik" in text
 
 
 def test_insufficient_docs() -> None:
