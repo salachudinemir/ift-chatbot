@@ -109,8 +109,8 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 | **Compliance % forecast (Phase B)** | `Forecast MTTR compliance …` / `Prediksi kepatuhan …` / `Grafik prediksi mttr compliance …` | **Text:** `src/compliance_forecast.py` → `try_compliance_forecast_answer` → `format_compliance_forecast_text` (FR-E10 % per period; backtest MAE in **poin %**). **Chart:** `try_compliance_forecast_chart` → same display-window trim as ticket charts → `plot_compliance_forecast` (line %, dashed forecast, **90%** band, dashed **95%** reference). Dispatched from `engine.answer` **before** descriptive `_compliance`. User-facing: [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ad), [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur). |
 | **Mean MTTR duration forecast (Phase B)** | `Prediksi rata-rata durasi MTTR …` / `Grafik prediksi rata-rata durasi mttr …` | **Text/chart:** `src/mttr_duration_forecast.py`; labels **MTTR SA** / **MTTR NSA** via `mttr_sa_nsa.py`. SRS **FR-P01**–**P08**. |
 | **RCA share % forecast (Phase D)** | `Prediksi proporsi root cause …` / `Forecast share sub cause …` | **Text:** `src/rca_share_forecast.py` → `try_rca_share_forecast_answer` → `format_rca_share_forecast_text` (top-K + **Lainnya**; extra RCA disclaimer). SRS **FR-P09**–**P11**. Dispatched after scope guard, before ticket forecast. |
-| **RCA text classify (Phase D)** | `Klasifikasi root cause dari chronology …` / `Prediksi sub cause dari judul …` | **Text:** `src/rca_text_classify.py` → `try_rca_text_classify_answer` (TF-IDF + multinomial logistic; requires **scikit-learn**). Checked **before** share forecast in `engine.answer`. SRS **FR-P12**–**P13**. Shared helpers: `src/rca_text_common.py`, `rca_label_column` from `rca_share_forecast.py`. |
-| **RCA phrase/topic trends (Phase D)** | `Tren frasa kronologi …` / `Cluster chronology …` | **Text:** `src/rca_topic_trends.py` → `try_rca_topic_trends_answer` (TF-IDF; optional NMF). Descriptive only. SRS **FR-P14**–**P15**. |
+| **RCA text classify (Phase D)** | `Klasifikasi root cause dari chronology …` / `Prediksi sub cause dari judul …` | **Text:** `src/rca_text_classify.py` → `try_rca_text_classify_answer` (TF-IDF + multinomial logistic; requires **scikit-learn**). Checked **before** share forecast in `engine.answer`. SRS **FR-P12**–**P13**. Shared helpers: `src/rca_text_common.py`, `src/rca_text_preprocess.py` (clean + stopwords + vectorizer), `rca_label_column` from `rca_share_forecast.py`. |
+| **RCA phrase/topic trends (Phase D)** | `Tren frasa kronologi …` / `Cluster chronology …` | **Text:** `src/rca_topic_trends.py` → `try_rca_topic_trends_answer` (TF-IDF + shared preprocess in `rca_text_preprocess.py`; optional NMF). Descriptive only. SRS **FR-P14**–**P15**. |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 
@@ -244,7 +244,7 @@ python scripts/smoke_rca_text_nlp.py
 
 `smoke_rca_text_nlp.py` asserts `wants_rca_text_classify` / `wants_rca_topic_trends` intent detection (unit-level; full classify needs labeled rows + sklearn).
 
-Unit tests: `pytest tests/test_rca_share_forecast.py tests/test_rca_text_classify.py tests/test_rca_topic_trends.py`.
+Unit tests: `pytest tests/test_rca_share_forecast.py tests/test_rca_text_classify.py tests/test_rca_text_preprocess.py tests/test_rca_topic_trends.py`.
 
 **Manual check (conceptual):**
 

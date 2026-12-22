@@ -8,7 +8,6 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
@@ -22,6 +21,7 @@ from src.rca_text_common import (
     scoped_frame,
     ticket_narrative_text,
 )
+from src.rca_text_preprocess import clean_chronology, make_tfidf_vectorizer, preprocess_texts
 from src.query import QueryError
 
 MIN_SAMPLES_PER_CLASS = 5
@@ -169,17 +169,12 @@ def build_text_classifier(
     texts: list[str],
     labels: list[str],
 ) -> Pipeline:
+    cleaned = preprocess_texts(texts)
     pipe = Pipeline(
         [
             (
                 "tfidf",
-                TfidfVectorizer(
-                    lowercase=True,
-                    ngram_range=(1, 2),
-                    max_features=8000,
-                    min_df=2,
-                    sublinear_tf=True,
-                ),
+                make_tfidf_vectorizer(len(cleaned), max_features=8000),
             ),
             (
                 "clf",
@@ -190,12 +185,12 @@ def build_text_classifier(
             ),
         ]
     )
-    pipe.fit(texts, labels)
+    pipe.fit(cleaned, labels)
     return pipe
 
 
 def predict_top_k(pipe: Pipeline, text: str, *, k: int = 3) -> list[ClassifySuggestion]:
-    proba = pipe.predict_proba([text])[0]
+    proba = pipe.predict_proba([clean_chronology(text)])[0]
     classes = pipe.named_steps["clf"].classes_
     order = np.argsort(proba)[::-1][:k]
     out: list[ClassifySuggestion] = []
@@ -259,7 +254,7 @@ def train_and_audit(
             x_test, y_test = [], []
         pipe = build_text_classifier(x_train, y_train)
         if x_test:
-            pred = pipe.predict(x_test)
+            pred = pipe.predict(preprocess_texts(x_test))
             holdout_acc = round(100.0 * float(np.mean(pred == np.array(y_test))), 1)
             for i in range(min(3, len(x_test))):
                 sugg = predict_top_k(pipe, x_test[i], k=1)[0]

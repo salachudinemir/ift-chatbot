@@ -1,0 +1,65 @@
+"""Phase D — chronology preprocessing and TF-IDF noise filtering."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from src.rca_text_preprocess import (
+    STOPWORDS,
+    adaptive_min_df,
+    clean_chronology,
+    make_tfidf_vectorizer,
+    preprocess_texts,
+)
+from src.rca_topic_trends import _corpus_top_terms
+
+
+def test_clean_chronology_strips_codes_and_numbers() -> None:
+    raw = "TT2026-INC99 status WIB 14:30 2026-01-05 gangguan FO cut fiber backbone"
+    out = clean_chronology(raw)
+    assert "tt2026" not in out
+    assert "inc99" not in out
+    assert "14" not in out.split()
+    assert "2026" not in out
+    assert "gangguan" in out
+    assert "fiber" in out
+
+
+def test_stopwords_exclude_domain_noise() -> None:
+    assert "wib" in STOPWORDS
+    assert "tiket" in STOPWORDS
+    assert "famika" not in STOPWORDS
+    assert "mandau" not in STOPWORDS
+
+
+def test_adaptive_min_df_small_scope() -> None:
+    assert adaptive_min_df(8) == 2
+    assert adaptive_min_df(12) == 2
+    assert adaptive_min_df(30) == 3
+
+
+def test_top_terms_exclude_wib_tt_numeric_noise() -> None:
+    templates = (
+        "TT2026 wib 00 status tiket gangguan fiber cut backbone kabel",
+        "INC5544 jam 23:59 wib 00 rodent bite duct site",
+        "tt2026 status pending wib gangguan power genset fail",
+    )
+    texts = [
+        f"{templates[i % len(templates)]} narasi panjang insiden nomor {i}."
+        for i in range(12)
+    ]
+    cleaned = preprocess_texts(texts)
+    vec = make_tfidf_vectorizer(len(cleaned), max_features=4000)
+    matrix = vec.fit_transform(cleaned)
+    scores = np.asarray(matrix.mean(axis=0)).ravel()
+    terms = vec.get_feature_names_out()
+    order = np.argsort(scores)[::-1][:20]
+    top = {terms[i] for i in order if scores[i] > 0}
+
+    banned = {"00", "wib", "tt2026", "tt", "status", "tiket"}
+    assert banned.isdisjoint(top)
+
+    ranked = _corpus_top_terms(texts)
+    corpus_top = {t for t, _ in ranked[:20]}
+    assert banned.isdisjoint(corpus_top)
+    assert any(t in corpus_top for t in ("fiber", "gangguan", "power", "genset"))

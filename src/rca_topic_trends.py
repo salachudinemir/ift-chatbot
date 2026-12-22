@@ -7,8 +7,6 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 from sklearn.decomposition import NMF
-from sklearn.feature_extraction.text import TfidfVectorizer
-
 from src.engine import _normalize, _scope_label
 from src.forecast import is_predictive_question
 from src.rca_share_forecast import RCA_SHARE_MARKERS
@@ -18,6 +16,7 @@ from src.rca_text_common import (
     scoped_frame,
     ticket_narrative_text,
 )
+from src.rca_text_preprocess import make_tfidf_vectorizer, preprocess_texts
 from src.query import QueryError
 
 MIN_CHRONOLOGY_DOCS = 8
@@ -91,15 +90,9 @@ def _collect_chronology_texts(
 
 
 def _corpus_top_terms(texts: list[str]) -> tuple[tuple[str, float], ...]:
-    vec = TfidfVectorizer(
-        lowercase=True,
-        ngram_range=(1, 2),
-        max_features=4000,
-        min_df=2,
-        max_df=0.85,
-        sublinear_tf=True,
-    )
-    matrix = vec.fit_transform(texts)
+    cleaned = preprocess_texts(texts)
+    vec = make_tfidf_vectorizer(len(cleaned), max_features=4000)
+    matrix = vec.fit_transform(cleaned)
     scores = np.asarray(matrix.mean(axis=0)).ravel()
     terms = vec.get_feature_names_out()
     order = np.argsort(scores)[::-1][:TOP_TERMS_CORPUS]
@@ -112,15 +105,9 @@ def _corpus_top_terms(texts: list[str]) -> tuple[tuple[str, float], ...]:
 
 
 def _nmf_topics(texts: list[str], n_topics: int) -> tuple[tuple[int, tuple[str, ...]], ...]:
-    vec = TfidfVectorizer(
-        lowercase=True,
-        ngram_range=(1, 2),
-        max_features=4000,
-        min_df=2,
-        max_df=0.9,
-        sublinear_tf=True,
-    )
-    matrix = vec.fit_transform(texts)
+    cleaned = preprocess_texts(texts)
+    vec = make_tfidf_vectorizer(len(cleaned), max_features=4000)
+    matrix = vec.fit_transform(cleaned)
     n_topics = max(2, min(n_topics, matrix.shape[0] - 1, matrix.shape[1] - 1))
     model = NMF(n_components=n_topics, random_state=42, max_iter=400)
     w = model.fit_transform(matrix)

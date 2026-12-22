@@ -196,6 +196,8 @@ Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
 
 **Dependency:** `scikit-learn` (TF-IDF + `LogisticRegression`).
 
+**Pra-pemrosesan teks (TF-IDF):** Sebelum vektorisasi, naratif melalui `clean_chronology` di `src/rca_text_preprocess.py` (lowercase; buang kode TT/INC, tanggal/jam, angka tunggal; hanya huruf; normalkan spasi). Stopword gabungan Inggris (`sklearn`), Indonesia umum, dan domain telekom (`wib`, `status`, `tiket`, …). Nama vendor **tidak** di-stopword default; set `RCA_TEXT_STRIP_VENDORS=1` bila perlu. `TfidfVectorizer`: `ngram_range=(1,2)`, `max_df=0.75`, `min_df` adaptif `max(2, min(3, n_docs//5))`, `token_pattern` token ≥3 huruf setelah bersih — dipakai oleh klasifikasi (§9.7) dan tren frasa (§9.8).
+
 ### 9.8 Pilar 3 — tren frasa / topik (live)
 
 **Intent:** «Tren frasa sub cause», «Cluster chronology minggu W49», «Topik RCA minggu ini» — deskriptif; **tanpa** angka forecast keras.

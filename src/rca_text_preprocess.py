@@ -1,0 +1,188 @@
+"""Chronology text cleaning and TF-IDF settings for Phase D NLP."""
+
+from __future__ import annotations
+
+import os
+import re
+
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
+
+# Ticket / incident codes (applied after lowercasing).
+_TICKET_CODE_RE = re.compile(
+    r"\b(?:tt|inc|sr|wo|tk)[-_]?\d{2,}\w*\b",
+)
+# Calendar and clock fragments.
+_DATE_TIME_RE = re.compile(
+    r"\b\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[t\s]\d{1,2}:\d{2}(?::\d{2})?)?\b"
+    r"|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b"
+    r"|\b\d{1,2}:\d{2}(?::\d{2})?\b"
+    r"|\bw\d{1,2}\b",
+)
+_STANDALONE_NUM_RE = re.compile(r"\b\d+\b")
+_NON_ALPHA_RE = re.compile(r"[^a-z\s]+", re.UNICODE)
+_WHITESPACE_RE = re.compile(r"\s+")
+
+_INDONESIAN_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "ada",
+        "adalah",
+        "agar",
+        "akan",
+        "atau",
+        "bahwa",
+        "bagi",
+        "bila",
+        "belum",
+        "berapa",
+        "bisa",
+        "dan",
+        "dari",
+        "dengan",
+        "di",
+        "dia",
+        "hal",
+        "harus",
+        "hingga",
+        "ini",
+        "itu",
+        "jadi",
+        "juga",
+        "kami",
+        "karena",
+        "ke",
+        "kel",
+        "keta",
+        "kita",
+        "lagi",
+        "lain",
+        "lebih",
+        "mana",
+        "masih",
+        "mereka",
+        "nama",
+        "namun",
+        "nya",
+        "oleh",
+        "pada",
+        "pun",
+        "saat",
+        "saja",
+        "sama",
+        "sangat",
+        "sebagai",
+        "sebuah",
+        "secara",
+        "sedang",
+        "sehingga",
+        "sekali",
+        "selain",
+        "selama",
+        "semua",
+        "serta",
+        "setelah",
+        "setiap",
+        "sudah",
+        "susah",
+        "tapi",
+        "telah",
+        "tentang",
+        "terhadap",
+        "tidak",
+        "untuk",
+        "yang",
+    }
+)
+
+_DOMAIN_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "chronology",
+        "cust",
+        "closed",
+        "inc",
+        "jam",
+        "judul",
+        "kronologi",
+        "laporan",
+        "minggu",
+        "month",
+        "nomor",
+        "open",
+        "pending",
+        "region",
+        "site",
+        "sla",
+        "status",
+        "tanggal",
+        "ticket",
+        "tiket",
+        "title",
+        "tt",
+        "update",
+        "vendor",
+        "wib",
+        "wo",
+        "zone",
+        "bulan",
+        "tahun",
+        "hari",
+    }
+)
+
+_OPTIONAL_VENDOR_STOPWORDS: frozenset[str] = frozenset({"famika", "mandau"})
+
+RCA_TFIDF_TOKEN_PATTERN = r"(?u)\b[a-z]{3,}\b"
+
+
+def _strip_vendors_enabled() -> bool:
+    raw = os.environ.get("RCA_TEXT_STRIP_VENDORS", "").strip().casefold()
+    return raw in ("1", "true", "yes", "on")
+
+
+def build_stopwords() -> frozenset[str]:
+    extra = _OPTIONAL_VENDOR_STOPWORDS if _strip_vendors_enabled() else frozenset()
+    return (
+        frozenset(ENGLISH_STOP_WORDS)
+        | _INDONESIAN_STOPWORDS
+        | _DOMAIN_STOPWORDS
+        | extra
+    )
+
+
+STOPWORDS: frozenset[str] = build_stopwords()
+
+
+def clean_chronology(text: str) -> str:
+    """Normalize ticket narrative text before TF-IDF (lowercase, strip codes/noise)."""
+    s = str(text).casefold()
+    s = _TICKET_CODE_RE.sub(" ", s)
+    s = _DATE_TIME_RE.sub(" ", s)
+    s = _STANDALONE_NUM_RE.sub(" ", s)
+    s = _NON_ALPHA_RE.sub(" ", s)
+    s = _WHITESPACE_RE.sub(" ", s).strip()
+    return s
+
+
+def preprocess_texts(texts: list[str]) -> list[str]:
+    return [clean_chronology(t) for t in texts]
+
+
+def adaptive_min_df(n_docs: int) -> int:
+    """Keep small scopes (e.g. one week) usable while filtering ultra-rare terms on large corpora."""
+    if n_docs < 1:
+        return 2
+    return max(2, min(3, n_docs // 5))
+
+
+def make_tfidf_vectorizer(n_docs: int, **kwargs: object) -> TfidfVectorizer:
+    """Shared TF-IDF defaults for classify and topic modules."""
+    params: dict[str, object] = {
+        "lowercase": True,
+        "stop_words": list(STOPWORDS),
+        "ngram_range": (1, 2),
+        "max_df": 0.75,
+        "min_df": adaptive_min_df(n_docs),
+        "token_pattern": RCA_TFIDF_TOKEN_PATTERN,
+        "sublinear_tf": True,
+    }
+    params.update(kwargs)
+    return TfidfVectorizer(**params)
