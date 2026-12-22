@@ -99,7 +99,7 @@ Saat Anda ingin laporan **2025** atau tahun sebelumnya, selalu sertakan: `tahun 
 
 ## Minggu dan bulan (kolom Week / Month)
 
-Data tracker punya kolom **`Week`** (mis. `W49`) dan **`Month`** (singkatan Inggris tiga huruf: `Jan` … `Dec`). Hampir semua pertanyaan yang memakai **minggu** punya padanan **bulan**:
+Data tracker punya kolom **`Week`** (mis. `W49`) dan **`Month`** (singkatan Inggris tiga huruf: `Jan` … `Dec`). Label minggu mengikuti kolom **`Week`** di file (kalender operasional **Kamis–Rabu** IFT; satu tahun biasanya sampai **W52**, mis. 2026 tidak punya W53). Hampir semua pertanyaan yang memakai **minggu** punya padanan **bulan**:
 
 | Anda maksud | Tulis minggu (contoh) | Tulis bulan (contoh setara) |
 |-------------|------------------------|-----------------------------|

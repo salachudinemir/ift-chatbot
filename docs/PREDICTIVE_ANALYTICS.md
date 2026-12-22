@@ -112,7 +112,7 @@ SRS: **FR-P04**.
 ## 7. Integrasi sistem
 
 - **year_scope:** `apply_default_year_filters` / `question_has_explicit_year` sebelum agregasi historis (**FR-P03**).
-- **Week / Month:** parser rentang existing (`chart_period`, FR-E30/E31) untuk menentukan horizon dan label sumbu; forecast bucket mengikuti grain pertanyaan.
+- **Week / Month:** parser rentang existing (`chart_period`, FR-E30/E31) untuk menentukan horizon dan label sumbu; forecast bucket mengikuti grain pertanyaan. Label minggu mengikuti kolom **`Week`** di tracker (mis. `W01`…`W52`, kalender operasional **Kamis–Rabu** IFT); proyeksi berhenti di minggu terakhir tahun scope (tidak membuat W53+ untuk 2026).
 - **Router:** intent prediktif di **local path** dulu; LLM hanya memformat teks dari struktur `ForecastResult`, **tidak** mengisi angka (**FR-P06**, selaras FR-R04/FR-E09).
 - **UI:** extend `ChartResponse` atau tipe baru dengan flag `includes_forecast`; matplotlib: hist solid + forecast dashed (**FR-P05**).
 

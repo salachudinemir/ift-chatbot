@@ -24,6 +24,7 @@ from src.forecast import (
     parse_forecast_horizon,
     parse_forecast_horizon_monthly,
 )
+from src.ift_week import max_week_number_for_scope
 from src.load import _normalize_week
 from src.query import QueryError, _apply_filters, run_query
 from src.year_scope import apply_default_year_filters
@@ -441,7 +442,10 @@ def try_rca_share_forecast_answer(frame: pd.DataFrame, text: str) -> str | None:
             frame, base_filters, column, "Week", weeks, top_labels
         )
         last_hist = weeks[-1]
-        horizon = parse_forecast_horizon(question, last_hist_week=last_hist)
+        max_week_n = max_week_number_for_scope(question, base_filters, frame=frame)
+        horizon = parse_forecast_horizon(
+            question, last_hist_week=last_hist, max_week_n=max_week_n
+        )
         if isinstance(horizon, str):
             return horizon
         if not horizon:

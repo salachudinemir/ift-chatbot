@@ -32,6 +32,7 @@ from src.forecast import (
     _split_hist_forecast_weeks,
     _trim_chart_display_history,
 )
+from src.ift_week import max_week_number_for_scope
 from src.query import QueryError, run_query
 from src.year_scope import apply_default_year_filters
 
@@ -387,7 +388,10 @@ def try_compliance_forecast_answer(frame: pd.DataFrame, text: str) -> str | None
         return "Tidak ada data mingguan untuk scope ini, jadi forecast kepatuhan tidak bisa dihitung."
 
     last_hist = weeks[-1]
-    horizon = parse_forecast_horizon(question, last_hist_week=last_hist)
+    max_week_n = max_week_number_for_scope(question, base_filters, frame=frame)
+    horizon = parse_forecast_horizon(
+        question, last_hist_week=last_hist, max_week_n=max_week_n
+    )
     if isinstance(horizon, str):
         return horizon
     if not horizon:
@@ -466,12 +470,15 @@ def try_compliance_forecast_chart(frame: pd.DataFrame, text: str):
         if not weeks:
             return "Tidak ada data mingguan untuk scope ini."
 
+        max_week_n = max_week_number_for_scope(question, base_filters, frame=frame)
         hist_weeks, _hist_int, forecast_weeks = _split_hist_forecast_weeks(
-            question, weeks, [int(round(p)) for p in pcts]
+            question, weeks, [int(round(p)) for p in pcts], max_week_n=max_week_n
         )
         if not forecast_weeks:
             last = weeks[-1]
-            parsed = parse_forecast_horizon(question, last_hist_week=last)
+            parsed = parse_forecast_horizon(
+                question, last_hist_week=last, max_week_n=max_week_n
+            )
             if isinstance(parsed, str):
                 return parsed
             forecast_weeks = parsed

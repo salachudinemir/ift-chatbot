@@ -18,6 +18,12 @@ from src.chart_period import (
     parse_month_range,
     parse_week_range,
 )
+from src.ift_week import (
+    DEFAULT_MAX_WEEK_NUMBER,
+    clamp_week_labels,
+    max_week_number_for_scope,
+    weeks_after as ift_weeks_after,
+)
 from src.engine import MONTHS
 from src.engine import _filters, _normalize, _scope_label
 from src.query import QueryError, run_query
@@ -136,35 +142,38 @@ def parse_forecast_horizon(
     question: str,
     *,
     last_hist_week: str | None,
+    max_week_n: int | None = None,
 ) -> list[str] | str:
     """Return target week labels (Wnn) for forecast horizon, or error message."""
+    cap = max_week_n if max_week_n is not None else DEFAULT_MAX_WEEK_NUMBER
     explicit = parse_week_range(question)
     if explicit:
+        capped = clamp_week_labels(explicit, cap)
         if last_hist_week:
             last_n = int(last_hist_week[1:])
-            future_only = [w for w in explicit if int(w[1:]) > last_n]
+            future_only = [w for w in capped if int(w[1:]) > last_n]
             if future_only:
                 return future_only
-        return explicit
+        return capped
 
     match = _HORIZON_N_RE.search(question)
     if match:
         n = int(match.group(1) or match.group(2))
         if n < 1 or n > 12:
             return "Horizon forecast: gunakan 1–12 minggu ke depan."
-        return _weeks_after(last_hist_week, n)
+        return ift_weeks_after(last_hist_week, n, max_week_n=cap)
 
     if _NEXT_WEEK_RE.search(question):
-        return _weeks_after(last_hist_week, 1)
+        return ift_weeks_after(last_hist_week, 1, max_week_n=cap)
 
     nums = [int(m.group(1)) for m in WEEK_TOKEN_RE.finditer(question)]
     if len(nums) == 1 and last_hist_week:
         target = f"W{nums[0]:02d}"
-        if int(target[1:]) > int(last_hist_week[1:]):
+        if int(target[1:]) > int(last_hist_week[1:]) and int(target[1:]) <= cap:
             return [target]
 
     if last_hist_week:
-        return _weeks_after(last_hist_week, 1)
+        return ift_weeks_after(last_hist_week, 1, max_week_n=cap)
     return "Tidak bisa menentukan horizon forecast dari pertanyaan."
 
 
@@ -276,13 +285,6 @@ def _canonical_month(value: str) -> str | None:
     if s in MONTH_INDEX:
         return s
     return MONTHS.get(s.casefold())
-
-
-def _weeks_after(last_week: str | None, n: int) -> list[str]:
-    if not last_week or n < 1:
-        return []
-    start = int(last_week[1:]) + 1
-    return [f"W{i:02d}" for i in range(start, start + n)]
 
 
 def build_weekly_count_series(
@@ -708,7 +710,10 @@ def try_ticket_forecast_answer(
         return "Tidak ada data mingguan untuk scope ini, jadi forecast tidak bisa dihitung."
 
     last_hist = weeks[-1]
-    horizon = parse_forecast_horizon(question, last_hist_week=last_hist)
+    max_week_n = max_week_number_for_scope(question, base_filters, frame=frame)
+    horizon = parse_forecast_horizon(
+        question, last_hist_week=last_hist, max_week_n=max_week_n
+    )
     if isinstance(horizon, str):
         return horizon
     if not horizon:
@@ -945,12 +950,15 @@ def try_ticket_forecast_chart(frame: pd.DataFrame, text: str):
         if not weeks:
             return "Tidak ada data mingguan untuk scope ini."
 
+        max_week_n = max_week_number_for_scope(question, base_filters, frame=frame)
         hist_weeks, hist_counts, forecast_weeks = _split_hist_forecast_weeks(
-            question, weeks, counts
+            question, weeks, counts, max_week_n=max_week_n
         )
         if not forecast_weeks:
             last = weeks[-1]
-            parsed = parse_forecast_horizon(question, last_hist_week=last)
+            parsed = parse_forecast_horizon(
+                question, last_hist_week=last, max_week_n=max_week_n
+            )
             if isinstance(parsed, str):
                 return parsed
             forecast_weeks = parsed
@@ -1096,6 +1104,8 @@ def _split_hist_forecast_weeks(
     question: str,
     weeks: list[str],
     counts: list[int],
+    *,
+    max_week_n: int = DEFAULT_MAX_WEEK_NUMBER,
 ) -> tuple[list[str], list[int], list[str]]:
     """Explicit chart week range: tail of history before first forecast + future weeks in range."""
     explicit = parse_week_range(question)
@@ -1105,6 +1115,7 @@ def _split_hist_forecast_weeks(
     last_hist_week = weeks[-1]
     last_n = int(last_hist_week[1:])
     by_week = dict(zip(weeks, counts))
+    explicit = clamp_week_labels(explicit, max_week_n)
 
     future_only = [w for w in explicit if int(w[1:]) > last_n]
     if not future_only:
