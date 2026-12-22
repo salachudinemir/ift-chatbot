@@ -196,13 +196,13 @@ Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
 
 **Dependency:** `scikit-learn` (TF-IDF + `LogisticRegression`).
 
-**Pra-pemrosesan teks (TF-IDF):** Sebelum vektorisasi, naratif melalui `clean_chronology` di `src/rca_text_preprocess.py` (lowercase; buang kode TT/INC, tanggal/jam, angka tunggal; hanya huruf; normalkan spasi). Stopword gabungan Inggris (`sklearn`), Indonesia umum, dan domain telekom (`wib`, `status`, `tiket`, …). Nama vendor **tidak** di-stopword default; set `RCA_TEXT_STRIP_VENDORS=1` bila perlu. `TfidfVectorizer`: `ngram_range=(1,2)`, `max_df=0.75`, `min_df` adaptif `max(2, min(3, n_docs//5))`, `token_pattern` token ≥3 huruf setelah bersih — dipakai oleh klasifikasi (§9.7) dan tren frasa (§9.8).
+**Pra-pemrosesan teks (TF-IDF):** Sebelum vektorisasi, naratif melalui `clean_chronology` di `src/rca_text_preprocess.py` (lowercase; buang kode TT/INC, tanggal/jam, angka tunggal; hanya huruf; normalkan spasi). Stopword gabungan Inggris (`sklearn`), Indonesia umum, domain tiket (`wib`, `status`, `tiket`, …), plus **`STOPWORDS_TELECOM_FO`** (NMS, `link`/`node`, template form — **tanpa** token tunggal `down` agar frasa seperti *power down* bisa muncul lewat n-gram topik). Nama vendor **tidak** di-stopword default; set `RCA_TEXT_STRIP_VENDORS=1` bila perlu. Klasifikasi teks (§9.7): `make_tfidf_vectorizer` — `ngram_range=(1,2)`, `max_df=0.75`. Tren frasa (§9.8): `make_tfidf_vectorizer_for_topics` — `ngram_range=(2,3)`, `max_df=0.70`. Keduanya memakai `min_df` adaptif `max(2, min(3, n_docs//5))` dan `token_pattern` token ≥3 huruf.
 
 ### 9.8 Pilar 3 — tren frasa / topik (live)
 
 **Intent:** «Tren frasa sub cause», «Cluster chronology minggu W49», «Topik RCA minggu ini» — deskriptif; **tanpa** angka forecast keras.
 
-**Metode:** TF-IDF pada naratif dalam scope (filter minggu/bulan via `_filters`); **frasa dominan** (rerata TF-IDF); bila niat *cluster* / *topik*, tambah **NMF** (≤4 topik) dengan istilah utama per topik.
+**Metode:** Setelah filter scope, tiap naratif dipetakan via `map_detailed_rca` (`DETAILED_RCA_RULES` — pasangan **Kategori Utama / Sub-Kategori**, urutan pertama menang; galian/third-party sebelum pola joint/splice). Output teks: tabel ringkas per utama, lalu tabel **sub-kategori (utama + sub, jumlah, %)** + disclaimer, baru **TF-IDF bigram/trigram** (`make_tfidf_vectorizer_for_topics`). Bila sub-kategori teratas ≥5 tiket, subset TF-IDF 3–5 frasa. Bila niat *cluster* / *topik*, tambah **NMF** (≤4 topik).
 
 **Minimum:** ≥ **8** naratif ≥ 12 karakter dalam scope.
 

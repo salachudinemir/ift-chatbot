@@ -16,7 +16,11 @@ from src.rca_text_common import (
     scoped_frame,
     ticket_narrative_text,
 )
-from src.rca_text_preprocess import make_tfidf_vectorizer, preprocess_texts
+from src.rca_rule_categories import map_detailed_rca, summarize_categories, summarize_detail
+from src.rca_text_preprocess import (
+    make_tfidf_vectorizer_for_topics,
+    preprocess_texts,
+)
 from src.query import QueryError
 
 MIN_CHRONOLOGY_DOCS = 8
@@ -28,6 +32,7 @@ TOPIC_MARKERS = (
     "tren frasa",
     "trend frasa",
     "topik rca",
+    "kategori rca",
     "cluster chronology",
     "cluster kronologi",
     "clustering kronologi",
@@ -38,6 +43,10 @@ TOPIC_MARKERS = (
     "istilah kronologi",
 )
 
+CATEGORY_DISCLAIMER = (
+    "Kategori berikut dari **aturan kata kunci** pada teks — indikatif, bukan label tracker resmi."
+)
+
 TOPIC_DISCLAIMER = (
     "**Catatan:** Ringkasan frasa/topik ini **indikatif** dari teks kronologi dalam scope — "
     "**bukan angka pasti**, bukan klasifikasi RCA resmi, dan **bukan** proyeksi volume. "
@@ -46,14 +55,21 @@ TOPIC_DISCLAIMER = (
     "manual tetap diperlukan — pola teks tidak menyatakan penyebab operasional."
 )
 
+MIN_SUBPHRASE_DOCS = 5
+TOP_SUBPHRASES = 5
+
 
 @dataclass(frozen=True)
 class TopicTrendResult:
     scope_label: str
     n_docs: int
     mode: str
+    category_rows: tuple[tuple[str, int, float], ...]
+    detail_rows: tuple[tuple[str, str, int, float], ...]
     top_terms: tuple[tuple[str, float], ...]
     topics: tuple[tuple[int, tuple[str, ...]], ...]
+    subphrase_category: str | None
+    subphrase_terms: tuple[tuple[str, float], ...]
 
 
 def wants_rca_topic_trends(question: str) -> bool:
@@ -90,13 +106,19 @@ def _collect_chronology_texts(
     return texts
 
 
-def _corpus_top_terms(texts: list[str]) -> tuple[tuple[str, float], ...]:
+def _corpus_top_terms(
+    texts: list[str],
+    *,
+    max_terms: int = TOP_TERMS_CORPUS,
+) -> tuple[tuple[str, float], ...]:
+    if not texts:
+        return ()
     cleaned = preprocess_texts(texts)
-    vec = make_tfidf_vectorizer(len(cleaned), max_features=4000)
+    vec = make_tfidf_vectorizer_for_topics(len(cleaned), max_features=4000)
     matrix = vec.fit_transform(cleaned)
     scores = np.asarray(matrix.mean(axis=0)).ravel()
     terms = vec.get_feature_names_out()
-    order = np.argsort(scores)[::-1][:TOP_TERMS_CORPUS]
+    order = np.argsort(scores)[::-1][:max_terms]
     ranked: list[tuple[str, float]] = []
     for idx in order:
         if scores[idx] <= 0:
@@ -107,7 +129,7 @@ def _corpus_top_terms(texts: list[str]) -> tuple[tuple[str, float], ...]:
 
 def _nmf_topics(texts: list[str], n_topics: int) -> tuple[tuple[int, tuple[str, ...]], ...]:
     cleaned = preprocess_texts(texts)
-    vec = make_tfidf_vectorizer(len(cleaned), max_features=4000)
+    vec = make_tfidf_vectorizer_for_topics(len(cleaned), max_features=4000)
     matrix = vec.fit_transform(cleaned)
     n_topics = max(2, min(n_topics, matrix.shape[0] - 1, matrix.shape[1] - 1))
     model = NMF(n_components=n_topics, random_state=42, max_iter=400)
@@ -148,19 +170,33 @@ def analyze_topic_trends(frame: pd.DataFrame, question: str) -> TopicTrendResult
 
     q = _normalize(question)
     use_cluster = "cluster" in q or "topik" in q
+    category_rows = summarize_categories(texts)
+    detail_rows = summarize_detail(texts)
     top_terms = _corpus_top_terms(texts)
     topics: tuple[tuple[int, tuple[str, ...]], ...] = ()
-    mode = "frasa dominan"
+    mode = "kategori aturan + frasa dominan (TF-IDF 2–3 gram)"
+    subphrase_category: str | None = None
+    subphrase_terms: tuple[tuple[str, float], ...] = ()
+    if detail_rows:
+        top_main, top_sub, top_n, _ = detail_rows[0]
+        if top_n >= MIN_SUBPHRASE_DOCS:
+            cat_texts = [t for t in texts if map_detailed_rca(t) == (top_main, top_sub)]
+            subphrase_category = f"{top_main} — {top_sub}"
+            subphrase_terms = _corpus_top_terms(cat_texts, max_terms=TOP_SUBPHRASES)
     if use_cluster and len(texts) >= MIN_CHRONOLOGY_DOCS + 2:
         topics = _nmf_topics(texts, DEFAULT_N_TOPICS)
-        mode = "frasa dominan + topik NMF"
+        mode = "kategori aturan + frasa dominan + topik NMF (TF-IDF 2–3 gram)"
 
     return TopicTrendResult(
         scope_label=scope.strip(),
         n_docs=len(texts),
         mode=mode,
+        category_rows=category_rows,
+        detail_rows=detail_rows,
         top_terms=top_terms,
         topics=topics,
+        subphrase_category=subphrase_category,
+        subphrase_terms=subphrase_terms,
     )
 
 
@@ -171,11 +207,40 @@ def format_topic_trends(result: TopicTrendResult) -> str:
         f"Dasar: **{result.n_docs}** naratif tiket — mode: {result.mode}.",
     ]
     lines.append("")
-    lines.append("**Frasa paling menonjol (rerata TF-IDF):**")
+    lines.append("**Ringkasan kategori RCA (aturan kata kunci):**")
+    lines.append(f"| Kategori RCA | Jumlah | % |")
+    lines.append("|---|---:|---:|")
+    if not result.category_rows:
+        lines.append("| (tidak ada) | 0 | 0 |")
+    else:
+        for label, count, pct in result.category_rows:
+            lines.append(f"| {label} | {count} | {pct} |")
+    lines.append("")
+    lines.append(CATEGORY_DISCLAIMER)
+    lines.append("")
+    lines.append("**Ringkasan sub-kategori RCA (utama + sub):**")
+    lines.append("| Kategori Utama | Sub-Kategori | Jumlah | % |")
+    lines.append("|---|---|---:|---:|")
+    if not result.detail_rows:
+        lines.append("| — | — | 0 | 0 |")
+    else:
+        for main, sub, count, pct in result.detail_rows:
+            lines.append(f"| {main} | {sub} | {count} | {pct} |")
+    lines.append("")
+    lines.append("**Frasa paling menonjol (rerata TF-IDF, 2–3 kata):**")
     if not result.top_terms:
         lines.append("• (tidak ada istilah di atas ambang)")
     else:
         for term, score in result.top_terms[:12]:
+            lines.append(f"• {term} ({score})")
+
+    if result.subphrase_category and result.subphrase_terms:
+        lines.append("")
+        lines.append(
+            f"**Frasa dalam kategori «{result.subphrase_category}»** "
+            f"(subset TF-IDF, n≥{MIN_SUBPHRASE_DOCS}):"
+        )
+        for term, score in result.subphrase_terms:
             lines.append(f"• {term} ({score})")
 
     if result.topics:

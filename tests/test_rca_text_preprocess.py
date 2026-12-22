@@ -28,6 +28,9 @@ def test_clean_chronology_strips_codes_and_numbers() -> None:
 def test_stopwords_exclude_domain_noise() -> None:
     assert "wib" in STOPWORDS
     assert "tiket" in STOPWORDS
+    assert "nms" in STOPWORDS
+    assert "link" in STOPWORDS
+    assert "down" not in STOPWORDS
     assert "famika" not in STOPWORDS
     assert "mandau" not in STOPWORDS
 
@@ -62,4 +65,8 @@ def test_top_terms_exclude_wib_tt_numeric_noise() -> None:
     ranked = _corpus_top_terms(texts)
     corpus_top = {t for t, _ in ranked[:20]}
     assert banned.isdisjoint(corpus_top)
-    assert any(t in corpus_top for t in ("fiber", "gangguan", "power", "genset"))
+    joined = " ".join(corpus_top)
+    assert any(
+        needle in joined
+        for needle in ("fiber cut", "gangguan fiber", "power genset", "genset fail", "rodent bite")
+    )

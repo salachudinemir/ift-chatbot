@@ -51,8 +51,9 @@ Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 | `Forecast share sub cause W51-W52 tahun 2026` | Teks: proporsi **Sub_Cause1** multi-minggu | Sama |
 | `Klasifikasi root cause dari chronology audit sample` | Teks: holdout audit + contoh pred vs aktual | **Bukan** RCA resmi di tracker; butuh ≥30 baris berlabel + `scikit-learn` terpasang |
 | `Prediksi sub cause dari judul tiket kronologi` | Teks: saran label atau penolakan sopan jika data kurang | Sama |
-| `Tren frasa kronologi minggu W49` | Teks: istilah TF-IDF dominan dalam scope | Indikatif; untuk ringkasan narasi — RCA dari kolom Root/Sub Cause & data lapangan |
-| `Cluster chronology minggu W49 tahun 2026` | Teks: topik NMF + frasa per topik | Sama |
+| `Tren frasa kronologi minggu W49` | Teks: tabel **kategori RCA** (aturan kata kunci) + frasa TF-IDF (2–3 kata) dominan dalam scope | Indikatif; untuk ringkasan narasi — RCA dari kolom Root/Sub Cause & data lapangan |
+| `Cluster chronology minggu W49 tahun 2026` | Teks: kategori RCA + frasa dominan + topik NMF | Sama |
+| `Kategori RCA minggu W49` | Sama intent dengan tren frasa — fokus ringkasan kategori + frasa | Sama |
 
 ```
 Prediksi proporsi root cause minggu depan

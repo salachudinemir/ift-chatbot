@@ -130,6 +130,31 @@ _DOMAIN_STOPWORDS: frozenset[str] = frozenset(
 
 _OPTIONAL_VENDOR_STOPWORDS: frozenset[str] = frozenset({"famika", "mandau"})
 
+# Telecom FO narrative noise (NMS / topology placeholders / forms). Bare «down» is omitted so
+# bigrams like «power down» can surface via topic ngrams (2–3) after cleaning.
+STOPWORDS_TELECOM_FO: frozenset[str] = frozenset(
+    {
+        "alarm",
+        "clear",
+        "cleared",
+        "element",
+        "fe",
+        "field",
+        "form",
+        "link",
+        "major",
+        "minor",
+        "ne",
+        "nms",
+        "node",
+        "ping",
+        "poll",
+        "snmp",
+        "template",
+        "topology",
+    }
+)
+
 RCA_TFIDF_TOKEN_PATTERN = r"(?u)\b[a-z]{3,}\b"
 
 
@@ -140,12 +165,15 @@ def _strip_vendors_enabled() -> bool:
 
 def build_stopwords() -> frozenset[str]:
     extra = _OPTIONAL_VENDOR_STOPWORDS if _strip_vendors_enabled() else frozenset()
-    return (
+    merged = (
         frozenset(ENGLISH_STOP_WORDS)
         | _INDONESIAN_STOPWORDS
         | _DOMAIN_STOPWORDS
+        | STOPWORDS_TELECOM_FO
         | extra
     )
+    # Keep «down» available for topic bigrams (e.g. power down); not added via telecom set.
+    return merged - {"down"}
 
 
 STOPWORDS: frozenset[str] = build_stopwords()
@@ -174,12 +202,27 @@ def adaptive_min_df(n_docs: int) -> int:
 
 
 def make_tfidf_vectorizer(n_docs: int, **kwargs: object) -> TfidfVectorizer:
-    """Shared TF-IDF defaults for classify and topic modules."""
+    """TF-IDF defaults for text classify (unigrams + bigrams)."""
     params: dict[str, object] = {
         "lowercase": True,
         "stop_words": list(STOPWORDS),
         "ngram_range": (1, 2),
         "max_df": 0.75,
+        "min_df": adaptive_min_df(n_docs),
+        "token_pattern": RCA_TFIDF_TOKEN_PATTERN,
+        "sublinear_tf": True,
+    }
+    params.update(kwargs)
+    return TfidfVectorizer(**params)
+
+
+def make_tfidf_vectorizer_for_topics(n_docs: int, **kwargs: object) -> TfidfVectorizer:
+    """TF-IDF for phrase/topic trends — bigrams/trigrams, tighter max_df."""
+    params: dict[str, object] = {
+        "lowercase": True,
+        "stop_words": list(STOPWORDS),
+        "ngram_range": (2, 3),
+        "max_df": 0.70,
         "min_df": adaptive_min_df(n_docs),
         "token_pattern": RCA_TFIDF_TOKEN_PATTERN,
         "sublinear_tf": True,

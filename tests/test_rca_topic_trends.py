@@ -10,6 +10,7 @@ from src.rca_text_classify import wants_rca_text_classify
 from src.rca_topic_trends import (
     MIN_CHRONOLOGY_DOCS,
     analyze_topic_trends,
+    format_topic_trends,
     wants_rca_topic_trends,
 )
 
@@ -48,7 +49,20 @@ def test_analyze_top_terms() -> None:
     result = analyze_topic_trends(frame, "Tren frasa sub cause minggu W49 tahun 2026")
     assert not isinstance(result, str)
     assert result.n_docs >= MIN_CHRONOLOGY_DOCS
-    assert len(result.top_terms) >= 3
+    assert len(result.top_terms) >= 1
+    assert len(result.category_rows) >= 1
+
+
+def test_format_includes_category_summary_block() -> None:
+    frame = _synth_topic_frame(n=12)
+    result = analyze_topic_trends(frame, "Tren frasa kronologi minggu W49 tahun 2026")
+    assert not isinstance(result, str)
+    text = format_topic_trends(result)
+    assert "Ringkasan kategori RCA" in text
+    assert "| Kategori RCA | Jumlah | % |" in text
+    assert "Ringkasan sub-kategori RCA" in text
+    assert "| Kategori Utama | Sub-Kategori | Jumlah | % |" in text
+    assert "Kategori berikut dari **aturan kata kunci**" in text
 
 
 def test_insufficient_docs() -> None:
