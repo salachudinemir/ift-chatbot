@@ -12,13 +12,14 @@ from src.forecast import is_predictive_question
 from src.rca_share_forecast import RCA_SHARE_MARKERS
 from src.rca_text_common import (
     CHRONOLOGY_COL,
+    chronology_column_text,
     scope_filters,
     scoped_frame,
     ticket_narrative_text,
 )
 from src.rca_rule_categories import map_detailed_rca, summarize_categories, summarize_detail
 from src.rca_text_preprocess import (
-    make_tfidf_vectorizer_for_topics,
+    make_tfidf_vectorizer_for_topic_chronology,
     preprocess_texts,
 )
 from src.query import QueryError
@@ -92,18 +93,31 @@ def wants_rca_topic_trends(question: str) -> bool:
     return False
 
 
-def _collect_chronology_texts(
+@dataclass(frozen=True)
+class ScopedNarratives:
+    """Full narrative for rules; chronology column only for TF-IDF (no title prepend)."""
+
+    rule_texts: tuple[str, ...]
+    chronology_texts: tuple[str, ...]
+
+
+def _collect_scoped_narratives(
     frame: pd.DataFrame,
     filters: list[dict],
-) -> list[str]:
+) -> ScopedNarratives:
     data = scoped_frame(frame, filters)
-    texts: list[str] = []
+    rule_texts: list[str] = []
+    chronology_texts: list[str] = []
     for _, row in data.iterrows():
-        text = ticket_narrative_text(row)
-        if len(text) < 12:
+        chrono = chronology_column_text(row)
+        if len(chrono) < 12:
             continue
-        texts.append(text)
-    return texts
+        chronology_texts.append(chrono)
+        rule_texts.append(ticket_narrative_text(row))
+    return ScopedNarratives(
+        rule_texts=tuple(rule_texts),
+        chronology_texts=tuple(chronology_texts),
+    )
 
 
 def _corpus_top_terms(
@@ -114,7 +128,7 @@ def _corpus_top_terms(
     if not texts:
         return ()
     cleaned = preprocess_texts(texts)
-    vec = make_tfidf_vectorizer_for_topics(len(cleaned), max_features=4000)
+    vec = make_tfidf_vectorizer_for_topic_chronology(len(cleaned), max_features=4000)
     matrix = vec.fit_transform(cleaned)
     scores = np.asarray(matrix.mean(axis=0)).ravel()
     terms = vec.get_feature_names_out()
@@ -129,7 +143,7 @@ def _corpus_top_terms(
 
 def _nmf_topics(texts: list[str], n_topics: int) -> tuple[tuple[int, tuple[str, ...]], ...]:
     cleaned = preprocess_texts(texts)
-    vec = make_tfidf_vectorizer_for_topics(len(cleaned), max_features=4000)
+    vec = make_tfidf_vectorizer_for_topic_chronology(len(cleaned), max_features=4000)
     matrix = vec.fit_transform(cleaned)
     n_topics = max(2, min(n_topics, matrix.shape[0] - 1, matrix.shape[1] - 1))
     model = NMF(n_components=n_topics, random_state=42, max_iter=400)
@@ -157,39 +171,50 @@ def analyze_topic_trends(frame: pd.DataFrame, question: str) -> TopicTrendResult
 
     scope = _scope_label(filters)
     try:
-        texts = _collect_chronology_texts(frame, filters)
+        scoped = _collect_scoped_narratives(frame, filters)
     except QueryError as exc:
         return str(exc)
 
-    if len(texts) < MIN_CHRONOLOGY_DOCS:
+    rule_texts = list(scoped.rule_texts)
+    chronology_texts = list(scoped.chronology_texts)
+    n_docs = len(chronology_texts)
+
+    if n_docs < MIN_CHRONOLOGY_DOCS:
         return (
             f"Teks kronologi dalam scope tidak cukup untuk ringkasan topik "
-            f"(butuh ≥{MIN_CHRONOLOGY_DOCS} naratif ≥12 karakter; ada **{len(texts)}**)."
+            f"(butuh ≥{MIN_CHRONOLOGY_DOCS} naratif ≥12 karakter; ada **{n_docs}**)."
             + (f" {scope.strip()}" if scope.strip() else "")
         )
 
     q = _normalize(question)
     use_cluster = "cluster" in q or "topik" in q
-    category_rows = summarize_categories(texts)
-    detail_rows = summarize_detail(texts)
-    top_terms = _corpus_top_terms(texts)
+    category_rows = summarize_categories(rule_texts)
+    detail_rows = summarize_detail(rule_texts)
+    top_terms = _corpus_top_terms(chronology_texts)
     topics: tuple[tuple[int, tuple[str, ...]], ...] = ()
-    mode = "kategori aturan + frasa dominan (TF-IDF 2–3 gram)"
+    mode = "kategori aturan (teks penuh) + frasa dominan (TF-IDF kronologi saja, 2–3 gram)"
     subphrase_category: str | None = None
     subphrase_terms: tuple[tuple[str, float], ...] = ()
     if detail_rows:
         top_main, top_sub, top_n, _ = detail_rows[0]
         if top_n >= MIN_SUBPHRASE_DOCS:
-            cat_texts = [t for t in texts if map_detailed_rca(t) == (top_main, top_sub)]
+            cat_chronology = [
+                chrono
+                for rule, chrono in zip(rule_texts, chronology_texts, strict=True)
+                if map_detailed_rca(rule) == (top_main, top_sub)
+            ]
             subphrase_category = f"{top_main} — {top_sub}"
-            subphrase_terms = _corpus_top_terms(cat_texts, max_terms=TOP_SUBPHRASES)
-    if use_cluster and len(texts) >= MIN_CHRONOLOGY_DOCS + 2:
-        topics = _nmf_topics(texts, DEFAULT_N_TOPICS)
-        mode = "kategori aturan + frasa dominan + topik NMF (TF-IDF 2–3 gram)"
+            subphrase_terms = _corpus_top_terms(cat_chronology, max_terms=TOP_SUBPHRASES)
+    if use_cluster and n_docs >= MIN_CHRONOLOGY_DOCS + 2:
+        topics = _nmf_topics(chronology_texts, DEFAULT_N_TOPICS)
+        mode = (
+            "kategori aturan (teks penuh) + frasa dominan + topik NMF "
+            "(TF-IDF kronologi saja, 2–3 gram)"
+        )
 
     return TopicTrendResult(
         scope_label=scope.strip(),
-        n_docs=len(texts),
+        n_docs=n_docs,
         mode=mode,
         category_rows=category_rows,
         detail_rows=detail_rows,
@@ -202,30 +227,26 @@ def analyze_topic_trends(frame: pd.DataFrame, question: str) -> TopicTrendResult
 
 def format_topic_trends(result: TopicTrendResult) -> str:
     lines = [
-        "**Tren frasa / topik RCA** (TF-IDF pada kronologi + judul dalam scope)",
+        "**Tren frasa / topik RCA** (TF-IDF hanya kolom **Chronology**; aturan kategori pakai kronologi + judul)",
         result.scope_label or "",
-        f"Dasar: **{result.n_docs}** naratif tiket — mode: {result.mode}.",
+        f"Dasar: **{result.n_docs}** naratif kronologi — mode: {result.mode}.",
     ]
     lines.append("")
     lines.append("**Ringkasan kategori RCA (aturan kata kunci):**")
-    lines.append(f"| Kategori RCA | Jumlah | % |")
-    lines.append("|---|---:|---:|")
     if not result.category_rows:
-        lines.append("| (tidak ada) | 0 | 0 |")
+        lines.append("• (tidak ada) — 0 (0%)")
     else:
         for label, count, pct in result.category_rows:
-            lines.append(f"| {label} | {count} | {pct} |")
+            lines.append(f"• **{label}** — {count} ({pct}%)")
     lines.append("")
     lines.append(CATEGORY_DISCLAIMER)
     lines.append("")
     lines.append("**Ringkasan sub-kategori RCA (utama + sub):**")
-    lines.append("| Kategori Utama | Sub-Kategori | Jumlah | % |")
-    lines.append("|---|---|---:|---:|")
     if not result.detail_rows:
-        lines.append("| — | — | 0 | 0 |")
+        lines.append("• — / — — 0 (0%)")
     else:
         for main, sub, count, pct in result.detail_rows:
-            lines.append(f"| {main} | {sub} | {count} | {pct} |")
+            lines.append(f"• **{main}** · {sub} — {count} ({pct}%)")
     lines.append("")
     lines.append("**Frasa paling menonjol (rerata TF-IDF, 2–3 kata):**")
     if not result.top_terms:

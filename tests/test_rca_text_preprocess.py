@@ -6,6 +6,8 @@ import numpy as np
 
 from src.rca_text_preprocess import (
     STOPWORDS,
+    STOPWORDS_ALARM_VENDOR,
+    STOPWORDS_TOPIC_CHRONOLOGY,
     adaptive_min_df,
     clean_chronology,
     make_tfidf_vectorizer,
@@ -33,6 +35,9 @@ def test_stopwords_exclude_domain_noise() -> None:
     assert "down" not in STOPWORDS
     assert "famika" not in STOPWORDS
     assert "mandau" not in STOPWORDS
+    assert "famika" in STOPWORDS_ALARM_VENDOR
+    assert "down" in STOPWORDS_ALARM_VENDOR
+    assert "dwdm" in STOPWORDS_TOPIC_CHRONOLOGY
 
 
 def test_adaptive_min_df_small_scope() -> None:

@@ -59,9 +59,9 @@ def test_format_includes_category_summary_block() -> None:
     assert not isinstance(result, str)
     text = format_topic_trends(result)
     assert "Ringkasan kategori RCA" in text
-    assert "| Kategori RCA | Jumlah | % |" in text
+    assert "• **" in text
     assert "Ringkasan sub-kategori RCA" in text
-    assert "| Kategori Utama | Sub-Kategori | Jumlah | % |" in text
+    assert " · " in text
     assert "Kategori berikut dari **aturan kata kunci**" in text
 
 
@@ -70,3 +70,40 @@ def test_insufficient_docs() -> None:
     result = analyze_topic_trends(frame, "Topik RCA minggu ini W49")
     assert isinstance(result, str)
     assert str(MIN_CHRONOLOGY_DOCS) in result
+
+
+def test_subset_tfidf_ignores_alarm_title_for_optical() -> None:
+    """Title alarm boilerplate must not dominate subset TF-IDF when chronology names splice work."""
+    year = date.today().year
+    title_alarm = (
+        "CRITICAL DWDM DOWN FAMIKA MANDAU high traffic alarm major minor FLP"
+    )
+    chrono_body = (
+        "tim lapangan melakukan optical splice pigtail connector patchcord otdr "
+        "verifikasi redaman setelah konektor kotor dibersihkan"
+    )
+    rows: list[dict] = []
+    for i in range(8):
+        rows.append(
+            {
+                "Week": "W49",
+                "Year": year,
+                "Root_Cause": "X",
+                "Chronology": (
+                    f"Tiket {i}: {chrono_body} site node {i % 3} dengan narasi operasional."
+                ),
+                "CUST_TT_Title": title_alarm,
+                "Vendor": "V",
+            }
+        )
+    frame = pd.DataFrame(rows)
+    outcome = analyze_topic_trends(frame, "Tren frasa kronologi minggu W49 tahun 2026")
+    assert not isinstance(outcome, str)
+    assert outcome.subphrase_category and "Optical" in outcome.subphrase_category
+    joined = " ".join(term for term, _ in outcome.subphrase_terms).casefold()
+    for noise in ("famika down", "dwdm down", "famika mandau", "critical dwdm"):
+        assert noise not in joined
+    assert any(
+        needle in joined
+        for needle in ("optical splice", "splice pigtail", "pigtail connector", "patchcord")
+    )

@@ -130,6 +130,27 @@ _DOMAIN_STOPWORDS: frozenset[str] = frozenset(
 
 _OPTIONAL_VENDOR_STOPWORDS: frozenset[str] = frozenset({"famika", "mandau"})
 
+# Alarm / vendor boilerplate stripped for chronology-only topic TF-IDF (subset + global frasa).
+# Rule mapping (`map_detailed_rca`) still uses full narrative — not these stopwords.
+STOPWORDS_ALARM_VENDOR: frozenset[str] = frozenset(
+    {
+        "alarm",
+        "alarms",
+        "cleared",
+        "critical",
+        "down",
+        "dwdm",
+        "famika",
+        "flp",
+        "high",
+        "major",
+        "mandau",
+        "minor",
+        "traffic",
+        "warning",
+    }
+)
+
 # Telecom FO narrative noise (NMS / topology placeholders / forms). Bare «down» is omitted so
 # bigrams like «power down» can surface via topic ngrams (2–3) after cleaning.
 STOPWORDS_TELECOM_FO: frozenset[str] = frozenset(
@@ -179,6 +200,14 @@ def build_stopwords() -> frozenset[str]:
 STOPWORDS: frozenset[str] = build_stopwords()
 
 
+def build_stopwords_topic_chronology() -> frozenset[str]:
+    """Default topic stopwords + alarm/vendor tokens for chronology-only phrase lists."""
+    return STOPWORDS | STOPWORDS_ALARM_VENDOR
+
+
+STOPWORDS_TOPIC_CHRONOLOGY: frozenset[str] = build_stopwords_topic_chronology()
+
+
 def clean_chronology(text: str) -> str:
     """Normalize ticket narrative text before TF-IDF (lowercase, strip codes/noise)."""
     s = str(text).casefold()
@@ -199,6 +228,13 @@ def adaptive_min_df(n_docs: int) -> int:
     if n_docs < 1:
         return 2
     return max(2, min(3, n_docs // 5))
+
+
+def adaptive_max_df_topics(n_docs: int) -> float:
+    """Relax max_df on small scopes so repeated field wording still yields phrase ranks."""
+    if n_docs <= 12:
+        return 1.0
+    return 0.70
 
 
 def make_tfidf_vectorizer(n_docs: int, **kwargs: object) -> TfidfVectorizer:
@@ -223,6 +259,24 @@ def make_tfidf_vectorizer_for_topics(n_docs: int, **kwargs: object) -> TfidfVect
         "stop_words": list(STOPWORDS),
         "ngram_range": (2, 3),
         "max_df": 0.70,
+        "min_df": adaptive_min_df(n_docs),
+        "token_pattern": RCA_TFIDF_TOKEN_PATTERN,
+        "sublinear_tf": True,
+    }
+    params.update(kwargs)
+    return TfidfVectorizer(**params)
+
+
+def make_tfidf_vectorizer_for_topic_chronology(
+    n_docs: int,
+    **kwargs: object,
+) -> TfidfVectorizer:
+    """Chronology-only phrase trends — stricter stopwords (alarm + vendor boilerplate)."""
+    params: dict[str, object] = {
+        "lowercase": True,
+        "stop_words": list(STOPWORDS_TOPIC_CHRONOLOGY),
+        "ngram_range": (2, 3),
+        "max_df": adaptive_max_df_topics(n_docs),
         "min_df": adaptive_min_df(n_docs),
         "token_pattern": RCA_TFIDF_TOKEN_PATTERN,
         "sublinear_tf": True,

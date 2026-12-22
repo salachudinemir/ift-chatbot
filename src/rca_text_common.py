@@ -12,8 +12,18 @@ CHRONOLOGY_COL = "Chronology"
 TITLE_COL = "CUST_TT_Title"
 
 
+def chronology_column_text(row: pd.Series) -> str:
+    """Chronology column only — used for TF-IDF phrase lists (no alarm title prepend)."""
+    if CHRONOLOGY_COL not in row.index:
+        return ""
+    v = row.get(CHRONOLOGY_COL)
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return ""
+    return str(v).strip()
+
+
 def ticket_narrative_text(row: pd.Series) -> str:
-    """Concat Chronology + CUST_TT_Title; omit empty parts."""
+    """Concat Chronology + CUST_TT_Title; omit empty parts (rule mapping / classify)."""
     parts: list[str] = []
     for col in (CHRONOLOGY_COL, TITLE_COL):
         if col not in row.index:
