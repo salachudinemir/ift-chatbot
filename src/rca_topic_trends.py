@@ -41,6 +41,7 @@ TOPIC_MARKERS = (
 TOPIC_DISCLAIMER = (
     "**Catatan:** Ringkasan frasa/topik ini **indikatif** dari teks kronologi dalam scope — "
     "**bukan angka pasti**, bukan klasifikasi RCA resmi, dan **bukan** proyeksi volume. "
+    "Gunakan untuk ringkasan narasi; keputusan RCA tetap dari kolom Root/Sub Cause dan data lapangan. "
     "Jika periode terakhir juga terdeteksi anomali pada metrik numerik (Phase C), validasi "
     "manual tetap diperlukan — pola teks tidak menyatakan penyebab operasional."
 )
