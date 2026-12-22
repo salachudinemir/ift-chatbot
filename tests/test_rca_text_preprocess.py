@@ -57,6 +57,11 @@ def test_stopwords_exclude_domain_noise() -> None:
     assert "prepare" in STOPWORDS
     assert "berkali" in STOPWORDS
     assert "kali" in STOPWORDS
+    assert "impacts" in STOPWORDS
+    assert "plan" in STOPWORDS
+    assert "otdr" in STOPWORDS
+    assert "coordination" in STOPWORDS
+    assert "splice" not in STOPWORDS
 
 
 def test_tfidf_fit_transform_no_stopword_preprocess_warning() -> None:
@@ -152,5 +157,22 @@ def test_top_terms_exclude_sementara_team_boilerplate() -> None:
     assert "team sementara" not in joined
     assert any(
         needle in joined
-        for needle in ("optical splice", "splice pigtail", "patchcord otdr")
+        for needle in ("optical splice", "splice pigtail", "verifikasi redaman")
+    )
+
+
+def test_top_terms_favor_field_cause_over_form_labels() -> None:
+    """Synthetic form boilerplate must not outrank field RCA wording (galian)."""
+    boilerplate = "List Impacts: backbone Plan: restore Progress: on track galian alat berat"
+    texts = [
+        f"Tiket {i}: {boilerplate} kerusakan kabel fiber cut site narasi operasional panjang."
+        for i in range(12)
+    ]
+    ranked = _corpus_top_terms(texts)
+    top_joined = " ".join(term for term, _ in ranked[:15]).casefold()
+    assert "impacts plan" not in top_joined
+    assert "plan progress" not in top_joined
+    assert any(
+        needle in top_joined
+        for needle in ("galian alat", "alat berat", "galian", "kerusakan kabel", "fiber cut")
     )

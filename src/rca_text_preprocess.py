@@ -109,28 +109,77 @@ STOPWORDS_ALARM_VENDOR: frozenset[str] = frozenset(
 
 # Telecom FO narrative noise (NMS / topology placeholders / forms). Bare «down» is omitted so
 # bigrams like «power down» can surface via topic ngrams (2–3) after cleaning.
+# Form/coordination tokens included; «splice» deliberately omitted for field RCA phrases.
 STOPWORDS_TELECOM_FO: frozenset[str] = frozenset(
     {
+        "action",
         "alarm",
+        "cek",
+        "check",
         "clear",
         "cleared",
+        "coordination",
+        "datacom",
+        "downtime",
         "element",
+        "email",
+        "eta",
         "fe",
         "field",
         "form",
+        "hasil",
+        "impact",
+        "impacts",
+        "konfirmasi",
         "link",
+        "list",
         "major",
+        "menit",
         "minor",
+        "need",
         "ne",
         "nms",
         "node",
+        "otdr",
+        "perjalanan",
         "ping",
+        "plan",
         "poll",
         "prepare",
+        "progress",
+        "severity",
         "snmp",
         "template",
         "topology",
     }
+)
+
+# Incident-form section labels stripped in ``clean_chronology`` (before alphanumeric cleanup).
+_FORM_HEADER_RE = re.compile(
+    r"\b(?:"
+    r"list\s+impacts?|"
+    r"impacts?\s+plan(?:\s+progress)?|"
+    r"plan(?:\s+progress)?|"
+    r"progress|"
+    r"datacom(?:\s+severity)?(?:\s+downtime)?|"
+    r"severity(?:\s+downtime)?|"
+    r"downtime|"
+    r"email\s+coordination|"
+    r"coordination(?:\s+dalam(?:\s+perjalanan)?)?|"
+    r"dalam\s+perjalanan|"
+    r"eta(?:\s+menit)?|"
+    r"hasil(?:\s+otdr)?|"
+    r"need\s+(?:cek|check)|"
+    r"(?:cek|check)|"
+    r"konfirmasi|"
+    r"action|"
+    r"email|"
+    r"list|"
+    r"datacom|"
+    r"severity|"
+    r"impacts?"
+    r")\b",
+    re.UNICODE | re.IGNORECASE,
 )
 
 RCA_TFIDF_TOKEN_PATTERN = r"(?u)\b[a-z]{3,}\b"
@@ -178,6 +227,7 @@ STOPWORDS_TOPIC_CHRONOLOGY: frozenset[str] = build_stopwords_topic_chronology()
 def clean_chronology(text: str) -> str:
     """Normalize ticket narrative text before TF-IDF (lowercase, strip codes/noise)."""
     s = str(text).casefold()
+    s = _FORM_HEADER_RE.sub(" ", s)
     s = _TICKET_CODE_RE.sub(" ", s)
     s = _DATE_TIME_RE.sub(" ", s)
     s = _STANDALONE_NUM_RE.sub(" ", s)
