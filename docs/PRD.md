@@ -112,7 +112,7 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 
 ### 5.4 Predictive analytics (v2 — Phase A–C shipped)
 
-**Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** and **mean MTTR duration (hours)** on `MTTR_Hours` / `MTTR_SA_Hours` where &gt; 0. **Phase C** = optional **Anomali terdeteksi** when the last historical period’s actual lies outside a one-step **95%** band. **Phase D (pillar 1)** = forecast **Root Cause / Sub Cause label share %** (top-K + Lainnya, text). **Phase D pillars 2–3** (TF-IDF classify, topic cluster) = roadmap/spec only. Modules: `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py`.
+**Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** and **mean MTTR duration (hours)** on `MTTR_Hours` / `MTTR_SA_Hours` where &gt; 0. **Phase C** = optional **Anomali terdeteksi** when the last historical period’s actual lies outside a one-step **95%** band. **Phase D** = forecast **Root Cause / Sub Cause label share %** (top-K + Lainnya); **TF-IDF + logistic text classify** (`rca_text_classify.py`); **phrase/topic trends** on chronology (`rca_topic_trends.py`, requires `scikit-learn`). Modules: `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py`, `src/rca_text_classify.py`, `src/rca_topic_trends.py`.
 
 | Aspect | Product behavior |
 |--------|------------------|

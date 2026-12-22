@@ -121,7 +121,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 
 ### 3.5 Predictive analytics (forecast engine)
 
-Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A–C** implemented (ticket count, compliance %, mean MTTR hours, last-period anomaly flag); **Phase D pillar 1** (RCA share forecast) live. Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
+Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py`, `src/rca_text_classify.py`, `src/rca_topic_trends.py` + hooks in `engine.py` / `charts.py`. **Phase A–C** implemented (ticket count, compliance %, mean MTTR hours, last-period anomaly flag); **Phase D** (RCA share + text classify + topic trends) live. Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
 
 | ID | Requirement | Status |
 |----|-------------|--------|
@@ -136,7 +136,10 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | FR-P09 | **RCA share forecast intent:** when predictive + (`root cause`, `akar penyebab`, `sub cause`, `rca`, `share`, `proporsi`, `komposisi`), route to `rca_share_forecast` **before** generic ticket forecast; column **Sub_Cause1** when sub-cause wording present, else **Root_Cause**. | **Implemented** (text path) |
 | FR-P10 | **Compositional share engine:** weekly/monthly series of label **counts** (top-K by total in scope, default K=5; remainder **Lainnya** including blanks); forecast counts via `forecast_from_array`; normalize projected counts per horizon to **~100%** proportions; same min history as FR-P03 (12 weeks / 6 months). | **Implemented** |
 | FR-P11 | **RCA disclaimer:** in addition to FR-P04, state that output is historical **label proportion projection**, **not** automatic disaster root-cause classification (`PREDICTIVE_ANALYTICS.md` §9.6). | **Implemented** |
-| FR-P12 | **Phase D deferred (spec only):** TF-IDF + logistic classifier on `Chronology` / `CUST_TT_Title`; topic/cluster on text — documented in PREDICTIVE_ANALYTICS.md §9.7; **no** product route named «Pita». | **Deferred** |
+| FR-P12 | **RCA text classify intent:** `wants_rca_text_classify` — «klasifikasi», audit sample, atau prediksi label dari chronology/judul (**not** share forecast); route `try_rca_text_classify_answer` after share forecast. | **Implemented** |
+| FR-P13 | **RCA text classifier:** TF-IDF (uni+bi-gram) + multinomial logistic on concat `Chronology` + `CUST_TT_Title`; target `Root_Cause` or `Sub_Cause1` via `rca_label_column`; min **30** rows, **2** labels, **≥5** samples/class — polite refusal with counts; optional user snippet top-3; holdout audit when «audit»; disclaimer not official RCA. | **Implemented** |
+| FR-P14 | **RCA topic trends intent:** `wants_rca_topic_trends` — tren frasa / cluster / topik kronologi within scoped week/month; descriptive only. | **Implemented** |
+| FR-P15 | **RCA topic engine:** corpus TF-IDF top terms; optional NMF topics when cluster/topik asked; min **8** narratives; Indonesian disclaimer (indicative, not exact counts); **no** «Pita» route; dense embeddings deferred per PREDICTIVE_ANALYTICS.md §9.8. | **Implemented** |
 
 ### 3.6 Router (`router.py`)
 
@@ -188,7 +191,7 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
 | `docs/USER_GUIDE_DEVELOPER.md` | Admins / developers | Install, env, engine modules (`mttr_sa_nsa.py`, `chart_period.py`), smoke test—points to USER_GUIDE_NOC for commands |
 | SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
-| SRS Appendix B | QA / product | Predictive acceptance commands mapped to FR-P01–P12 |
+| SRS Appendix B | QA / product | Predictive acceptance commands mapped to FR-P01–P15 |
 | `docs/PREDICTIVE_ANALYTICS.md` | Product + engineering | Predictive v2 scope, method, disclaimer, phases |
 | PRD §4.3.1 / USER_GUIDE_DEVELOPER | Product + engineering | Default calendar year and chart capabilities (source of truth) |
 
@@ -219,7 +222,9 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | compliance_forecast.py | FR-P02, FR-P04, FR-P06–P08 (compliance %); charts via `try_compliance_forecast_chart` + FR-P05 |
 | mttr_duration_forecast.py | FR-P01–P02, FR-P04–P08 (mean MTTR hours); charts via `try_mttr_duration_forecast_chart` + FR-P05 |
 | rca_share_forecast.py | FR-P09–P11 (RCA label share %); text via `try_rca_share_forecast_answer` |
-| engine.py (forecast dispatch) | FR-P01, FR-P09 |
+| rca_text_classify.py | FR-P12–P13 (RCA text classify); `try_rca_text_classify_answer` |
+| rca_topic_trends.py | FR-P14–P15 (phrase/topic trends); `try_rca_topic_trends_answer` |
+| engine.py (forecast dispatch) | FR-P01, FR-P09, FR-P12, FR-P14 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
 
@@ -282,6 +287,10 @@ User docs: `docs/USER_GUIDE_NOC.md` (§ Contoh perintah resmi), `docs/QUICK_REFE
 | P9 | `Forecast share sub cause W51-W52 tahun 2026` | FR-P09, FR-P10, FR-P03, FR-P11 | **Implemented** — `Sub_Cause1` column; multi-week horizon |
 | P10 | `Proyeksi komposisi akar penyebab 4 minggu ke depan untuk Famika Mandau` | FR-P09–P11, FR-E16 | **Implemented** — vendor filter parity |
 | P11 | `Prediksi share RCA` dengan riwayat &lt; 12 minggu dalam scope | FR-P03, FR-P10 | Pesan riwayat tidak cukup; **no** fabricated % |
+| P12 | `Klasifikasi root cause dari chronology audit sample` | FR-P12, FR-P13, FR-E15 | **Implemented** — TF-IDF + logistic; holdout audit; `tests/test_rca_text_classify.py` |
+| P13 | `Prediksi sub cause dari judul tiket kronologi` (data &lt; ambang) | FR-P13 | Tolak sopan + hitungan per label |
+| P14 | `Tren frasa kronologi minggu W49` | FR-P14, FR-P15, FR-E15 | **Implemented** — top TF-IDF terms; disclaimer indikatif |
+| P15 | `Cluster chronology minggu W49 tahun 2026` | FR-P14–P15 | **Implemented** — NMF topik + frasa dominan |
 
 **Notes:**
 

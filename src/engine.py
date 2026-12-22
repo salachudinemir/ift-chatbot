@@ -101,11 +101,22 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     if ticket:
         return _lookup(frame, ticket)
 
+    from src.rca_text_classify import try_rca_text_classify_answer
     from src.rca_share_forecast import try_rca_share_forecast_answer
+
+    rca_classify = try_rca_text_classify_answer(frame, text)
+    if rca_classify is not None:
+        return rca_classify
 
     rca_share = try_rca_share_forecast_answer(frame, text)
     if rca_share is not None:
         return rca_share
+
+    from src.rca_topic_trends import try_rca_topic_trends_answer
+
+    rca_topics = try_rca_topic_trends_answer(frame, text)
+    if rca_topics is not None:
+        return rca_topics
 
     from src.forecast import try_ticket_forecast_answer
 

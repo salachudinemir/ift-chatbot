@@ -87,6 +87,10 @@ def rca_label_column(question: str) -> LabelColumn:
 
 
 def wants_rca_share_forecast(question: str) -> bool:
+    from src.rca_text_common import is_text_narrative_classify_intent
+
+    if is_text_narrative_classify_intent(question):
+        return False
     q = _normalize(question)
     if not is_predictive_question(question):
         return False
