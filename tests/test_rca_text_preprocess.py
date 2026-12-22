@@ -8,11 +8,13 @@ from src.rca_text_preprocess import (
     STOPWORDS,
     STOPWORDS_ALARM_VENDOR,
     STOPWORDS_TOPIC_CHRONOLOGY,
+    _RCA_KEEP_WORDS,
     adaptive_min_df,
     clean_chronology,
     make_tfidf_vectorizer,
     preprocess_texts,
 )
+from src.stopwords_id_tala import TALA_INDONESIAN_STOPWORDS
 from src.rca_topic_trends import _corpus_top_terms
 
 
@@ -28,6 +30,13 @@ def test_clean_chronology_strips_codes_and_numbers() -> None:
 
 
 def test_stopwords_exclude_domain_noise() -> None:
+    assert "yang" in STOPWORDS
+    assert "dan" in STOPWORDS
+    assert "tinggi" not in STOPWORDS
+    assert "luar" not in STOPWORDS
+    for keep in _RCA_KEEP_WORDS:
+        assert keep not in STOPWORDS
+    assert len(TALA_INDONESIAN_STOPWORDS) >= 700
     assert "wib" in STOPWORDS
     assert "tiket" in STOPWORDS
     assert "nms" in STOPWORDS
@@ -79,6 +88,26 @@ def test_top_terms_exclude_wib_tt_numeric_noise() -> None:
         needle in joined
         for needle in ("fiber cut", "gangguan fiber", "power genset", "genset fail", "rodent bite")
     )
+
+
+def test_vectorizer_vocab_keeps_rca_keep_words_filters_generic_id() -> None:
+    """Field terms (tinggi/luar) survive stopwords; generic ID glue (yang/dan) does not."""
+    texts = [
+        f"kronologi insiden redaman tinggi backbone span {i} verifikasi otdr splice"
+        for i in range(6)
+    ] + [
+        f"galian luar duct kerusakan kabel fiber cut site {i} narasi panjang lapangan"
+        for i in range(6)
+    ]
+    cleaned = preprocess_texts(texts)
+    vec = make_tfidf_vectorizer(len(cleaned), max_features=500, min_df=1)
+    vec.fit(cleaned)
+    vocab = set(vec.get_feature_names_out())
+    assert "tinggi" in vocab
+    assert "luar" in vocab
+    assert "redaman tinggi" in vocab or any("tinggi" in t for t in vocab)
+    assert "yang" not in vocab
+    assert "dan" not in vocab
 
 
 def test_top_terms_exclude_sementara_team_boilerplate() -> None:

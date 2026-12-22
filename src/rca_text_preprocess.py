@@ -7,6 +7,8 @@ import re
 
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 
+from src.stopwords_id_tala import TALA_INDONESIAN_STOPWORDS
+
 # Ticket / incident codes (applied after lowercasing).
 _TICKET_CODE_RE = re.compile(
     r"\b(?:tt|inc|sr|wo|tk)[-_]?\d{2,}\w*\b",
@@ -22,75 +24,24 @@ _STANDALONE_NUM_RE = re.compile(r"\b\d+\b")
 _NON_ALPHA_RE = re.compile(r"[^a-z\s]+", re.UNICODE)
 _WHITESPACE_RE = re.compile(r"\s+")
 
-_INDONESIAN_STOPWORDS: frozenset[str] = frozenset(
+# RCA-relevant tokens removed from merged stoplists (also in TALA or sklearn English).
+_RCA_KEEP_WORDS: frozenset[str] = frozenset(
     {
-        "ada",
-        "adalah",
-        "agar",
-        "akan",
-        "atau",
-        "bahwa",
-        "bagi",
-        "bila",
-        "belum",
-        "berapa",
-        "bisa",
-        "dan",
-        "dari",
-        "dengan",
-        "di",
-        "dia",
-        "hal",
-        "harus",
-        "hingga",
-        "ini",
-        "itu",
-        "jadi",
-        "juga",
-        "kami",
-        "karena",
-        "ke",
-        "kel",
-        "keta",
-        "kita",
-        "lagi",
-        "lain",
+        "tinggi",
+        "rendah",
+        "naik",
+        "turun",
+        "luar",
+        "dalam",
+        "atas",
+        "bawah",
+        "akibat",
+        "sebab",
+        "masalah",
+        "kurang",
         "lebih",
-        "mana",
-        "masih",
-        "mereka",
-        "nama",
-        "namun",
-        "nya",
-        "oleh",
-        "pada",
-        "pun",
-        "saat",
-        "saja",
-        "sama",
-        "sangat",
-        "sebagai",
-        "sebuah",
-        "secara",
-        "sedang",
-        "sehingga",
-        "sekali",
-        "selain",
-        "selama",
-        "sementara",
-        "semua",
-        "serta",
-        "setelah",
-        "setiap",
-        "sudah",
-        "susah",
-        "tapi",
-        "telah",
-        "tentang",
-        "terhadap",
-        "tidak",
-        "untuk",
-        "yang",
+        "putus",
+        "mati",
     }
 )
 
@@ -192,13 +143,13 @@ def build_stopwords() -> frozenset[str]:
     extra = _OPTIONAL_VENDOR_STOPWORDS if _strip_vendors_enabled() else frozenset()
     merged = (
         frozenset(ENGLISH_STOP_WORDS)
-        | _INDONESIAN_STOPWORDS
+        | TALA_INDONESIAN_STOPWORDS
         | _DOMAIN_STOPWORDS
         | STOPWORDS_TELECOM_FO
         | extra
     )
-    # Keep «down» available for topic bigrams (e.g. power down); not added via telecom set.
-    return merged - {"down"}
+    # Keep «down» for topic bigrams (e.g. power down); retain RCA field terms in vocab.
+    return merged - {"down"} - _RCA_KEEP_WORDS
 
 
 STOPWORDS: frozenset[str] = build_stopwords()
