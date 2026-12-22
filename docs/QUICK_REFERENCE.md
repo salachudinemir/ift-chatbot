@@ -65,7 +65,7 @@ Tren frasa kronologi minggu W49
 Cluster chronology minggu W49 tahun 2026
 ```
 
-**Prediktif:** baris tiket/MTTR di atas → teks (**CI 80%/95%** + skor backtest RMSE/MAPE + **Arti skor backtest** narasi ID) atau grafik (**rentang 90%** + label batas `↓`/`↑`; sumbu riwayat **maks. 12** minggu/bulan + proyeksi; regresi trend tetap **8** periode) + **peringatan proyeksi**; opsional **Anomali terdeteksi** bila periode terakhir di luar band one-step 95%. Kepatuhan % memakai definisi FR-E10. **RCA:** share % + klasifikasi teks + **ringkasan kategori aturan** (perintah *tren frasa* / *cluster* — chat **bukan** daftar frasa TF-IDF) — disclaimer tambahan (bukan RCA resmi / bukan klasifikasi bencana). [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ad) · [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur) · [§9 RCA/NLP](PREDICTIVE_ANALYTICS.md#9-phase-d--nlp--rca-p4).
+**Prediktif:** baris tiket/MTTR di atas → teks (**CI 80%/95%** + skor backtest RMSE/MAPE + **Arti skor backtest** narasi ID) atau grafik (**rentang 90%** + label batas `↓`/`↑`; sumbu riwayat **maks. 12** minggu/bulan + proyeksi; regresi trend tetap **8** periode) + **peringatan proyeksi**; opsional **Anomali terdeteksi** bila periode terakhir di luar band one-step 95%. Kepatuhan % memakai definisi FR-E10. **RCA:** share forecast → **`N tiket (X%)`** per label + **`Total proyeksi`**; klasifikasi teks + **ringkasan kategori aturan** (perintah *tren frasa* / *cluster* — chat **bukan** daftar frasa TF-IDF) — disclaimer tambahan (bukan RCA resmi / bukan klasifikasi bencana). [USER_GUIDE_NOC § Fitur prediktif](USER_GUIDE_NOC.md#fitur-prediktif--tersedia-fase-ad) · [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur) · [§9 RCA/NLP](PREDICTIVE_ANALYTICS.md#9-phase-d--nlp--rca-p4).
 
 **Setara bulan:** [USER_GUIDE_NOC § Setara bulan](USER_GUIDE_NOC.md#contoh-perintah-resmi) (blok kedua di bawah daftar 20 perintah).
 
@@ -92,7 +92,8 @@ Cluster chronology minggu W49 tahun 2026
 | **Prediksi tiket (fase A)** | `Prediksi jumlah tiket W51-W52` (teks) | `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov` (sumbu bulan) |
 | **Prediksi kepatuhan % (fase B)** | `Forecast MTTR compliance minggu depan` | `Grafik prediksi mttr compliance w51 w52` (riwayat + proyeksi, garis 95%) |
 | **Prediksi durasi MTTR (fase B)** | `Prediksi rata-rata durasi MTTR minggu depan` → label **MTTR NSA** (`MTTR_Hours`); `… MTTR SA …` → **MTTR SA**; `Prediksi MTTR NSA minggu depan` juga valid | `Grafik prediksi rata-rata durasi mttr w51 w52` (jam, ≤12 minggu riwayat) |
-| **RCA share % (fase D)** | `Prediksi proporsi root cause minggu depan` | `Forecast share sub cause W51-W52 tahun 2026` |
+| **RCA share % (fase D)** | `Prediksi proporsi root cause minggu depan` (teks: **N tiket (X%)** + total) | `Forecast share sub cause W51-W52 tahun 2026` |
+| **RCA komposisi (deskriptif)** | `Grafik trend root cause W36-W49` (stacked **jumlah tiket**) | `Grafik trend RCA Oct-Dec 2025 Jan-Feb 2026 …` (bulan lintas tahun) |
 | **RCA teks / topik** | `Klasifikasi root cause dari chronology audit sample` | `Tren frasa kronologi minggu W49` (kategori + sub-kategori) · `Cluster chronology minggu W49 tahun 2026` (+ NMF) |
 
 Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [USER_GUIDE_NOC § Grafik di chat](USER_GUIDE_NOC.md#grafik-di-chat).

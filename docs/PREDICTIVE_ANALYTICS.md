@@ -137,7 +137,7 @@ Memberi gambaran **komposisi penyebab** (bukan prediksi titik tunggal per inside
 
 | Pilar | Deliverable MVP | Status |
 |-------|-----------------|--------|
-| **1 — Share forecast** | Proyeksi **proporsi %** label **Root_Cause** atau **Sub_Cause1** (top-K + **Lainnya**) per minggu/bulan | **Live** — `src/rca_share_forecast.py` |
+| **1 — Share forecast** | Proyeksi **proporsi %** label **Root_Cause** atau **Sub_Cause1** (top-K + **Lainnya**) per minggu/bulan; teks juga menampilkan **jumlah tiket proyeksi** per label dan **Total proyeksi** per horizon | **Live** — `src/rca_share_forecast.py` |
 | **2 — Text classify** | TF-IDF + regresi logistik multinomial pada gabungan **Chronology** + **CUST_TT_Title** → saran **Root_Cause** atau **Sub_Cause1** | **Live** — `src/rca_text_classify.py` |
 | **3 — Topic / cluster** | Ringkasan **kategori aturan** (kronologi+judul) + opsional **NMF** pada kolom kronologi; TF-IDF **internal** (bukan daftar frasa ke chat) | **Live** — `src/rca_topic_trends.py` |
 
@@ -167,6 +167,8 @@ Kata pemicu (bersama kata prediktif §2): `root cause`, `akar penyebab`, `sub ca
 2. Top-**K** label (default **K=5**) menurut **total count** dalam scope; sisa → **Lainnya**.
 3. Deret mingguan/bulanan **jumlah** per label → `forecast_from_array` (baseline sama Phase A) → jumlah proyeksi per horizon → **normalisasi ke ~100%**.
 4. Minimum riwayat: ≥ **12 minggu** / ≥ **6 bulan** dalam scope (sama §6).
+
+**Format teks (`format_rca_share_forecast_text`):** per horizon, bullet `- {label}: {n} tiket ({pct}%)` (desimal % disesuaikan bila semua share kecil); baris `Total proyeksi: {sum} tiket` (= jumlah integer proyeksi per label pada horizon itu).
 
 ### 9.6 Disclaimer tambahan (wajib pilar 1)
 

@@ -47,8 +47,8 @@ Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
 | Perintah (salin ke chat) | Keluaran | Disclaimer |
 |--------------------------|----------|------------|
-| `Prediksi proporsi root cause minggu depan` | Teks: proyeksi **%** per label (top-5 + **Lainnya**) per minggu | Peringatan proyeksi (FR-P04) **plus** proporsi label historis — **bukan** klasifikasi otomatis penyebab bencana |
-| `Forecast share sub cause W51-W52 tahun 2026` | Teks: proporsi **Sub_Cause1** multi-minggu | Sama |
+| `Prediksi proporsi root cause minggu depan` | Teks: per label **`N tiket (X%)`** (top-5 + **Lainnya**) per minggu; baris **`Total proyeksi: N tiket`** per horizon | Peringatan proyeksi (FR-P04) **plus** proporsi label historis — **bukan** klasifikasi otomatis penyebab bencana |
+| `Forecast share sub cause W51-W52 tahun 2026` | Teks: **`N tiket (X%)`** per label **Sub_Cause1** multi-minggu + **Total proyeksi** per minggu | Sama |
 | `Klasifikasi root cause dari chronology audit sample` | Teks: holdout audit + contoh pred vs aktual | **Bukan** RCA resmi di tracker; butuh ≥30 baris berlabel + `scikit-learn` terpasang |
 | `Prediksi sub cause dari judul tiket kronologi` | Teks: saran label atau penolakan sopan jika data kurang | Sama |
 | `Tren frasa kronologi minggu W49` | Teks: **kategori RCA** dan **sub-kategori** (aturan kata kunci pada kronologi + judul); **tanpa** daftar frasa TF-IDF | Indikatif (aturan kata kunci); bukan RCA resmi; keputusan dari kolom Root/Sub Cause & lapangan; bila metrik numerik periode terakhir anomali → validasi manual — pola teks ≠ penyebab operasional |
@@ -421,8 +421,8 @@ Tulis vendor setelah kata **`untuk`** atau **`vendor`**, pisahkan dengan **dan**
 | `Grafik MTTR compliance Jul - Nov` | Garis kepatuhan per **bulan** + acuan 95% |
 | `Grafik trend link availability Jul - Nov Java` | Batang per **bulan** (Jul … Nov), label batang **%** (2 desimal); ringkasan bisa menyebut `data minggu W…` |
 | `Grafik MTTR SA & NSA Jul - Nov untuk vendor …` | Batang per **bulan**; judul `MTTR SA & NSA Jul - Nov`; [contoh lengkap](#6-grafik-mttr-sa--nsa-jul---nov-untuk-vendor-famika-mandau-dan-sentratel) |
-| `Grafik trend RCA Oct-Dec 2025 Jan-Feb 2026 untuk Famika dan Mandau` | Batang bertumpuk: **% komposisi Root Cause** per bulan (label `Oct '25` …), filter multi-vendor; bukan prediksi |
-| `Grafik trend root cause W36-W49` | Komposisi RCA per **minggu** (tahun berjalan kecuali Anda sebut `tahun 20xx`) |
+| `Grafik trend RCA Oct-Dec 2025 Jan-Feb 2026 untuk Famika dan Mandau` | Batang bertumpuk **jumlah tiket** per label Root Cause per bulan (label `Oct '25` …), angka per segmen + **total di atas batang**; filter multi-vendor; bukan prediksi |
+| `Grafik trend root cause W36-W49` | Komposisi RCA per **minggu** — stacked **count**, bukan % (tahun berjalan kecuali Anda sebut `tahun 20xx`) |
 
 **Rentang minggu:** `W36-W49`, `W36 sampai W49`, atau sebut dua minggu (mis. `w36 w49`).
 

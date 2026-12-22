@@ -34,7 +34,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 src/rca_share_forecast.py → RCA label share % forecast (Phase D pilar 1)
 src/rca_text_classify.py  → TF-IDF + logistic text classify (Phase D pilar 2; needs scikit-learn)
 src/rca_topic_trends.py   → Phrase/topic trends on chronology (Phase D pilar 3)
-src/rca_trend_chart.py    → Descriptive RCA composition trend charts (stacked %)
+src/rca_trend_chart.py    → Descriptive RCA composition trend charts (stacked ticket counts)
 src/scope_guard.py  → Out-of-scope / predictive misfire guard (FR-E33)
 ```
 
@@ -123,7 +123,7 @@ src/scope_guard.py  → Out-of-scope / predictive misfire guard (FR-E33)
 | FR-E30 | **Month scope (text):** parse single month or range (`Jul - Nov`, `Juli sampai November`, `bulan 7-11`, `Nov`) → filter `Month` eq or `in`; scope label `Bulan Jul - Nov` (not raw list). **Month range** aggregates the **full range** in one text answer (compliance %, counts, MTTR means)—not only the first month; acceptance: `Berapa MTTR compliance Jul - Nov` must not read as “Bulan Jul:” only. Same default year rules as week (FR-E15). | Implemented (`engine._filters`, `chart_period`) |
 | FR-E31 | **Month scope (charts):** charts accept month range when week range absent; **all** trend charts (ticket, compliance, MTTR duration, link availability) use **month axis** (one bucket per month, labels `Jul` … `Nov`). Summary/caption may include **`data minggu Wn - Wm`** from distinct weeks in scoped data. Explicit week range still wins (week axis). Chart path disables single-month NL filter duplication (`include_single_month=False`). | Implemented (`src/chart_period.py`, `charts.py`, `mttr_sa_nsa.py`, `link_avail.py`) |
 | FR-E32 | **Compliance trend chart summary (multi bucket):** line plot = % per Week or Month (FR-E10 per bucket). Footer shows **aggregate** compliance % = total Meet SLA ÷ total tickets in range **with those counts** (must match text C4 for same filters). If bucket count > 1, also state **arithmetic mean of per-bucket line values** separately—not paired with aggregate counts (mirror `mttr_sa_nsa._duration_summary_extra`). Single bucket: one % + counts aligned with text. | Implemented (`charts._compliance_summary_extra`) |
-| FR-E34 | **RCA composition trend chart:** `grafik` + `trend`/`tren`/`komposisi` + `rca` / root cause / akar penyebab — **not** predictive share forecast, **not** phrase-topic text (`rca_trend_chart.py`). Week range or month buckets; **cross-year months** when user names years per segment (`Oct Nov Dec 2025 Jan Feb 2026` via `parse_month_year_buckets`). Stacked bar **% share** per period: top-K `Root_Cause` + Lainnya (optional rule **kategori aturan** on chronology+title). Multi-vendor FR-E16. | Implemented (`tests/test_rca_trend_chart.py`) |
+| FR-E34 | **RCA composition trend chart:** `grafik` + `trend`/`tren`/`komposisi` + `rca` / root cause / akar penyebab — **not** predictive share forecast, **not** phrase-topic text (`rca_trend_chart.py`). Week range or month buckets; **cross-year months** when user names years per segment (`Oct Nov Dec 2025 Jan Feb 2026` via `parse_month_year_buckets`). **Stacked bar ticket counts** per period (y-axis **Jumlah tiket**): top-K `Root_Cause` or `Sub_Cause1` + **Lainnya** (optional rule **kategori aturan** on chronology+title). Segment labels show integer counts when large enough; **bold total** atop each bar; summary cites stacked counts + **Total tiket di rentang**. Multi-vendor FR-E16. | Implemented (`tests/test_rca_trend_chart.py`) |
 
 ### 3.5 Predictive analytics (forecast engine)
 
@@ -140,7 +140,7 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | FR-P06 | **No hallucination:** all forecast numbers, intervals, and scope labels MUST come from forecast module output only; LLM path (if any) may paraphrase but MUST NOT invent metrics (same rule as FR-E09 / FR-R04). | **Implemented** (`router` blocks LLM for unmatched predictive) |
 | FR-P08 | **Last-period anomaly flag:** on ticket, compliance %, or mean MTTR **text** forecasts (and optionally chart summary), if the **last historical** week/month actual lies outside the **one-step 95%** band, append a short Indonesian **Anomali terdeteksi** block naming the period; no external alerting. | **Implemented** |
 | FR-P09 | **RCA share forecast intent:** when predictive + (`root cause`, `akar penyebab`, `sub cause`, `rca`, `share`, `proporsi`, `komposisi`), route to `rca_share_forecast` **before** generic ticket forecast; column **Sub_Cause1** when sub-cause wording present, else **Root_Cause**. | **Implemented** (text path) |
-| FR-P10 | **Compositional share engine:** weekly/monthly series of label **counts** (top-K by total in scope, default K=5; remainder **Lainnya** including blanks); forecast counts via `forecast_from_array`; normalize projected counts per horizon to **~100%** proportions; same min history as FR-P03 (12 weeks / 6 months). | **Implemented** |
+| FR-P10 | **Compositional share engine:** weekly/monthly series of label **counts** (top-K by total in scope, default K=5; remainder **Lainnya** including blanks); forecast counts via `forecast_from_array`; normalize projected counts per horizon to **~100%** proportions; same min history as FR-P03 (12 weeks / 6 months). **Text per horizon:** bullet `- {label}: {n} tiket ({pct}%)` (1 or 2 decimal % when shares small); line `Total proyeksi: {sum} tiket`. | **Implemented** |
 | FR-P11 | **RCA disclaimer:** in addition to FR-P04, state that output is historical **label proportion projection**, **not** automatic disaster root-cause classification (`PREDICTIVE_ANALYTICS.md` §9.6). | **Implemented** |
 | FR-P12 | **RCA text classify intent:** `wants_rca_text_classify` — «klasifikasi», audit sample, atau prediksi label dari chronology/judul (**not** share forecast); in `engine.answer`, dispatch `try_rca_text_classify_answer` **before** `try_rca_share_forecast_answer` (disjoint intents). | **Implemented** |
 | FR-P13 | **RCA text classifier:** TF-IDF (uni+bi-gram) + multinomial logistic on concat `Chronology` + `CUST_TT_Title`; target `Root_Cause` or `Sub_Cause1` via `rca_label_column`; min **30** rows, **2** labels, **≥5** samples/class — polite refusal with counts; optional user snippet top-3; holdout audit when «audit»; disclaimer not official RCA. | **Implemented** |
@@ -230,6 +230,7 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | rca_share_forecast.py | FR-P09–P11 (RCA label share %); text via `try_rca_share_forecast_answer` |
 | rca_text_classify.py | FR-P12–P13 (RCA text classify); `try_rca_text_classify_answer` |
 | rca_topic_trends.py | FR-P14–P15 (phrase/topic trends); `try_rca_topic_trends_answer` |
+| rca_trend_chart.py | FR-E34 (descriptive RCA composition stacked-count chart) |
 | engine.py (forecast dispatch) | FR-P01, FR-P09, FR-P12, FR-P14 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
@@ -289,8 +290,8 @@ User docs: `docs/USER_GUIDE_NOC.md` (§ Contoh perintah resmi), `docs/QUICK_REFE
 | P5b | `Prediksi rata-rata durasi MTTR W51-W52` (label **MTTR NSA**) / `Prediksi MTTR SA …` / `Forecast mean MTTR minggu depan` | FR-P01, FR-P02, FR-P04, FR-P07 | **Implemented** — `smoke_mttr_duration_forecast.py` (units **jam**, CI 80%/95%, backtest, SA/NSA labels) |
 | P5c | `Grafik prediksi rata-rata durasi mttr w51 w52` | FR-P01, FR-P05, FR-P02 | **Implemented** — history tail ≤12 + dashed forecast + 90% band |
 | P7 | Any P1/P4/P5b text forecast when last historical period is an outlier | FR-P08 | Optional block **Anomali terdeteksi** (one-step 95% band); `tests/test_forecast_anomaly.py` |
-| P8 | `Prediksi proporsi root cause minggu depan` | FR-P09, FR-P10, FR-P03, FR-P04, FR-P11 | **Implemented** — top-K + Lainnya; `Tahun yyyy`; `tests/test_rca_share_forecast.py` |
-| P9 | `Forecast share sub cause W51-W52 tahun 2026` | FR-P09, FR-P10, FR-P03, FR-P11 | **Implemented** — `Sub_Cause1` column; multi-week horizon |
+| P8 | `Prediksi proporsi root cause minggu depan` | FR-P09, FR-P10, FR-P03, FR-P04, FR-P11 | **Implemented** — top-K + Lainnya; per label **N tiket (X%)** + **Total proyeksi**; `Tahun yyyy`; `tests/test_rca_share_forecast.py` |
+| P9 | `Forecast share sub cause W51-W52 tahun 2026` | FR-P09, FR-P10, FR-P03, FR-P11 | **Implemented** — `Sub_Cause1` column; multi-week horizon; ticket counts per label |
 | P10 | `Proyeksi komposisi akar penyebab 4 minggu ke depan untuk Famika Mandau` | FR-P09–P11, FR-E16 | **Implemented** — vendor filter parity |
 | P11 | `Prediksi share RCA` dengan riwayat &lt; 12 minggu dalam scope | FR-P03, FR-P10 | Pesan riwayat tidak cukup; **no** fabricated % |
 | P12 | `Klasifikasi root cause dari chronology audit sample` | FR-P12, FR-P13, FR-E15 | **Implemented** — TF-IDF + logistic; holdout audit; `tests/test_rca_text_classify.py` |
