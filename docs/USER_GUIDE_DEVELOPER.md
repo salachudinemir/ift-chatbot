@@ -14,7 +14,7 @@ Di bawah ini panduan **teknis** untuk menjalankan aplikasi, variabel lingkungan,
 
 - Python 3.11 or newer
 - Windows, macOS, or Linux
-- **`scikit-learn`** (via `requirements.txt`) for Phase D RCA text classify and topic trends (TF-IDF, `LogisticRegression`, NMF)
+- **`scikit-learn`** (via `requirements.txt`) for Phase D RCA text classify (TF-IDF + `LogisticRegression`) and topic trends (**NMF**; chronology TF-IDF via `make_tfidf_vectorizer_for_topic_chronology` is **internal** — `_corpus_top_terms` / matrix for NMF, not listed in chat output)
 
 ## Quick start (local)
 
@@ -110,7 +110,7 @@ Charts are drawn in the chat panel with **matplotlib** (`st.pyplot`). Ticket tre
 | **Mean MTTR duration forecast (Phase B)** | `Prediksi rata-rata durasi MTTR …` / `Grafik prediksi rata-rata durasi mttr …` | **Text/chart:** `src/mttr_duration_forecast.py`; labels **MTTR SA** / **MTTR NSA** via `mttr_sa_nsa.py`. SRS **FR-P01**–**P08**. |
 | **RCA share % forecast (Phase D)** | `Prediksi proporsi root cause …` / `Forecast share sub cause …` | **Text:** `src/rca_share_forecast.py` → `try_rca_share_forecast_answer` → `format_rca_share_forecast_text` (top-K + **Lainnya**; extra RCA disclaimer). SRS **FR-P09**–**P11**. Dispatched after scope guard, before ticket forecast. |
 | **RCA text classify (Phase D)** | `Klasifikasi root cause dari chronology …` / `Prediksi sub cause dari judul …` | **Text:** `src/rca_text_classify.py` → `try_rca_text_classify_answer` (TF-IDF + multinomial logistic; requires **scikit-learn**). Checked **before** share forecast in `engine.answer`. SRS **FR-P12**–**P13**. Shared helpers: `src/rca_text_common.py`, `src/rca_text_preprocess.py` (clean + stopwords + vectorizer), `rca_label_column` from `rca_share_forecast.py`. |
-| **RCA phrase/topic trends (Phase D)** | `Tren frasa kronologi …` / `Cluster chronology …` | **Text:** `src/rca_topic_trends.py` → `try_rca_topic_trends_answer` (TF-IDF + shared preprocess in `rca_text_preprocess.py`; optional NMF). Descriptive only. SRS **FR-P14**–**P15**. |
+| **RCA phrase/topic trends (Phase D)** | `Tren frasa kronologi …` / `Cluster chronology …` | **Text:** `src/rca_topic_trends.py` → `try_rca_topic_trends_answer` — **user-facing:** rule categories via `rca_rule_categories.map_detailed_rca` + optional NMF topic groups; **internal:** TF-IDF in `rca_text_preprocess.py` (`TALA_INDONESIAN_STOPWORDS`, `STOPWORDS_ALARM_VENDOR`) for NMF and `_corpus_top_terms` (see `tests/test_rca_topic_trends.py`; `format_topic_trends` does not render TF-IDF phrase rankings). Descriptive only. SRS **FR-P14**–**P15**. |
 
 **Week range syntax:** `W36-W49`, `w36-w49`, `W36 sampai W49`, `w36 s/d w49`, or two week tokens (e.g. `compliance trend w36 w49`). Weeks are sorted numerically.
 

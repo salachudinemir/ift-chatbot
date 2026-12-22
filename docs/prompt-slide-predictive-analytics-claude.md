@@ -22,7 +22,7 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 1. **Phase A — Prediksi jumlah tiket** per minggu dan per bulan (filter vendor, tahun, geo sama seperti chat deskriptif).
 2. **Phase B — Prediksi % kepatuhan MTTR** (Meet SLA ÷ total tiket dalam scope, definisi sama v1) **dan rata-rata durasi MTTR (jam)** pada tiket yang sudah punya durasi tercatat.
 3. **Phase C — Flag anomali (live):** jika **periode riwayat terakhir** jatuh **di luar rentang prediksi one-step 95%**, jawaban teks menambahkan blok **Anomali terdeteksi** (tiket, compliance %, dan durasi MTTR); ringkasan grafik bisa menyebut flag yang sama — **bukan** alarm eksternal atau klasifikasi penyebab.
-4. **Phase D — RCA / NLP (live):** proyeksi **proporsi %** label Root Cause / Sub Cause; **klasifikasi teks** TF-IDF + logistik pada kronologi/judul (indikatif, butuh `scikit-learn`); **tren frasa / topik** deskriptif — semua dengan disclaimer (bukan RCA resmi / bukan klasifikasi bencana).
+4. **Phase D — RCA / NLP (live):** proyeksi **proporsi %** label Root Cause / Sub Cause; **klasifikasi teks** TF-IDF + logistik pada kronologi/judul (indikatif, butuh `scikit-learn`); **topik / tren frasa** di chat = ringkasan **kategori aturan** (+ kelompok **NMF** bila user minta cluster/topik) — **bukan** daftar frasa TF-IDF ke audiens NOC; semua dengan disclaimer (bukan RCA resmi / bukan klasifikasi bencana).
 
 **Perbedaan deskriptif vs prediktif:**
 
@@ -73,7 +73,7 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 - ✅ Phase A: forecast tiket  
 - ✅ Phase B: forecast compliance % + mean durasi MTTR (jam)  
 - ✅ Phase C: flag anomali statistik (rentang prediksi 95% one-step)  
-- ✅ Phase D: RCA share % + klasifikasi teks + tren frasa/topik (TF-IDF/NMF; embedding dense ditunda)
+- ✅ Phase D: RCA share % + klasifikasi teks (TF-IDF) + ringkasan kategori/topik (aturan + NMF; TF-IDF frasa korpus hanya internal/uji; embedding dense ditunda)
 
 **Risiko / batasan (slide «PERSYARATAN & BATASAN» — jujur untuk ops):**
 

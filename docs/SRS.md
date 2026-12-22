@@ -142,8 +142,8 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | FR-P11 | **RCA disclaimer:** in addition to FR-P04, state that output is historical **label proportion projection**, **not** automatic disaster root-cause classification (`PREDICTIVE_ANALYTICS.md` §9.6). | **Implemented** |
 | FR-P12 | **RCA text classify intent:** `wants_rca_text_classify` — «klasifikasi», audit sample, atau prediksi label dari chronology/judul (**not** share forecast); in `engine.answer`, dispatch `try_rca_text_classify_answer` **before** `try_rca_share_forecast_answer` (disjoint intents). | **Implemented** |
 | FR-P13 | **RCA text classifier:** TF-IDF (uni+bi-gram) + multinomial logistic on concat `Chronology` + `CUST_TT_Title`; target `Root_Cause` or `Sub_Cause1` via `rca_label_column`; min **30** rows, **2** labels, **≥5** samples/class — polite refusal with counts; optional user snippet top-3; holdout audit when «audit»; disclaimer not official RCA. | **Implemented** |
-| FR-P14 | **RCA topic trends intent:** `wants_rca_topic_trends` — tren frasa / cluster / topik kronologi within scoped week/month; descriptive only. | **Implemented** |
-| FR-P15 | **RCA topic engine:** corpus TF-IDF top terms; optional NMF topics when cluster/topik asked; min **8** narratives; Indonesian disclaimer (indicative, not exact counts); dense embeddings deferred per PREDICTIVE_ANALYTICS.md §9.8. | **Implemented** |
+| FR-P14 | **RCA topic trends intent:** `wants_rca_topic_trends` — tren frasa / cluster / topik / kategori RCA kronologi within scoped week/month; descriptive only (**not** label share forecast). | **Implemented** |
+| FR-P15 | **RCA topic engine:** rule-based **Kategori Utama / Sub-Kategori** via `map_detailed_rca` on chronology+title (`rca_rule_categories.py`); chat bullets for category + sub-category counts; optional **NMF** topic groups when cluster/topik asked; min **8** narratives ≥12 chars; **no** ranked TF-IDF phrase list in user-facing text (TF-IDF internal for NMF / `_corpus_top_terms` in tests); `CATEGORY_DISCLAIMER` + `TOPIC_DISCLAIMER` (indicative; not official RCA; numeric-anomaly note without product phase labels); dense embeddings deferred per PREDICTIVE_ANALYTICS.md §9.8. | **Implemented** |
 
 ### 3.6 Router (`router.py`)
 
@@ -293,8 +293,8 @@ User docs: `docs/USER_GUIDE_NOC.md` (§ Contoh perintah resmi), `docs/QUICK_REFE
 | P11 | `Prediksi share RCA` dengan riwayat &lt; 12 minggu dalam scope | FR-P03, FR-P10 | Pesan riwayat tidak cukup; **no** fabricated % |
 | P12 | `Klasifikasi root cause dari chronology audit sample` | FR-P12, FR-P13, FR-E15 | **Implemented** — TF-IDF + logistic; holdout audit; `tests/test_rca_text_classify.py` |
 | P13 | `Prediksi sub cause dari judul tiket kronologi` (data &lt; ambang) | FR-P13 | Tolak sopan + hitungan per label |
-| P14 | `Tren frasa kronologi minggu W49` | FR-P14, FR-P15, FR-E15 | **Implemented** — top TF-IDF terms; disclaimer indikatif |
-| P15 | `Cluster chronology minggu W49 tahun 2026` | FR-P14–P15 | **Implemented** — NMF topik + frasa dominan |
+| P14 | `Tren frasa kronologi minggu W49` | FR-P14, FR-P15, FR-E15 | **Implemented** — ringkasan kategori + sub-kategori (aturan); tanpa daftar frasa TF-IDF di chat; `tests/test_rca_topic_trends.py` |
+| P15 | `Cluster chronology minggu W49 tahun 2026` | FR-P14–P15 | **Implemented** — kategori aturan + kelompok topik NMF (indikatif); disclaimer `TOPIC_DISCLAIMER` |
 
 **Notes:**
 

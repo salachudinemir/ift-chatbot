@@ -139,7 +139,7 @@ Memberi gambaran **komposisi penyebab** (bukan prediksi titik tunggal per inside
 |-------|-----------------|--------|
 | **1 — Share forecast** | Proyeksi **proporsi %** label **Root_Cause** atau **Sub_Cause1** (top-K + **Lainnya**) per minggu/bulan | **Live** — `src/rca_share_forecast.py` |
 | **2 — Text classify** | TF-IDF + regresi logistik multinomial pada gabungan **Chronology** + **CUST_TT_Title** → saran **Root_Cause** atau **Sub_Cause1** | **Live** — `src/rca_text_classify.py` |
-| **3 — Topic / cluster** | TF-IDF deskriptif + opsional **NMF** topik pada naratif kronologi dalam scope minggu/bulan | **Live** — `src/rca_topic_trends.py` |
+| **3 — Topic / cluster** | Ringkasan **kategori aturan** (kronologi+judul) + opsional **NMF** pada kolom kronologi; TF-IDF **internal** (bukan daftar frasa ke chat) | **Live** — `src/rca_topic_trends.py` |
 
 ### 9.3 Kolom data
 
@@ -202,11 +202,13 @@ Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
 
 **Intent:** «Tren frasa sub cause», «Cluster chronology minggu W49», «Topik RCA minggu ini» — deskriptif; **tanpa** angka forecast keras.
 
-**Metode:** Setelah filter scope, pemetaan aturan via `map_detailed_rca` pada **kronologi+judul** (`DETAILED_RCA_RULES` — pasangan **Kategori Utama / Sub-Kategori**, urutan pertama menang; galian/third-party sebelum pola joint/splice). Output chat: ringkasan kategori/sub (bullet, bukan tabel pipe agar aman di Streamlit), disclaimer, lalu **TF-IDF bigram/trigram hanya kolom Chronology** (`make_tfidf_vectorizer_for_topic_chronology`). Bila sub-kategori teratas ≥5 tiket, subset TF-IDF 3–5 frasa pada kronologi anggota sub itu saja. Bila niat *cluster* / *topik*, tambah **NMF** (≤4 topik) pada kronologi yang sama.
+**Metode:** Setelah filter scope, pemetaan aturan via `map_detailed_rca` pada **kronologi+judul** (`DETAILED_RCA_RULES` — pasangan **Kategori Utama / Sub-Kategori**, urutan pertama menang; galian/third-party sebelum pola joint/splice). **Output chat:** ringkasan kategori dan sub-kategori (bullet `•`, bukan tabel pipe agar aman di Streamlit), `CATEGORY_DISCLAIMER`, lalu `TOPIC_DISCLAIMER`. **Tidak** menampilkan peringkat frasa TF-IDF ke pengguna (mode default `kategori aturan saja`). Bila niat *cluster* / *topik*, tambah **NMF** (≤4 topik) pada kronologi — frasa per topik dari model NMF (indikatif), bukan blok «frasa paling menonjol» TF-IDF korpus.
+
+**Internal / uji:** `make_tfidf_vectorizer_for_topic_chronology` (bigram/trigram, hanya **Chronology**, stopword `STOPWORDS_ALARM_VENDOR` + **`TALA_INDONESIAN_STOPWORDS`**) membangun matriks untuk NMF dan helper `_corpus_top_terms` — dipakai di `tests/test_rca_topic_trends.py`, tidak di-render di `format_topic_trends`.
 
 **Minimum:** ≥ **8** naratif ≥ 12 karakter dalam scope.
 
-**Disclaimer wajib:** indikatif, bukan angka pasti; bukan RCA resmi; boleh menyebut Phase C hanya sebagai catatan narasi (anomali numerik ≠ penyebab teks).
+**Disclaimer wajib (chat):** indikatif; bukan angka pasti; bukan RCA resmi; jika metrik numerik (tiket/MTTR/compliance) periode terakhir juga anomali, validasi manual tetap diperlukan — **pola teks tidak menyatakan penyebab operasional** (tanpa istilah fase produk di copy pengguna).
 
 **Embedding / model dense:** **ditunda** hingga korpus besar — kandidat ambang dokumentasi: ≥ **500** baris berlabel dan ≥ **20** contoh per kelas (lihat §9.7).
 
@@ -269,7 +271,7 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **RCA text classify routing:** `wants_rca_text_classify` — before share forecast in `engine.answer`; **bukan** prediktif proporsi; ambang §9.7.
 
-**RCA topic routing:** `wants_rca_topic_trends` — deskriptif; TF-IDF / NMF §9.8.
+**RCA topic routing:** `wants_rca_topic_trends` — deskriptif; kategori aturan + opsional NMF §9.8 (TF-IDF internal).
 
 **SRS:** [FR-P01–FR-P15](SRS.md#35-predictive-analytics-forecast-engine) — Phase A–D implemented. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance).
 
