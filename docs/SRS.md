@@ -121,7 +121,7 @@ src/router.py       → Local first; optional OpenAI tool-calling fallback
 
 ### 3.5 Predictive analytics (forecast engine)
 
-Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A–C** implemented (ticket count, compliance %, mean MTTR hours, last-period anomaly flag). Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
+Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py` + hooks in `engine.py` / `charts.py`. **Phase A–C** implemented (ticket count, compliance %, mean MTTR hours, last-period anomaly flag); **Phase D pillar 1** (RCA share forecast) live. Product detail: [PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md).
 
 | ID | Requirement | Status |
 |----|-------------|--------|
@@ -133,6 +133,10 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | FR-P05 | **Chart overlay forecast:** when user requests predictive chart, render **historical** period solid (existing styles) and **forecast** period dashed line; shaded **90%** prediction band with **readable numeric labels** on lower/upper band bounds at each forecast period (so users need not read the y-axis); summary cites `Tahun yyyy` and vendors like FR-E20. Text replies keep **80% / 95%** intervals per FR-P02. **Chart UX (history tail):** plot at most the **last 12** weeks or months of history (`FORECAST_CHART_DISPLAY_WINDOW_N_WEEK` / `FORECAST_CHART_DISPLAY_WINDOW_N_MONTH` in `forecast.py`, default 12) via `_trim_chart_display_history` before `plot_ticket_forecast` / compliance chart path—**does not** change FR-P02 training `window_n` (default **8**). Forecast math, text answers, and backtest use full scoped series. | **Implemented** (ticket + compliance % + **mean MTTR** `plot_mttr_duration_forecast`) |
 | FR-P06 | **No hallucination:** all forecast numbers, intervals, and scope labels MUST come from forecast module output only; LLM path (if any) may paraphrase but MUST NOT invent metrics (same rule as FR-E09 / FR-R04). | **Implemented** (`router` blocks LLM for unmatched predictive) |
 | FR-P08 | **Last-period anomaly flag:** on ticket, compliance %, or mean MTTR **text** forecasts (and optionally chart summary), if the **last historical** week/month actual lies outside the **one-step 95%** band, append a short Indonesian **Anomali terdeteksi** block naming the period; no external alerting. | **Implemented** |
+| FR-P09 | **RCA share forecast intent:** when predictive + (`root cause`, `akar penyebab`, `sub cause`, `rca`, `share`, `proporsi`, `komposisi`), route to `rca_share_forecast` **before** generic ticket forecast; column **Sub_Cause1** when sub-cause wording present, else **Root_Cause**. | **Implemented** (text path) |
+| FR-P10 | **Compositional share engine:** weekly/monthly series of label **counts** (top-K by total in scope, default K=5; remainder **Lainnya** including blanks); forecast counts via `forecast_from_array`; normalize projected counts per horizon to **~100%** proportions; same min history as FR-P03 (12 weeks / 6 months). | **Implemented** |
+| FR-P11 | **RCA disclaimer:** in addition to FR-P04, state that output is historical **label proportion projection**, **not** automatic disaster root-cause classification (`PREDICTIVE_ANALYTICS.md` §9.6). | **Implemented** |
+| FR-P12 | **Phase D deferred (spec only):** TF-IDF + logistic classifier on `Chronology` / `CUST_TT_Title`; topic/cluster on text — documented in PREDICTIVE_ANALYTICS.md §9.7; **no** product route named «Pita». | **Deferred** |
 
 ### 3.6 Router (`router.py`)
 
@@ -184,7 +188,7 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | `docs/QUICK_REFERENCE.md` | All users | One-page cheat sheet incl. **Contoh perintah resmi** |
 | `docs/USER_GUIDE_DEVELOPER.md` | Admins / developers | Install, env, engine modules (`mttr_sa_nsa.py`, `chart_period.py`), smoke test—points to USER_GUIDE_NOC for commands |
 | SRS Appendix A | QA / product | Acceptance example commands mapped to FR IDs |
-| SRS Appendix B | QA / product | Predictive acceptance commands mapped to FR-P01–P08 |
+| SRS Appendix B | QA / product | Predictive acceptance commands mapped to FR-P01–P12 |
 | `docs/PREDICTIVE_ANALYTICS.md` | Product + engineering | Predictive v2 scope, method, disclaimer, phases |
 | PRD §4.3.1 / USER_GUIDE_DEVELOPER | Product + engineering | Default calendar year and chart capabilities (source of truth) |
 
@@ -214,7 +218,8 @@ Modules `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_fore
 | forecast.py | FR-P02–P04, FR-P06–P08 (ticket engine + text + anomaly helpers); `forecast_from_array` shared core |
 | compliance_forecast.py | FR-P02, FR-P04, FR-P06–P08 (compliance %); charts via `try_compliance_forecast_chart` + FR-P05 |
 | mttr_duration_forecast.py | FR-P01–P02, FR-P04–P08 (mean MTTR hours); charts via `try_mttr_duration_forecast_chart` + FR-P05 |
-| engine.py (forecast dispatch) | FR-P01 |
+| rca_share_forecast.py | FR-P09–P11 (RCA label share %); text via `try_rca_share_forecast_answer` |
+| engine.py (forecast dispatch) | FR-P01, FR-P09 |
 | router.py | FR-R01–R07 |
 | app.py | FR-A01–A06 |
 
@@ -273,6 +278,10 @@ User docs: `docs/USER_GUIDE_NOC.md` (§ Contoh perintah resmi), `docs/QUICK_REFE
 | P5b | `Prediksi rata-rata durasi MTTR W51-W52` (label **MTTR NSA**) / `Prediksi MTTR SA …` / `Forecast mean MTTR minggu depan` | FR-P01, FR-P02, FR-P04, FR-P07 | **Implemented** — `smoke_mttr_duration_forecast.py` (units **jam**, CI 80%/95%, backtest, SA/NSA labels) |
 | P5c | `Grafik prediksi rata-rata durasi mttr w51 w52` | FR-P01, FR-P05, FR-P02 | **Implemented** — history tail ≤12 + dashed forecast + 90% band |
 | P7 | Any P1/P4/P5b text forecast when last historical period is an outlier | FR-P08 | Optional block **Anomali terdeteksi** (one-step 95% band); `tests/test_forecast_anomaly.py` |
+| P8 | `Prediksi proporsi root cause minggu depan` | FR-P09, FR-P10, FR-P03, FR-P04, FR-P11 | **Implemented** — top-K + Lainnya; `Tahun yyyy`; `tests/test_rca_share_forecast.py` |
+| P9 | `Forecast share sub cause W51-W52 tahun 2026` | FR-P09, FR-P10, FR-P03, FR-P11 | **Implemented** — `Sub_Cause1` column; multi-week horizon |
+| P10 | `Proyeksi komposisi akar penyebab 4 minggu ke depan untuk Famika Mandau` | FR-P09–P11, FR-E16 | **Implemented** — vendor filter parity |
+| P11 | `Prediksi share RCA` dengan riwayat &lt; 12 minggu dalam scope | FR-P03, FR-P10 | Pesan riwayat tidak cukup; **no** fabricated % |
 
 **Notes:**
 

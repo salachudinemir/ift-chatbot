@@ -1,0 +1,85 @@
+"""RCA label share forecast (Phase D pillar 1)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pandas as pd
+from src.engine import answer as local_answer
+from src.forecast import wants_ticket_forecast
+from src.rca_share_forecast import (
+    LAINNYA_LABEL,
+    forecast_rca_shares,
+    rca_label_column,
+    top_k_labels_in_scope,
+    wants_rca_share_forecast,
+)
+
+
+def _synth_rca_frame(*, year: int | None = None) -> pd.DataFrame:
+    year = year or date.today().year
+    causes = ("Cut Fiber", "Power", "Equipment", "Human Error", "Weather", "Other-X")
+    rows: list[dict] = []
+    for w in range(36, 50):
+        for i, cause in enumerate(causes):
+            n = 3 if cause == "Cut Fiber" else 1
+            for _ in range(n):
+                rows.append(
+                    {
+                        "Week": f"W{w:02d}",
+                        "Year": year,
+                        "Month": "Oct",
+                        "Root_Cause": cause,
+                        "Sub_Cause1": f"Sub-{cause}",
+                        "Vendor": "Famika Mandau",
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def test_wants_rca_share_routing() -> None:
+    assert wants_rca_share_forecast("Prediksi proporsi root cause minggu depan")
+    assert wants_rca_share_forecast("Forecast share sub cause W51")
+    assert not wants_ticket_forecast("Prediksi proporsi root cause minggu depan")
+    assert wants_ticket_forecast("Prediksi jumlah tiket minggu depan")
+    assert rca_label_column("prediksi sub cause share w51") == "Sub_Cause1"
+    assert rca_label_column("prediksi root cause w51") == "Root_Cause"
+
+
+def test_top_k_and_shares_sum() -> None:
+    frame = _synth_rca_frame()
+    filters = [{"column": "Year", "op": "eq", "value": frame["Year"].iloc[0]}]
+    top = top_k_labels_in_scope(frame, filters, "Root_Cause", k=3)
+    assert len(top) == 3
+    assert "Cut Fiber" in top
+
+    weeks = [f"W{w:02d}" for w in range(36, 50)]
+    from src.rca_share_forecast import _period_totals_by_label
+
+    counts = _period_totals_by_label(
+        frame, filters, "Root_Cause", "Week", weeks, top
+    )
+    assert LAINNYA_LABEL in counts
+    raw = forecast_rca_shares(weeks, counts, ["W51"], label_column="Root_Cause")
+    assert raw.sufficient_history
+    shares = raw.horizons[0].shares_pct
+    total = sum(p for _, p in shares)
+    assert 99.0 <= total <= 101.0
+
+
+def test_engine_text_includes_disclaimers() -> None:
+    frame = _synth_rca_frame()
+    text = local_answer(frame, "Prediksi proporsi root cause minggu depan")
+    assert isinstance(text, str)
+    assert "Peringatan proyeksi" in text
+    assert "bukan klasifikasi otomatis penyebab bencana" in text
+    assert "Tahun" in text
+    assert "W" in text
+
+
+def test_insufficient_history_message() -> None:
+    frame = _synth_rca_frame()
+    short_weeks = [f"W{w:02d}" for w in range(48, 50)]
+    counts = {lbl: [1, 1] for lbl in ("A", "B", LAINNYA_LABEL)}
+    raw = forecast_rca_shares(short_weeks, counts, ["W51"])
+    assert not raw.sufficient_history

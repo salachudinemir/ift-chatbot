@@ -1,0 +1,448 @@
+"""Root / sub-cause label share forecasts (Phase D pillar 1 — compositional proportions)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Literal
+
+import pandas as pd
+
+from src.engine import _filters, _normalize, _scope_label
+from src.forecast import (
+    DISCLAIMER_ID,
+    INSUFFICIENT_HISTORY_MSG,
+    _DEFAULT_MONTH_MIN_HISTORY,
+    _DEFAULT_MONTH_WINDOW,
+    _DEFAULT_WEEK_MIN_HISTORY,
+    _MONTH_SEASONAL_LAG,
+    _WEEK_SEASONAL_LAG,
+    build_monthly_count_series,
+    build_weekly_count_series,
+    forecast_from_array,
+    forecast_grain,
+    is_predictive_question,
+    parse_forecast_horizon,
+    parse_forecast_horizon_monthly,
+)
+from src.query import QueryError, run_query
+from src.year_scope import apply_default_year_filters
+
+RCA_SHARE_MARKERS = (
+    "root cause",
+    "root_cause",
+    "akar penyebab",
+    "sub cause",
+    "sub_cause",
+    "rca",
+    "share",
+    "proporsi",
+    "komposisi",
+)
+
+RCA_NOT_CLASSIFIER_NOTE = (
+    "Catatan: proyeksi ini memperkirakan **proporsi label** dari kolom **Root Cause** / "
+    "**Sub Cause** yang sudah diisi di data historis — "
+    "**bukan klasifikasi otomatis penyebab bencana**."
+)
+
+DEFAULT_TOP_K = 5
+LAINNYA_LABEL = "Lainnya"
+
+LabelColumn = Literal["Root_Cause", "Sub_Cause1"]
+
+
+@dataclass(frozen=True)
+class RcaShareForecastHorizon:
+    period_label: str
+    shares_pct: tuple[tuple[str, float], ...]
+
+
+@dataclass(frozen=True)
+class RcaShareForecastResult:
+    label_column: LabelColumn
+    top_k: int
+    top_labels: tuple[str, ...]
+    horizons: tuple[RcaShareForecastHorizon, ...]
+    scope_label: str
+    grain: str
+    min_history_periods: int
+    sufficient_history: bool
+    method_used: str
+
+
+def rca_label_column(question: str) -> LabelColumn:
+    q = _normalize(question)
+    if any(
+        m in q
+        for m in (
+            "sub cause",
+            "sub_cause",
+            "sub penyebab",
+            "subcause",
+            "sub-cause",
+        )
+    ):
+        return "Sub_Cause1"
+    return "Root_Cause"
+
+
+def wants_rca_share_forecast(question: str) -> bool:
+    q = _normalize(question)
+    if not is_predictive_question(question):
+        return False
+    from src.compliance_forecast import wants_compliance_forecast
+    from src.mttr_duration_forecast import wants_mttr_duration_forecast
+
+    if wants_compliance_forecast(question):
+        return False
+    if wants_mttr_duration_forecast(question):
+        return False
+    if any(m in q for m in RCA_SHARE_MARKERS):
+        return True
+    return False
+
+
+def _blank_label(value: object) -> bool:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return True
+    return not str(value).strip()
+
+
+def _display_label(value: object) -> str:
+    if _blank_label(value):
+        return LAINNYA_LABEL
+    return str(value).strip()
+
+
+def top_k_labels_in_scope(
+    frame: pd.DataFrame,
+    filters: list[dict],
+    column: LabelColumn,
+    *,
+    k: int = DEFAULT_TOP_K,
+) -> list[str]:
+    if column not in frame.columns:
+        raise QueryError(f"Kolom {column} tidak ada di file yang dimuat.")
+    scoped = [
+        f
+        for f in filters
+        if f.get("column") not in (column, "Week", "Month")
+    ]
+    result = run_query(
+        frame,
+        {
+            "filters": scoped,
+            "agg": {"fn": "count"},
+            "group_by": [column],
+            "sort": "desc",
+            "limit": 500,
+        },
+    )
+    totals: list[tuple[str, int]] = []
+    for row in result.get("records") or []:
+        raw = row.get(column)
+        label = _display_label(raw)
+        if label == LAINNYA_LABEL:
+            continue
+        totals.append((label, int(row["Ticket_Count"])))
+    totals.sort(key=lambda x: x[1], reverse=True)
+    return [name for name, _ in totals[:k]]
+
+
+def _period_totals_by_label(
+    frame: pd.DataFrame,
+    filters: list[dict],
+    column: LabelColumn,
+    period_col: str,
+    periods: list[str],
+    top_labels: list[str],
+) -> dict[str, list[int]]:
+    if column not in frame.columns:
+        raise QueryError(f"Kolom {column} tidak ada di file yang dimuat.")
+    scoped = [f for f in filters if f.get("column") not in (period_col, column)]
+    result = run_query(
+        frame,
+        {
+            "filters": scoped,
+            "agg": {"fn": "count"},
+            "group_by": [period_col, column],
+            "sort": "asc",
+            "limit": 10_000,
+        },
+    )
+    top_set = set(top_labels)
+    counts: dict[str, dict[str, int]] = {
+        p: {lbl: 0 for lbl in top_labels + [LAINNYA_LABEL]} for p in periods
+    }
+    def _norm_period(value: object) -> str | None:
+        if value is None:
+            return None
+        s = str(value).strip()
+        if period_col == "Week":
+            su = s.upper()
+            if su.startswith("W"):
+                return f"W{int(su[1:]):02d}"
+            return f"W{int(su):02d}"
+        return s
+
+    period_set = set(periods)
+    for row in result.get("records") or []:
+        period_s = _norm_period(row.get(period_col))
+        if period_s is None or period_s not in period_set:
+            continue
+        disp = _display_label(row.get(column))
+        n = int(row["Ticket_Count"])
+        if disp in top_set:
+            counts[period_s][disp] = counts[period_s].get(disp, 0) + n
+        else:
+            counts[period_s][LAINNYA_LABEL] = counts[period_s].get(LAINNYA_LABEL, 0) + n
+    out: dict[str, list[int]] = {}
+    for lbl in top_labels + [LAINNYA_LABEL]:
+        out[lbl] = [counts[p].get(lbl, 0) for p in periods]
+    return out
+
+
+def _shares_from_counts(counts_by_label: dict[str, list[int]], periods: list[str]) -> dict[str, list[float]]:
+    shares: dict[str, list[float]] = {lbl: [] for lbl in counts_by_label}
+    for i, _p in enumerate(periods):
+        total = sum(counts_by_label[lbl][i] for lbl in counts_by_label)
+        if total <= 0:
+            for lbl in counts_by_label:
+                shares[lbl].append(0.0)
+        else:
+            for lbl in counts_by_label:
+                shares[lbl].append(round(counts_by_label[lbl][i] / total * 100.0, 2))
+    return shares
+
+
+def forecast_rca_shares(
+    periods: list[str],
+    counts_by_label: dict[str, list[int]],
+    horizon_labels: list[str],
+    *,
+    label_column: LabelColumn = "Root_Cause",
+    window_n: int = 8,
+    min_history_periods: int = _DEFAULT_WEEK_MIN_HISTORY,
+    seasonal_lag: int = _WEEK_SEASONAL_LAG,
+    grain: str = "week",
+) -> RcaShareForecastResult:
+    label_names = list(counts_by_label.keys())
+    if len(periods) < min_history_periods:
+        return RcaShareForecastResult(
+            label_column=label_column,
+            top_k=DEFAULT_TOP_K,
+            top_labels=tuple(l for l in label_names if l != LAINNYA_LABEL),
+            horizons=(),
+            scope_label="",
+            grain=grain,
+            min_history_periods=min_history_periods,
+            sufficient_history=False,
+            method_used="trend",
+        )
+
+    method_used = "trend"
+    horizon_forecasts: list[list[float]] = []
+    for lbl in label_names:
+        raw = forecast_from_array(
+            periods,
+            [float(c) for c in counts_by_label[lbl]],
+            horizon_labels,
+            window_n=window_n,
+            min_history_weeks=min_history_periods,
+            seasonal_lag=seasonal_lag,
+            grain=grain,  # type: ignore[arg-type]
+            value_floor=0.0,
+            value_ceiling=None,
+        )
+        if not raw.sufficient_history:
+            return RcaShareForecastResult(
+                label_column=label_column,
+                top_k=DEFAULT_TOP_K,
+                top_labels=tuple(l for l in label_names if l != LAINNYA_LABEL),
+                horizons=(),
+                scope_label="",
+                grain=grain,
+                min_history_periods=min_history_periods,
+                sufficient_history=False,
+                method_used=raw.method_used,
+            )
+        if raw.method_used != "trend":
+            method_used = raw.method_used
+        horizon_forecasts.append([float(p) for p in raw.points])
+
+    horizons: list[RcaShareForecastHorizon] = []
+    for h_idx, h_label in enumerate(horizon_labels):
+        parts: list[tuple[str, float]] = []
+        raw_counts = [horizon_forecasts[i][h_idx] for i in range(len(label_names))]
+        total = sum(raw_counts)
+        if total <= 0:
+            uniform = 100.0 / len(label_names) if label_names else 0.0
+            for lbl in label_names:
+                parts.append((lbl, round(uniform, 1)))
+        else:
+            running = 0.0
+            for i, lbl in enumerate(label_names):
+                if i == len(label_names) - 1:
+                    pct = round(100.0 - running, 1)
+                else:
+                    pct = round(raw_counts[i] / total * 100.0, 1)
+                    running += pct
+                parts.append((lbl, pct))
+        horizons.append(RcaShareForecastHorizon(period_label=h_label, shares_pct=tuple(parts)))
+
+    top_only = tuple(l for l in label_names if l != LAINNYA_LABEL)
+    return RcaShareForecastResult(
+        label_column=label_column,
+        top_k=len(top_only),
+        top_labels=top_only,
+        horizons=tuple(horizons),
+        scope_label="",
+        grain=grain,
+        min_history_periods=min_history_periods,
+        sufficient_history=True,
+        method_used=method_used,
+    )
+
+
+def format_rca_share_forecast_text(result: RcaShareForecastResult) -> str:
+    lines = [DISCLAIMER_ID, "", RCA_NOT_CLASSIFIER_NOTE, ""]
+    scope = f" {result.scope_label}" if result.scope_label else ""
+    unit = "bulan" if result.grain == "month" else "minggu"
+    col_human = (
+        "Sub Cause"
+        if result.label_column == "Sub_Cause1"
+        else "Root Cause"
+    )
+    if not result.sufficient_history:
+        lines.append(
+            INSUFFICIENT_HISTORY_MSG.format(
+                min_periods=result.min_history_periods, unit=unit
+            )
+            + scope
+            + "."
+        )
+        return "\n".join(lines)
+
+    if result.method_used == "trend":
+        method_label = "trend pada jumlah per label, lalu normalisasi ke %"
+    elif result.grain == "month":
+        method_label = "seasonal naive (bulan) pada jumlah per label, lalu normalisasi ke %"
+    else:
+        method_label = "seasonal naive (minggu) pada jumlah per label, lalu normalisasi ke %"
+
+    k_note = f"top {result.top_k}"
+    if any(h.shares_pct for h in result.horizons):
+        has_lainnya = any(
+            lbl == LAINNYA_LABEL for h in result.horizons for lbl, _ in h.shares_pct
+        )
+        if has_lainnya:
+            k_note += f" + {LAINNYA_LABEL}"
+
+    lines.append(
+        f"Proyeksi **proporsi {col_human}** ({k_note}) per {unit}{scope} — metode: {method_label}."
+    )
+    for horizon in result.horizons:
+        lines.append(f"**{horizon.period_label}:**")
+        for lbl, pct in horizon.shares_pct:
+            lines.append(f"- {lbl}: {pct:.1f}%")
+        lines.append("")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return "\n".join(lines)
+
+
+def _base_filters(frame: pd.DataFrame, question: str) -> tuple[list[dict], str | None]:
+    return apply_default_year_filters(
+        frame,
+        question,
+        _filters(
+            frame,
+            question,
+            include_single_week=False,
+            include_single_month=False,
+        ),
+    )
+
+
+def try_rca_share_forecast_answer(frame: pd.DataFrame, text: str) -> str | None:
+    question = _normalize(text)
+    if not wants_rca_share_forecast(question):
+        return None
+
+    column = rca_label_column(question)
+    if column not in frame.columns:
+        return f"Kolom {column} tidak ada di file yang dimuat — forecast proporsi penyebab tidak bisa dihitung."
+
+    base_filters, year_notice = _base_filters(frame, question)
+    if year_notice:
+        return year_notice
+
+    scope = _scope_label(base_filters)
+    grain = forecast_grain(question)
+    unit = "bulan" if grain == "month" else "minggu"
+
+    try:
+        top_labels = top_k_labels_in_scope(frame, base_filters, column)
+    except QueryError as exc:
+        return str(exc)
+
+    if not top_labels:
+        return (
+            "Tidak ada label penyebab yang cukup untuk forecast proporsi dalam scope ini."
+            + (f" {scope}" if scope else "")
+        )
+
+    if grain == "month":
+        try:
+            months, _c = build_monthly_count_series(frame, base_filters)
+        except QueryError as exc:
+            return str(exc)
+        if not months:
+            return "Tidak ada data bulanan untuk scope ini, jadi forecast proporsi penyebab tidak bisa dihitung."
+        counts_by_label = _period_totals_by_label(
+            frame, base_filters, column, "Month", months, top_labels
+        )
+        last_hist = months[-1]
+        horizon = parse_forecast_horizon_monthly(question, last_hist_month=last_hist)
+        if isinstance(horizon, str):
+            return horizon
+        if not horizon:
+            return "Tidak bisa menentukan bulan tujuan forecast proporsi penyebab."
+        raw = forecast_rca_shares(
+            months,
+            counts_by_label,
+            horizon,
+            label_column=column,
+            window_n=_DEFAULT_MONTH_WINDOW,
+            min_history_periods=_DEFAULT_MONTH_MIN_HISTORY,
+            seasonal_lag=_MONTH_SEASONAL_LAG,
+            grain="month",
+        )
+    else:
+        try:
+            weeks, _c = build_weekly_count_series(frame, base_filters)
+        except QueryError as exc:
+            return str(exc)
+        if not weeks:
+            return "Tidak ada data mingguan untuk scope ini, jadi forecast proporsi penyebab tidak bisa dihitung."
+        counts_by_label = _period_totals_by_label(
+            frame, base_filters, column, "Week", weeks, top_labels
+        )
+        last_hist = weeks[-1]
+        horizon = parse_forecast_horizon(question, last_hist_week=last_hist)
+        if isinstance(horizon, str):
+            return horizon
+        if not horizon:
+            return "Tidak bisa menentukan minggu tujuan forecast proporsi penyebab."
+        raw = forecast_rca_shares(
+            weeks, counts_by_label, horizon, label_column=column
+        )
+
+    result = replace(
+        raw,
+        label_column=column,
+        top_k=len(top_labels),
+        top_labels=tuple(top_labels),
+        scope_label=scope.strip(),
+    )
+    return format_rca_share_forecast_text(result)

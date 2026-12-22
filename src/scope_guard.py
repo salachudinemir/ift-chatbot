@@ -88,9 +88,11 @@ def is_low_confidence_predictive_misfire(question: str) -> bool:
     from src.compliance_forecast import wants_compliance_forecast
     from src.forecast import wants_ticket_forecast
     from src.mttr_duration_forecast import wants_mttr_duration_forecast
+    from src.rca_share_forecast import wants_rca_share_forecast
 
     if (
-        wants_ticket_forecast(question)
+        wants_rca_share_forecast(question)
+        or wants_ticket_forecast(question)
         or wants_compliance_forecast(question)
         or wants_mttr_duration_forecast(question)
     ):
@@ -117,13 +119,15 @@ def out_of_scope_refusal(*, include_slide_hint: bool) -> str:
     lines = [
         "Maaf, pertanyaan ini di luar cakupan asisten NOC analytics.",
         "Saya hanya menjawab dari workbook tiket FO yang dimuat: jumlah & TOP vendor, "
-        "MTTR, kepatuhan SLA, grafik trend, prediksi tiket/compliance/MTTR, dan lookup nomor tiket.",
+        "MTTR, kepatuhan SLA, grafik trend, prediksi tiket/compliance/MTTR/proporsi root cause, "
+        "dan lookup nomor tiket.",
         "",
         "Contoh yang didukung:",
         "• «Berapa jumlah tiket Week 50?»",
         "• «Top 5 vendor terbanyak»",
         "• «Berapa MTTR compliance Jul - Nov?»",
         "• «Prediksi jumlah tiket 2 minggu ke depan»",
+        "• «Prediksi proporsi root cause minggu depan»",
         "• «INC-20251201-00001234» (nomor tiket)",
     ]
     if include_slide_hint:

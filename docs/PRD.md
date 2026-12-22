@@ -112,18 +112,18 @@ No requirement to integrate with unrelated internal repos; DB connection and ETL
 
 ### 5.4 Predictive analytics (v2 — Phase A–C shipped)
 
-**Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** and **mean MTTR duration (hours)** on `MTTR_Hours` / `MTTR_SA_Hours` where &gt; 0. **Phase C** = optional **Anomali terdeteksi** when the last historical period’s actual lies outside a one-step **95%** band. Modules: `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`.
+**Shipped on main:** **Phase A** = forecast **ticket count** per week/month (text + chart). **Phase B** = forecast **MTTR compliance %** and **mean MTTR duration (hours)** on `MTTR_Hours` / `MTTR_SA_Hours` where &gt; 0. **Phase C** = optional **Anomali terdeteksi** when the last historical period’s actual lies outside a one-step **95%** band. **Phase D (pillar 1)** = forecast **Root Cause / Sub Cause label share %** (top-K + Lainnya, text). **Phase D pillars 2–3** (TF-IDF classify, topic cluster) = roadmap/spec only. Modules: `src/forecast.py`, `src/compliance_forecast.py`, `src/mttr_duration_forecast.py`, `src/rca_share_forecast.py`.
 
 | Aspect | Product behavior |
 |--------|------------------|
 | Intent | `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `ramalan`, `predict` + horizon (week tokens win over month) |
-| Routing | Compliance %: `compliance` / `kepatuhan` / `mttr` (without `durasi`/`mean`/`jam`). Mean hours: `mttr` + duration markers. Tickets: `tiket` / `jumlah`. |
+| Routing | RCA share %: `root cause` / `sub cause` / `rca` / `share` / `proporsi` / `komposisi` (before ticket count). Compliance %: `compliance` / `kepatuhan` / `mttr` (without `durasi`/`mean`/`jam`). Mean hours: `mttr` + duration markers. Tickets: `tiket` / `jumlah`. |
 | Method | Rolling mean + linear trend (default window 8); optional seasonal naive when history long enough |
 | Text output | Mandatory disclaimer; **80% / 95%** CI; holdout **skor backtest** + **Arti skor backtest**; optional **anomaly** block (FR-P08) |
 | Charts | History **solid** (default **last 12** weeks/months on axis); forecast **dashed**; **90%** band; compliance chart keeps **95%** reference line |
 | Scope | Same default **year** (FR-E15) and multi-vendor (FR-E16) as descriptive paths |
 
-Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **FR-P01–FR-P08** (Appendix B acceptance).
+Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **FR-P01–FR-P12** (Appendix B acceptance; FR-P12 deferred NLP).
 
 ## 6. Success metrics
 
@@ -135,7 +135,7 @@ Specification: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)** · SRS **F
 
 ## 7. Out of scope (v1)
 
-- Predictive metrics beyond ticket/compliance/mean-duration series (e.g. link availability forecast)
+- Predictive metrics beyond ticket/compliance/mean-duration/RCA-share series (e.g. link availability forecast; full text classifier until Phase D pillar 2 ships)
 - Writing or updating tickets in source systems
 - Arbitrary SQL or user-defined formulas over non-whitelisted columns
 - Committing customer workbook data to public repositories (sample data stays local)

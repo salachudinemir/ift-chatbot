@@ -101,6 +101,12 @@ def answer(frame: pd.DataFrame, text: str) -> str | ChartResponse | None:
     if ticket:
         return _lookup(frame, ticket)
 
+    from src.rca_share_forecast import try_rca_share_forecast_answer
+
+    rca_share = try_rca_share_forecast_answer(frame, text)
+    if rca_share is not None:
+        return rca_share
+
     from src.forecast import try_ticket_forecast_answer
 
     forecast_result = try_ticket_forecast_answer(frame, text)

@@ -50,9 +50,11 @@ def _local_forecast_intent(text: str) -> bool:
     from src.compliance_forecast import wants_compliance_forecast
     from src.forecast import wants_ticket_forecast
     from src.mttr_duration_forecast import wants_mttr_duration_forecast
+    from src.rca_share_forecast import wants_rca_share_forecast
 
     return (
-        wants_ticket_forecast(text)
+        wants_rca_share_forecast(text)
+        or wants_ticket_forecast(text)
         or wants_compliance_forecast(text)
         or wants_mttr_duration_forecast(text)
     )

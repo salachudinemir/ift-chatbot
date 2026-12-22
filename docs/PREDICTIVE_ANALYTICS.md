@@ -4,7 +4,7 @@
 |-------|-------|
 | Produk | IFT Incident Ticket Chatbot |
 | Versi dokumen | Spesifikasi v2.0 (Fase A–C live) |
-| Status | **Phase A–C implemented** — tiket (`src/forecast.py`), kepatuhan % (`src/compliance_forecast.py`), **mean durasi MTTR** (`src/mttr_duration_forecast.py`), **flag anomali** (teks + ringkasan grafik) |
+| Status | **Phase A–D (pillar 1 live)** — tiket (`src/forecast.py`), kepatuhan % (`src/compliance_forecast.py`), **mean durasi MTTR** (`src/mttr_duration_forecast.py`), **flag anomali**, **proyeksi proporsi Root/Sub Cause** (`src/rca_share_forecast.py`); pillar 2–3 NLP = spec only |
 | Audiens | Manajemen / operator (Bahasa Indonesia) · Engineer (bagian English di bawah) |
 
 ## 1. Tujuan
@@ -111,7 +111,7 @@ SRS: **FR-P04**.
 - **Router:** intent prediktif di **local path** dulu; LLM hanya memformat teks dari struktur `ForecastResult`, **tidak** mengisi angka (**FR-P06**, selaras FR-R04/FR-E09).
 - **UI:** extend `ChartResponse` atau tipe baru dengan flag `includes_forecast`; matplotlib: hist solid + forecast dashed (**FR-P05**).
 
-Modul: **`src/forecast.py`** (tiket + anomali), **`src/compliance_forecast.py`** (kepatuhan %), **`src/mttr_duration_forecast.py`** (mean jam), hook di `engine.py` / `charts.py`.
+Modul: **`src/forecast.py`** (tiket + anomali), **`src/compliance_forecast.py`** (kepatuhan %), **`src/mttr_duration_forecast.py`** (mean jam), **`src/rca_share_forecast.py`** (proporsi RCA), hook di `engine.py` / `charts.py`.
 
 ## 8. Rencana fase
 
@@ -120,8 +120,63 @@ Modul: **`src/forecast.py`** (tiket + anomali), **`src/compliance_forecast.py`**
 | **A** | Forecast **jumlah tiket** per minggu **dan per bulan** (rentang/nama bulan via `chart_period`), teks + opsional grafik | **Selesai** — Appendix B P1–P3 + P3b; smoke `scripts/smoke_forecast.py` |
 | **B** | Forecast **compliance %** + **mean durasi MTTR (jam)** | **Selesai** — `compliance_forecast.py` + `mttr_duration_forecast.py`; smoke compliance + `smoke_mttr_duration_forecast.py` |
 | **C** | **Anomali** (periode riwayat terakhir di luar rentang prediksi 95% one-step) | **Selesai** — blok **Anomali terdeteksi** di jawaban teks prediktif tiket/compliance/durasi; opsional di ringkasan grafik |
+| **D** | **NLP / RCA** — tiga pilar produk | Pilar 1 **live**; pilar 2–3 **defer** (spesifikasi saja) |
 
-## 9. Ketergantungan dan risiko
+## 9. Phase D — NLP / RCA (P4)
+
+### 9.1 Tujuan
+
+Memberi gambaran **komposisi penyebab** (bukan prediksi titik tunggal per insiden) dari label yang sudah tercatat di tracker, plus kerangka untuk klasifikasi teks dan topik di iterasi berikutnya — **tanpa** menggantikan analisis engineer atau otomatis menyimpulkan akar masalah lapangan.
+
+### 9.2 Tiga pilar
+
+| Pilar | Deliverable MVP | Status |
+|-------|-----------------|--------|
+| **1 — Share forecast** | Proyeksi **proporsi %** label **Root_Cause** atau **Sub_Cause1** (top-K + **Lainnya**) per minggu/bulan | **Live** — `src/rca_share_forecast.py` |
+| **2 — Text classify** | TF-IDF + regresi logistik pada **Chronology** / **CUST_TT_Title** (multi-label atau single-label sesuai data) | **Defer** — tidak diimplementasi penuh di commit ini |
+| **3 — Topic / cluster** | Pengelompokan tematik kronologi/judul (mis. k-means + TF-IDF atau LDA ringan) | **Defer** — tidak diimplementasi penuh di commit ini |
+
+### 9.3 Kolom data
+
+| Kolom | Peran |
+|-------|--------|
+| `Root_Cause` | Label akar penyebab level 1 — default bucket share forecast |
+| `Sub_Cause1` | Sub-penyebab — dipilih bila niat user menyebut *sub cause* / *sub penyebab* |
+| `Chronology` | Teks kronologi (pilar 2–3) |
+| `CUST_TT_Title` | Judul tiket (pilar 2–3) |
+
+Nilai kosong/null dikelompokkan ke bucket **Lainnya** pada pilar 1.
+
+### 9.4 Contoh pertanyaan (pilar 1)
+
+- `Prediksi proporsi root cause minggu depan`
+- `Forecast share akar penyebab W51-W52 tahun 2026`
+- `Proyeksi komposisi sub cause bulan Desember`
+- `Prediksi share RCA 4 minggu ke depan untuk Famika Mandau`
+
+Kata pemicu (bersama kata prediktif §2): `root cause`, `akar penyebab`, `sub cause`, `rca`, `share`, `proporsi`, `komposisi`.
+
+### 9.5 Metode (pilar 1)
+
+1. Scope: **FR-E15** (`year_scope`) + filter vendor/geo sama jalur prediktif lain (**FR-P03**).
+2. Top-**K** label (default **K=5**) menurut **total count** dalam scope; sisa → **Lainnya**.
+3. Deret mingguan/bulanan **jumlah** per label → `forecast_from_array` (baseline sama Phase A) → jumlah proyeksi per horizon → **normalisasi ke ~100%**.
+4. Minimum riwayat: ≥ **12 minggu** / ≥ **6 bulan** dalam scope (sama §6).
+
+### 9.6 Disclaimer tambahan (wajib pilar 1)
+
+Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
+
+> Proyeksi ini memperkirakan **proporsi label** dari kolom Root Cause / Sub Cause yang sudah diisi di data historis — **bukan klasifikasi otomatis penyebab bencana**.
+
+**Tidak** ada istilah atau route produk **«Pita»** pada fase ini.
+
+### 9.7 Pilar 2–3 (spesifikasi defer)
+
+- **Classify:** fit TF-IDF (unigram+bigram, max features konfig) + `LogisticRegression` (atau `SGDClassifier`) pada train subset tahun scope; infer label tertarget `Root_Cause` atau kategori operasional yang disetujuan; wajib disclaimer + eval holdout (F1 macro) sebelum live.
+- **Topic:** vektor TF-IDF → k-means dengan **k** tetap atau elbow; tampilkan top terms per cluster; tidak mengklaim sebagai RCA resmi.
+
+## 10. Ketergantungan dan risiko
 
 | Item | Catatan |
 |------|---------|
@@ -165,6 +220,8 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **Testing:** `smoke_forecast.py`, `smoke_compliance_forecast.py`, `smoke_mttr_duration_forecast.py`, `tests/test_forecast_anomaly.py`.
 
-**SRS:** [FR-P01–FR-P08](SRS.md#35-predictive-analytics-forecast-engine) — Phase A–C implemented. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance).
+**RCA share routing:** `wants_rca_share_forecast` — prediktif + marker RCA/share/proporsi/komposisi; **sebelum** ticket count bila bentrok; kolom `Sub_Cause1` bila sub-cause disebut.
+
+**SRS:** [FR-P01–FR-P12](SRS.md#35-predictive-analytics-forecast-engine) — Phase A–D pillar 1 implemented. Acceptance: [Appendix B](SRS.md#appendix-b--contoh-perintah-prediktif-acceptance).
 
 **References:** [PRD §5.4](PRD.md#54-predictive-analytics-proposed-v2), `src/year_scope.py`, FR-E16 multi-vendor, FR-E10 compliance definition, [Claude presentation prompt](prompt-slide-predictive-analytics-claude.md), [contoh screenshot deck](presentation-examples/README.md).

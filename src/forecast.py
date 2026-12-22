@@ -125,6 +125,10 @@ def wants_ticket_forecast(question: str) -> bool:
         return False
     if any(h in q for h in ("compliance", "kepatuhan", "mttr", "sla", "link availability")):
         return False
+    from src.rca_share_forecast import RCA_SHARE_MARKERS
+
+    if any(m in q for m in RCA_SHARE_MARKERS):
+        return False
     return any(h in q for h in TICKET_FORECAST_HINTS) or "jumlah" in q
 
 
