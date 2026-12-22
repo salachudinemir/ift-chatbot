@@ -1,4 +1,4 @@
-"""RCA composition trend charts (descriptive, stacked %)."""
+"""RCA composition trend charts (descriptive, stacked ticket counts)."""
 
 from __future__ import annotations
 
@@ -76,7 +76,9 @@ def test_rca_trend_chart_multi_vendor_cross_year():
     ax = result.figure.axes[0]
     xt = [t.get_text() for t in ax.get_xticklabels()]
     assert "Oct '25" in xt and "Feb '26" in xt
-    assert ax.get_ylim()[1] == 100
+    assert ax.get_ylabel() == "Jumlah tiket"
+    assert ax.get_ylim()[1] != 100
+    assert "Stacked jumlah tiket" in result.summary
 
 
 def test_rca_trend_chart_week_axis():
@@ -86,3 +88,4 @@ def test_rca_trend_chart_week_axis():
     assert isinstance(result, ChartResponse), result
     ax = result.figure.axes[0]
     assert ax.get_xlabel() == "Week"
+    assert ax.get_ylabel() == "Jumlah tiket"

@@ -1,4 +1,4 @@
-"""Descriptive RCA composition trend charts (stacked share by week or month)."""
+"""Descriptive RCA composition trend charts (stacked ticket counts by week or month)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ from src.rca_share_forecast import (
     LAINNYA_LABEL,
     RCA_CAUSE_MARKERS,
     _display_label,
-    _shares_from_counts,
     rca_label_column,
     top_k_labels_in_scope,
 )
@@ -161,7 +160,6 @@ def _rca_trend_chart(
             year_month_buckets=period.year_month_buckets,
         )
 
-    shares_by_label = _shares_from_counts(counts_by_label, period_keys)
     caption = _chart_caption(scoped_filters)
     col_title = "Sub Cause" if label_col == "Sub_Cause1" else "Root Cause"
     mode_title = (
@@ -169,10 +167,10 @@ def _rca_trend_chart(
     )
     fig = plot_rca_trend_stacked(
         labels,
-        shares_by_label,
+        counts_by_label,
         span,
         caption,
-        title_suffix=f"{mode_title} share %",
+        title_suffix=f"{mode_title} (jumlah tiket)",
         xlab=xlab,
     )
     bucket_total = sum(
@@ -183,7 +181,8 @@ def _rca_trend_chart(
         f"RCA trend {span}",
         scoped_filters,
         extra=(
-            f"Stacked % per periode ({mode_title}); top-{len(top_labels)} + {LAINNYA_LABEL}. "
+            f"Stacked jumlah tiket per periode ({mode_title}); "
+            f"top-{len(top_labels)} + {LAINNYA_LABEL}. "
             f"Total tiket di rentang: {bucket_total}.{period_scope_suffix(period)}"
         ),
     )
@@ -269,7 +268,7 @@ def _counts_by_period(
 
 def plot_rca_trend_stacked(
     labels: list[str],
-    shares_by_label: dict[str, list[float]],
+    counts_by_label: dict[str, list[int]],
     span: str,
     caption: str,
     *,
@@ -277,11 +276,16 @@ def plot_rca_trend_stacked(
     xlab: str = "Week",
 ) -> Figure:
     fig, ax = plt.subplots(figsize=(11, 5.5))
-    label_order = list(shares_by_label.keys())
-    bottoms = [0.0] * len(labels)
+    label_order = list(counts_by_label.keys())
+    n_periods = len(labels)
+    totals = [
+        sum(counts_by_label[lbl][i] for lbl in label_order) for i in range(n_periods)
+    ]
+    max_total = max(totals) if totals else 0
+    bottoms = [0.0] * n_periods
     palette = plt.cm.tab10.colors
     for idx, lbl in enumerate(label_order):
-        values = shares_by_label[lbl]
+        values = counts_by_label[lbl]
         ax.bar(
             labels,
             values,
@@ -292,21 +296,36 @@ def plot_rca_trend_stacked(
             linewidth=0.4,
         )
         for xi, (val, bot) in enumerate(zip(values, bottoms)):
-            if val < 4.0:
+            if val <= 0:
+                continue
+            period_total = totals[xi] or 1
+            if val < max(2, period_total * 0.08):
                 continue
             ax.text(
                 xi,
                 bot + val / 2.0,
-                f"{val:.0f}%",
+                str(int(val)),
                 ha="center",
                 va="center",
                 fontsize=7,
-                color="white" if val > 12 else "#333333",
+                color="white" if val > period_total * 0.25 else "#333333",
             )
         bottoms = [b + v for b, v in zip(bottoms, values)]
 
-    ax.set_ylim(0, 100)
-    ax.set_ylabel("Share %")
+    ymax = max_total * 1.12 if max_total else 1
+    ax.set_ylim(0, ymax)
+    for xi, total in enumerate(totals):
+        if total > 0:
+            ax.text(
+                xi,
+                total + max_total * 0.02,
+                str(total),
+                ha="center",
+                va="bottom",
+                fontsize=8,
+                fontweight="bold",
+            )
+    ax.set_ylabel("Jumlah tiket")
     ax.set_xlabel(xlab)
     ax.set_title(f"RCA composition trend {span} — {title_suffix}")
     ax.tick_params(axis="x", rotation=45 if len(labels) > 6 else 0)
