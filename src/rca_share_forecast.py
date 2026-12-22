@@ -69,7 +69,8 @@ LabelColumn = Literal["Root_Cause", "Sub_Cause1"]
 @dataclass(frozen=True)
 class RcaShareForecastHorizon:
     period_label: str
-    shares_pct: tuple[tuple[str, float], ...]
+    total_projected: int
+    shares: tuple[tuple[str, int, float], ...]  # label, ticket count, share %
 
 
 @dataclass(frozen=True)
@@ -226,6 +227,71 @@ def _period_totals_by_label(
     return out
 
 
+def _period_ticket_totals(
+    counts_by_label: dict[str, list[int]], periods: list[str]
+) -> list[int]:
+    if not periods:
+        return []
+    n = len(periods)
+    labels = list(counts_by_label.keys())
+    return [
+        sum(int(counts_by_label[lbl][i]) for lbl in labels) for i in range(n)
+    ]
+
+
+def _integer_shares_for_horizon(
+    total_projected: int,
+    label_names: list[str],
+    raw_counts: list[float],
+) -> tuple[tuple[str, int, float], ...]:
+    if not label_names:
+        return ()
+    if total_projected <= 0:
+        uniform = 100.0 / len(label_names)
+        return tuple((lbl, 0, round(uniform, 1)) for lbl in label_names)
+
+    total_raw = sum(raw_counts)
+    if total_raw <= 0:
+        base = total_projected // len(label_names)
+        extra = total_projected % len(label_names)
+        parts: list[tuple[str, int, float]] = []
+        running = 0.0
+        for i, lbl in enumerate(label_names):
+            cnt = base + (1 if i < extra else 0)
+            if i == len(label_names) - 1:
+                pct = round(100.0 - running, 1)
+            else:
+                pct = round(cnt / total_projected * 100.0, 1)
+                running += pct
+            parts.append((lbl, cnt, pct))
+        return tuple(parts)
+
+    fracs = [max(0.0, raw_counts[i]) / total_raw for i in range(len(label_names))]
+    ideals = [total_projected * f for f in fracs]
+    floors = [int(x // 1) for x in ideals]
+    allocated = sum(floors)
+    remainder = total_projected - allocated
+    order = sorted(
+        range(len(label_names)),
+        key=lambda i: (ideals[i] - floors[i], fracs[i]),
+        reverse=True,
+    )
+    counts = floors[:]
+    for r in range(remainder):
+        counts[order[r % len(order)]] += 1
+
+    parts = []
+    running = 0.0
+    for i, lbl in enumerate(label_names):
+        if i == len(label_names) - 1:
+            pct = round(100.0 - running, 1)
+        else:
+            pct = round(counts[i] / total_projected * 100.0, 1)
+            running += pct
+        parts.append((lbl, counts[i], pct))
+    return tuple(parts)
+
+
 def _shares_from_counts(counts_by_label: dict[str, list[int]], periods: list[str]) -> dict[str, list[float]]:
     shares: dict[str, list[float]] = {lbl: [] for lbl in counts_by_label}
     for i, _p in enumerate(periods):
@@ -249,6 +315,7 @@ def forecast_rca_shares(
     min_history_periods: int = _DEFAULT_WEEK_MIN_HISTORY,
     seasonal_lag: int = _WEEK_SEASONAL_LAG,
     grain: str = "week",
+    period_ticket_counts: list[int] | None = None,
 ) -> RcaShareForecastResult:
     label_names = list(counts_by_label.keys())
     if len(periods) < min_history_periods:
@@ -294,25 +361,52 @@ def forecast_rca_shares(
             method_used = raw.method_used
         horizon_forecasts.append([float(p) for p in raw.points])
 
+    ticket_hist = (
+        period_ticket_counts
+        if period_ticket_counts is not None
+        else _period_ticket_totals(counts_by_label, periods)
+    )
+    if len(ticket_hist) != len(periods):
+        ticket_hist = _period_ticket_totals(counts_by_label, periods)
+    total_vol_raw = forecast_from_array(
+        periods,
+        [float(c) for c in ticket_hist],
+        horizon_labels,
+        window_n=window_n,
+        min_history_weeks=min_history_periods,
+        seasonal_lag=seasonal_lag,
+        grain=grain,  # type: ignore[arg-type]
+        value_floor=0.0,
+        value_ceiling=None,
+    )
+    if not total_vol_raw.sufficient_history:
+        return RcaShareForecastResult(
+            label_column=label_column,
+            top_k=DEFAULT_TOP_K,
+            top_labels=tuple(l for l in label_names if l != LAINNYA_LABEL),
+            horizons=(),
+            scope_label="",
+            grain=grain,
+            min_history_periods=min_history_periods,
+            sufficient_history=False,
+            method_used=total_vol_raw.method_used,
+        )
+    if total_vol_raw.method_used != "trend":
+        method_used = total_vol_raw.method_used
+    horizon_totals = [max(0, int(round(float(p)))) for p in total_vol_raw.points]
+
     horizons: list[RcaShareForecastHorizon] = []
     for h_idx, h_label in enumerate(horizon_labels):
-        parts: list[tuple[str, float]] = []
         raw_counts = [horizon_forecasts[i][h_idx] for i in range(len(label_names))]
-        total = sum(raw_counts)
-        if total <= 0:
-            uniform = 100.0 / len(label_names) if label_names else 0.0
-            for lbl in label_names:
-                parts.append((lbl, round(uniform, 1)))
-        else:
-            running = 0.0
-            for i, lbl in enumerate(label_names):
-                if i == len(label_names) - 1:
-                    pct = round(100.0 - running, 1)
-                else:
-                    pct = round(raw_counts[i] / total * 100.0, 1)
-                    running += pct
-                parts.append((lbl, pct))
-        horizons.append(RcaShareForecastHorizon(period_label=h_label, shares_pct=tuple(parts)))
+        total_proj = horizon_totals[h_idx]
+        shares = _integer_shares_for_horizon(total_proj, label_names, raw_counts)
+        horizons.append(
+            RcaShareForecastHorizon(
+                period_label=h_label,
+                total_projected=total_proj,
+                shares=shares,
+            )
+        )
 
     top_only = tuple(l for l in label_names if l != LAINNYA_LABEL)
     return RcaShareForecastResult(
@@ -355,9 +449,9 @@ def format_rca_share_forecast_text(result: RcaShareForecastResult) -> str:
         method_label = "seasonal naive (minggu) pada jumlah per label, lalu normalisasi ke %"
 
     k_note = f"top {result.top_k}"
-    if any(h.shares_pct for h in result.horizons):
+    if any(h.shares for h in result.horizons):
         has_lainnya = any(
-            lbl == LAINNYA_LABEL for h in result.horizons for lbl, _ in h.shares_pct
+            lbl == LAINNYA_LABEL for h in result.horizons for lbl, _, _ in h.shares
         )
         if has_lainnya:
             k_note += f" + {LAINNYA_LABEL}"
@@ -367,22 +461,23 @@ def format_rca_share_forecast_text(result: RcaShareForecastResult) -> str:
     )
     for horizon in result.horizons:
         lines.append(f"**{horizon.period_label}:**")
-        pct_vals = [p for _, p in horizon.shares_pct]
+        pct_vals = [p for _, _, p in horizon.shares]
         top_named = [
             (lbl, p)
-            for lbl, p in horizon.shares_pct
-            if lbl != LAINNYA_LABEL and p > 0.0
+            for lbl, n, p in horizon.shares
+            if lbl != LAINNYA_LABEL and (p > 0.0 or n > 0)
         ]
         use_two_decimals = (
             bool(top_named)
             and all(
-                p < 0.05 for lbl, p in horizon.shares_pct if lbl != LAINNYA_LABEL
+                p < 0.05 for lbl, _, p in horizon.shares if lbl != LAINNYA_LABEL
             )
             and sum(pct_vals) >= 99.0
         )
         fmt = "{:.2f}%" if use_two_decimals else "{:.1f}%"
-        for lbl, pct in horizon.shares_pct:
-            lines.append(f"- {lbl}: {fmt.format(pct)}")
+        for lbl, n_tickets, pct in horizon.shares:
+            lines.append(f"- {lbl}: {n_tickets} tiket ({fmt.format(pct)})")
+        lines.append(f"Total proyeksi: {horizon.total_projected} tiket")
         lines.append("")
     if lines and lines[-1] == "":
         lines.pop()
@@ -432,7 +527,7 @@ def try_rca_share_forecast_answer(frame: pd.DataFrame, text: str) -> str | None:
 
     if grain == "month":
         try:
-            months, _c = build_monthly_count_series(frame, base_filters)
+            months, month_ticket_counts = build_monthly_count_series(frame, base_filters)
         except QueryError as exc:
             return str(exc)
         if not months:
@@ -455,10 +550,11 @@ def try_rca_share_forecast_answer(frame: pd.DataFrame, text: str) -> str | None:
             min_history_periods=_DEFAULT_MONTH_MIN_HISTORY,
             seasonal_lag=_MONTH_SEASONAL_LAG,
             grain="month",
+            period_ticket_counts=month_ticket_counts,
         )
     else:
         try:
-            weeks, _c = build_weekly_count_series(frame, base_filters)
+            weeks, week_ticket_counts = build_weekly_count_series(frame, base_filters)
         except QueryError as exc:
             return str(exc)
         if not weeks:
@@ -476,7 +572,11 @@ def try_rca_share_forecast_answer(frame: pd.DataFrame, text: str) -> str | None:
         if not horizon:
             return "Tidak bisa menentukan minggu tujuan forecast proporsi penyebab."
         raw = forecast_rca_shares(
-            weeks, counts_by_label, horizon, label_column=column
+            weeks,
+            counts_by_label,
+            horizon,
+            label_column=column,
+            period_ticket_counts=week_ticket_counts,
         )
 
     result = replace(

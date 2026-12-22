@@ -113,9 +113,11 @@ def test_top_k_and_shares_sum() -> None:
     assert LAINNYA_LABEL in counts
     raw = forecast_rca_shares(weeks, counts, ["W51"], label_column="Root_Cause")
     assert raw.sufficient_history
-    shares = raw.horizons[0].shares_pct
-    total = sum(p for _, p in shares)
-    assert 99.0 <= total <= 101.0
+    shares = raw.horizons[0].shares
+    total_pct = sum(p for _, _, p in shares)
+    assert 99.0 <= total_pct <= 101.0
+    label_counts = sum(n for _, n, _ in shares)
+    assert label_counts == raw.horizons[0].total_projected
 
 
 def test_engine_text_includes_disclaimers() -> None:
@@ -150,7 +152,9 @@ def test_period_totals_keeps_dominant_label_over_query_limit() -> None:
     )
     assert sum(counts["Cut Fiber"]) > 0
     raw = forecast_rca_shares(weeks, counts, ["W51", "W52"])
-    dominant = dict(raw.horizons[0].shares_pct).get("Cut Fiber", 0.0)
+    dominant = next(
+        p for lbl, _, p in raw.horizons[0].shares if lbl == "Cut Fiber"
+    )
     assert dominant > 10.0
 
 
@@ -196,7 +200,9 @@ def test_multi_week_sub_cause_horizon_non_degenerate() -> None:
     assert LAINNYA_LABEL not in text or "100.0%" not in text
     assert "W51" in text and "W52" in text
     top_lines = [ln for ln in text.splitlines() if ln.startswith("- Sub-Cut Fiber")]
-    assert top_lines and float(top_lines[0].split(":")[-1].strip().rstrip("%")) > 0.0
+    assert top_lines and " tiket (" in top_lines[0]
+    pct_part = top_lines[0].split("(")[-1].strip().rstrip("%)")
+    assert float(pct_part) > 0.0
 
 
 def _synth_multi_vendor_frame(*, year: int | None = None) -> pd.DataFrame:
@@ -233,4 +239,17 @@ def test_four_week_horizon_famika_mandau_composition() -> None:
     assert "Cut Fiber" in text
     assert "100.0%" not in text
     cut_line = next(ln for ln in text.splitlines() if ln.startswith("- Cut Fiber"))
-    assert float(cut_line.split(":")[-1].strip().rstrip("%")) > 0.0
+    assert " tiket (" in cut_line
+    assert "Total proyeksi:" in text
+    pct_part = cut_line.split("(")[-1].strip().rstrip("%)")
+    assert float(pct_part) > 0.0
+
+
+def test_formatted_line_includes_ticket_counts() -> None:
+    frame = _synth_rca_frame()
+    text = local_answer(frame, "Prediksi proporsi root cause minggu depan")
+    assert isinstance(text, str)
+    sample = next(ln for ln in text.splitlines() if ln.startswith("- Cut Fiber"))
+    assert " tiket (" in sample
+    assert sample.endswith("%)")
+    assert any(ln.startswith("Total proyeksi:") for ln in text.splitlines())
