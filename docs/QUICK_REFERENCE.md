@@ -86,7 +86,7 @@ Grafik prediksi rata-rata durasi mttr w51 w52
 | MTTR SA / NSA | `Grafik MTTR SA W40–W49 …` | `Grafik MTTR SA & NSA Jul - Nov …` (sumbu minggu + `Bulan …, minggu W…`) |
 | **Prediksi tiket (fase A)** | `Prediksi jumlah tiket W51-W52` (teks) | `Prediksi jumlah tiket bulan Desember` / `Grafik prediksi tiket Jul-Nov` (sumbu bulan) |
 | **Prediksi kepatuhan % (fase B)** | `Forecast MTTR compliance minggu depan` | `Grafik prediksi mttr compliance w51 w52` (riwayat + proyeksi, garis 95%) |
-| **Prediksi durasi MTTR (fase B)** | `Prediksi rata-rata durasi MTTR minggu depan` | `Grafik prediksi rata-rata durasi mttr w51 w52` (jam, ≤12 minggu riwayat) |
+| **Prediksi durasi MTTR (fase B)** | `Prediksi rata-rata durasi MTTR minggu depan` → label **MTTR NSA** (`MTTR_Hours`); `… MTTR SA …` → **MTTR SA**; `Prediksi MTTR NSA minggu depan` juga valid | `Grafik prediksi rata-rata durasi mttr w51 w52` (jam, ≤12 minggu riwayat) |
 
 Tambahkan `tahun 2025` jika bukan tahun berjalan. Detail: [USER_GUIDE_NOC § Grafik di chat](USER_GUIDE_NOC.md#grafik-di-chat).
 

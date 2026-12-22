@@ -39,8 +39,9 @@ Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 | `Grafik prediksi tiket Jul-Nov` | Grafik bulanan: **≤12 bulan** riwayat terakhir + bulan future dalam rentang putus-putus + pita **90%** + label `↓`/`↑` | Ya — di ringkasan grafik; gunakan perintah teks terpisah untuk skor backtest |
 | `Forecast MTTR compliance minggu depan` | Teks: proyeksi **% kepatuhan** (Meet SLA ÷ total, 1 desimal) + metode + CI 80%/95% | Ya — skor backtest dalam **poin %**; narasi **Arti skor backtest** |
 | `Grafik prediksi mttr compliance w51 w52` | Grafik garis: **≤12 minggu** riwayat % solid + forecast putus-putus + pita **90%** + garis acuan **95%** | Ya — bukan grafik deskriptif 0/0 untuk minggu tanpa tiket |
-| `Prediksi rata-rata durasi MTTR minggu depan` | Teks: proyeksi **mean MTTR (jam)** per minggu (hanya baris dengan durasi &gt; 0) + CI 80%/95% | Ya — skor backtest dalam **jam** + **Arti skor backtest**; opsional **Anomali terdeteksi** |
-| `Grafik prediksi rata-rata durasi mttr w51 w52` | Grafik garis jam: ≤12 minggu riwayat + forecast putus-putus + pita **90%** | Ya — ringkasan grafik; anomaly jika terpicu |
+| `Prediksi rata-rata durasi MTTR minggu depan` | Teks: proyeksi **mean MTTR NSA (jam)** per minggu (`MTTR_Hours`, hanya baris &gt; 0) + CI 80%/95%; label teks **MTTR NSA**, bukan "MTTR" saja | Ya — skor backtest dalam **jam** + **Arti skor backtest**; opsional **Anomali terdeteksi** |
+| `Prediksi rata-rata durasi MTTR SA minggu depan` | Sama untuk **MTTR SA** (`MTTR_SA_Hours`) | Sama |
+| `Grafik prediksi rata-rata durasi mttr w51 w52` | Grafik garis jam **MTTR NSA**: ≤12 minggu riwayat + forecast putus-putus + pita **90%** | Ya — ringkasan grafik; anomaly jika terpicu |
 
 ```
 Prediksi jumlah tiket W51-W52

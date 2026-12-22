@@ -92,7 +92,13 @@ def wants_mttr_duration_forecast(question: str) -> bool:
     ):
         return False
     has_mttr = "mttr" in q
-    has_duration = any(m in q for m in MTTR_DURATION_MARKERS)
+    has_sa_nsa = (
+        "mttr sa" in q
+        or "mttr nsa" in q
+        or "mttr_sa" in q
+        or "mttr_nsa" in q
+    )
+    has_duration = any(m in q for m in MTTR_DURATION_MARKERS) or has_sa_nsa
     return bool(has_mttr and has_duration)
 
 
@@ -100,7 +106,22 @@ def _mttr_hours_column(question: str) -> str:
     q = _normalize(question)
     if "mttr sa" in q or "mttr_sa" in q:
         return "MTTR_SA_Hours"
+    if "mttr nsa" in q or "mttr_nsa" in q:
+        return "MTTR_Hours"
     return "MTTR_Hours"
+
+
+def _mttr_col_label(column: str) -> str:
+    """User-facing metric label: never bare 'MTTR' when column is MTTR_Hours (NSA)."""
+    if column == "MTTR_SA_Hours":
+        return "MTTR SA"
+    return "MTTR NSA"
+
+
+def _mttr_column_clarifier(column: str) -> str:
+    if column == "MTTR_SA_Hours":
+        return "(kolom MTTR_SA / MTTR_SA_Hours)"
+    return "(kolom MTTR_NSA / MTTR_Hours)"
 
 
 def _mean_hours_for_period(
@@ -220,7 +241,7 @@ def format_mttr_duration_backtest_narrative_id(result: MttrDurationForecastResul
     periode = "bulan" if result.grain == "month" else "minggu"
     mae_r = round(result.backtest_mae, 2)
     rmse_r = round(result.backtest_rmse, 2)
-    col_label = "MTTR SA" if "SA" in result.mttr_column else "MTTR"
+    col_label = _mttr_col_label(result.mttr_column)
 
     lines = [
         f"**Arti skor backtest** (interpretasi operasional pada **mean {col_label} (jam)**, "
@@ -281,7 +302,7 @@ def format_mttr_duration_forecast_text(result: MttrDurationForecastResult) -> st
     lines = [DISCLAIMER_ID, ""]
     scope = f" {result.scope_label}" if result.scope_label else ""
     unit = "bulan" if result.grain == "month" else "minggu"
-    col_label = "MTTR SA" if "SA" in result.mttr_column else "MTTR"
+    col_label = _mttr_col_label(result.mttr_column)
     if not result.sufficient_history:
         lines.append(
             INSUFFICIENT_HISTORY_MSG.format(
@@ -300,7 +321,8 @@ def format_mttr_duration_forecast_text(result: MttrDurationForecastResult) -> st
         method_label = "seasonal naive (minggu setahun lalu)"
     lines.append(
         f"Proyeksi **rata-rata durasi {col_label} (jam)** per {unit}{scope} — "
-        f"metode: {method_label} (hanya tiket dengan durasi > 0 dalam bucket)."
+        f"metode: {method_label} (hanya tiket dengan durasi > 0 dalam bucket) "
+        f"{_mttr_column_clarifier(result.mttr_column)}."
     )
     for i, label in enumerate(result.periods_ahead):
         pt = result.points[i]
@@ -451,7 +473,7 @@ def try_mttr_duration_forecast_chart(frame: pd.DataFrame, text: str):
     scope = _scope_label(base_filters)
     grain = forecast_grain(question)
     unit = "bulan" if grain == "month" else "minggu"
-    col_label = "MTTR SA" if "SA" in column else "MTTR"
+    col_label = _mttr_col_label(column)
 
     if grain == "month":
         try:

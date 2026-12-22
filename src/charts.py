@@ -712,7 +712,7 @@ def plot_mttr_duration_forecast(
     span: str,
     caption: str,
     *,
-    col_label: str = "MTTR",
+    col_label: str = "MTTR NSA",
     xlabel: str = "Week",
     hist_years: list[int] | None = None,
     fc_years: list[int] | None = None,
