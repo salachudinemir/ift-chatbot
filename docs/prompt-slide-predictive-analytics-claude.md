@@ -17,11 +17,11 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 
 ### Fakta produk (wajib akurat — jangan mengarang angka contoh operasional)
 
-**Apa yang sudah live (Phase A + B):**
+**Apa yang sudah live (Phase A + B + C):**
 
 1. **Phase A — Prediksi jumlah tiket** per minggu dan per bulan (filter vendor, tahun, geo sama seperti chat deskriptif).
-2. **Phase B — Prediksi % kepatuhan MTTR** (Meet SLA ÷ total tiket dalam scope, definisi sama v1).
-3. **Phase C — Anomali:** masih rencana, belum diimplementasi.
+2. **Phase B — Prediksi % kepatuhan MTTR** (Meet SLA ÷ total tiket dalam scope, definisi sama v1) **dan rata-rata durasi MTTR (jam)** pada tiket yang sudah punya durasi tercatat.
+3. **Phase C — Flag anomali (live):** jika **periode riwayat terakhir** jatuh **di luar rentang prediksi one-step 95%**, jawaban teks menambahkan blok **Anomali terdeteksi** (tiket, compliance %, dan durasi MTTR); ringkasan grafik bisa menyebut flag yang sama — **bukan** alarm eksternal atau klasifikasi penyebab.
 
 **Perbedaan deskriptif vs prediktif:**
 
@@ -67,14 +67,14 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 **Roadmap ringkas:**
 
 - ✅ Phase A: forecast tiket  
-- ✅ Phase B: forecast compliance %  
-- 🔜 Phase C: flag anomali  
+- ✅ Phase B: forecast compliance % + mean durasi MTTR (jam)  
+- ✅ Phase C: flag anomali statistik (rentang prediksi 95% one-step)  
 
-**Risiko / batasan (slide jujur):**
+**Risiko / batasan (slide «PERSYARATAN & BATASAN» — jujur untuk ops):**
 
-- Event luar biasa (bencana, cut massal) tidak terdeteksi otomatis (sampai Phase C).
-- Minggu 0 tiket → trend tidak stabil.
-- Data sparse / perubahan definisi SLA mempengaruhi compliance historis.
+- **Event luar biasa** (bencana, cut massal, dll.): Phase C **sudah live**, tetapi hanya menandai **anomali statistik** — periode riwayat terakhir di luar **rentang prediksi one-step 95%** — **bukan** deteksi atau klasifikasi otomatis penyebab eksternal; operator tetap validasi dengan data aktual dan konteks lapangan.
+- **Minggu 0 tiket:** deret sparse, trend tidak stabil; modul dapat **menolak forecast** atau memberi keyakinan lemah (turunkan confidence), selaras kebijakan riwayat minimum.
+- Perubahan definisi SLA / loader dapat menggeser compliance historis; tetap cek versi data sebelum keputusan kapasitas.
 
 ### Lampiran contoh screenshot
 
@@ -112,7 +112,7 @@ Integrasikan keempat slide demo ini ke dalam daftar 12–16 slide (ganti atau pe
    - Catatan speaker opsional (1 kalimat) hanya untuk slide kunci: disclaimer, CI vs backtest, demo chat
 3. **Satu slide** "Demo skenario" — urutan layar: pertanyaan chat → disclaimer → ringkasan angka → grafik (jelaskan elemen visual tanpa angka fiktif).
 4. **Satu slide** "FAQ manajemen" — 4 pertanyaan + jawaban singkat (Apakah ini AI? Apakah mengganti Excel? Seberapa akurat? Kapan pakai vs laporan historis?).
-5. **Satu slide penutup** — next steps: pelatihan operator, Phase C, integrasi DB opsional.
+5. **Satu slide penutup** — next steps: pelatihan operator, playbook respons **Anomali terdeteksi**, integrasi DB opsional.
 6. **Saran visual** per slide (ikon, diagram sederhana: mis. alur User → Chatbot → forecast.py → jawaban+grafik).
 
 ### Larangan

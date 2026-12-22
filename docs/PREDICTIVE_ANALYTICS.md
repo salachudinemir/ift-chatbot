@@ -129,7 +129,7 @@ Modul: **`src/forecast.py`** (tiket + anomali), **`src/compliance_forecast.py`**
 | **OpenAI** | Opsional; prediksi harus jalan tanpa API key |
 | **Data sparse** | Minggu 0 tiket → trend tidak stabil; turunkan confidence atau tolak forecast |
 | **Perubahan definisi SLA** | Compliance historis bisa shift; dokumentasikan versi loader |
-| **Event luar biasa** | Gempa, cut massal → outlier; tidak ada auto-deteksi kecuali Phase C sederhana |
+| **Event luar biasa** | Outlier (gempa, cut massal) dapat memicu blok **Anomali terdeteksi** (Phase C live: aktual ∉ rentang prediksi **95%** one-step pada periode riwayat terakhir); **tidak** mengidentifikasi penyebab — validasi manual |
 | **Hallucination** | Mitigasi: satu modul numerik, LLM dilarang angka bebas (**FR-P06**) |
 
 ---
