@@ -41,6 +41,19 @@ RCA_SHARE_MARKERS = (
     "komposisi",
 )
 
+RCA_COMPOSITION_MARKERS = ("proporsi", "komposisi", "share")
+
+RCA_CAUSE_MARKERS = (
+    "root cause",
+    "root_cause",
+    "akar penyebab",
+    "sub cause",
+    "sub_cause",
+    "sub penyebab",
+    "subcause",
+    "sub-cause",
+)
+
 RCA_NOT_CLASSIFIER_NOTE = (
     "Catatan: proyeksi ini memperkirakan **proporsi label** dari kolom **Root Cause** / "
     "**Sub Cause** yang sudah diisi di data historis — "
@@ -88,14 +101,24 @@ def rca_label_column(question: str) -> LabelColumn:
     return "Root_Cause"
 
 
+def wants_rca_share_composition_horizon(question: str) -> bool:
+    """RCA share forecast when composition + cause + horizon are named (no prediksi keyword)."""
+    q = _normalize(question)
+    if not any(m in q for m in RCA_COMPOSITION_MARKERS):
+        return False
+    if not any(m in q for m in RCA_CAUSE_MARKERS):
+        return False
+    from src.forecast import has_forecast_horizon_cue
+
+    return has_forecast_horizon_cue(question)
+
+
 def wants_rca_share_forecast(question: str) -> bool:
     from src.rca_text_common import is_text_narrative_classify_intent
 
     if is_text_narrative_classify_intent(question):
         return False
     q = _normalize(question)
-    if not is_predictive_question(question):
-        return False
     from src.compliance_forecast import wants_compliance_forecast
     from src.mttr_duration_forecast import wants_mttr_duration_forecast
 
@@ -103,7 +126,9 @@ def wants_rca_share_forecast(question: str) -> bool:
         return False
     if wants_mttr_duration_forecast(question):
         return False
-    if any(m in q for m in RCA_SHARE_MARKERS):
+    if is_predictive_question(question) and any(m in q for m in RCA_SHARE_MARKERS):
+        return True
+    if wants_rca_share_composition_horizon(question):
         return True
     return False
 

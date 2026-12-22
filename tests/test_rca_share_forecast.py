@@ -46,6 +46,57 @@ def test_wants_rca_share_routing() -> None:
     assert rca_label_column("prediksi root cause w51") == "Root_Cause"
 
 
+def test_wants_rca_share_without_prediksi_keyword() -> None:
+    assert wants_rca_share_forecast("proporsi root cause minggu depan")
+    assert wants_rca_share_forecast("proporsi root cause bulan depan")
+    assert wants_rca_share_forecast("komposisi akar penyebab 2 minggu ke depan")
+    assert wants_rca_share_forecast("share sub cause W51")
+    assert not wants_rca_share_forecast("proporsi root cause")
+    assert not wants_ticket_forecast("proporsi root cause minggu depan")
+
+
+def _synth_full_year_monthly_frame() -> pd.DataFrame:
+    year = date.today().year
+    causes = ("Cut Fiber", "Power", "Equipment")
+    rows: list[dict] = []
+    for mi, month in enumerate(
+        ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    ):
+        for cause in causes:
+            n = 5 if cause == "Cut Fiber" else 2
+            for _ in range(n):
+                rows.append(
+                    {
+                        "Week": f"W{mi + 1:02d}",
+                        "Year": year,
+                        "Month": month,
+                        "Root_Cause": cause,
+                        "Sub_Cause1": f"Sub-{cause}",
+                        "Vendor": "Famika",
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def test_proporsi_horizon_week_vs_month_distinct() -> None:
+    week_text = local_answer(_synth_rca_frame(), "proporsi root cause minggu depan")
+    month_text = local_answer(_synth_full_year_monthly_frame(), "proporsi root cause bulan depan")
+    assert isinstance(week_text, str) and isinstance(month_text, str)
+    assert "Peringatan proyeksi" in week_text
+    assert "Peringatan proyeksi" in month_text
+    assert "per minggu" in week_text
+    assert "per bulan" in month_text
+    assert week_text != month_text
+
+
+def test_bare_proporsi_root_cause_stays_descriptive() -> None:
+    frame = _synth_rca_frame()
+    text = local_answer(frame, "proporsi root cause")
+    assert isinstance(text, str)
+    assert "Peringatan proyeksi" not in text
+    assert "Root_Cause" in text or "Cut Fiber" in text
+
+
 def test_top_k_and_shares_sum() -> None:
     frame = _synth_rca_frame()
     filters = [{"column": "Year", "op": "eq", "value": frame["Year"].iloc[0]}]

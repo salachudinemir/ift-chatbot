@@ -195,6 +195,24 @@ def forecast_grain(question: str) -> Grain:
     return "week"
 
 
+def has_forecast_horizon_cue(question: str) -> bool:
+    """True when the question names a forecast target period (week or month horizon)."""
+    if (
+        parse_week_range(question)
+        or WEEK_TOKEN_RE.search(question)
+        or _HORIZON_N_RE.search(question)
+        or _NEXT_WEEK_RE.search(question)
+    ):
+        return True
+    if (
+        parse_month_range(question) is not None
+        or _HORIZON_MONTHS_RE.search(question)
+        or _NEXT_MONTH_RE.search(question)
+    ):
+        return True
+    return False
+
+
 def _discrete_cross_year_months(months: list[str]) -> bool:
     if len(months) < 2:
         return False
