@@ -271,7 +271,7 @@ def format_mttr_duration_backtest_narrative_id(result: MttrDurationForecastResul
     if rmse_r > mae_r * 1.15:
         rmse_note = (
             f"RMSE (**~{rmse_r} jam**) lebih tinggi dari MAE → ada **lonjakan error** "
-            f"pada sebagian {periode}; anggap pita CI **lebih lebar**."
+            f"pada sebagian {periode}; anggap interval prediksi CI **lebih lebar**."
         )
     else:
         rmse_note = (
@@ -290,7 +290,7 @@ def format_mttr_duration_backtest_narrative_id(result: MttrDurationForecastResul
         f"- Rencanakan dengan toleransi sekitar **±{mae_r} jam** dari titik proyeksi."
     )
     lines.append(
-        "- Gunakan **pita 80%/95%** sebagai rentang ketidakpastian; validasi dengan MTTR aktual."
+        "- Gunakan **interval prediksi 80%/95%** sebagai rentang ketidakpastian; validasi dengan MTTR aktual."
     )
     lines.append(
         "- Musim atau insiden besar di luar pola data bisa menggeser durasi aktual."

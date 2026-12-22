@@ -24,9 +24,9 @@ Jika pertanyaan terlalu rumit dan server dikonfigurasi dengan kunci OpenAI, apli
 
 ## Fitur prediktif — **tersedia (fase A–C)**
 
-Proyeksi **jumlah tiket**, **% kepatuhan MTTR**, atau **rata-rata durasi MTTR (jam)** per **minggu** atau per **bulan** (bukan angka faktual) dari pola historis di file yang dimuat. Jika nilai **minggu/bulan terakhir** di riwayat jauh dari pita forecast **one-step 95%**, balasan teks (dan ringkasan grafik prediktif) bisa menampilkan blok **Anomali terdeteksi** — bukan alarm eksternal. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Jika pertanyaan memuat token **minggu** (`W51`, `minggu depan`), grain **mingguan**; jika memuat **nama/rentang bulan** (`Desember`, `Jul - Nov`) tanpa minggu, grain **bulanan**.
+Proyeksi **jumlah tiket**, **% kepatuhan MTTR**, atau **rata-rata durasi MTTR (jam)** per **minggu** atau per **bulan** (bukan angka faktual) dari pola historis di file yang dimuat. Jika nilai **minggu/bulan terakhir** di riwayat jauh dari rentang prediksi forecast **one-step 95%**, balasan teks (dan ringkasan grafik prediktif) bisa menampilkan blok **Anomali terdeteksi** — bukan alarm eksternal. Filter **tahun**, **vendor**, dan **geo** sama seperti pertanyaan deskriptif. Jika pertanyaan memuat token **minggu** (`W51`, `minggu depan`), grain **mingguan**; jika memuat **nama/rentang bulan** (`Desember`, `Jul - Nov`) tanpa minggu, grain **bulanan**.
 
-**Cara hitung (ringkas):** metode bawaan **trend** = regresi linear pada **8 minggu terakhir** yang punya data dalam scope Anda. Jika riwayat **≥ 52 minggu** dan Anda meminta paling banyak **4 minggu** ke depan, sistem bisa memilih **seasonal naive** (nilai minggu setahun lalu) bila lebih cocok pada data uji internal—Anda cukup lihat label metode di jawaban. Butuh minimal **12 minggu** (forecast bulanan minimal **6 bulan**) riwayat; jika kurang, tidak ada angka proyeksi. Setiap balasan memuat **peringatan proyeksi** (bukan fakta operasional; akurasi tidak dijamin), titik per minggu/bulan, pita **80% / 95%** di teks, plus **skor backtest** pada riwayat terakhir (angka RMSE/MAE/MSE/MAPE) dan blok **Arti skor backtest** dalam bahasa operasional (apa arti MAPE/MAE/RMSE, kesimpulan kasar, pegangan kapasitas—bukan jaminan SLA); grafik memakai pita **90%** dengan label angka pada batas pita. **Grafik prediktif** menampilkan paling banyak **12 minggu** atau **12 bulan** riwayat terakhir di sumbu X (agar terbaca), ditambah periode proyeksi—**bukan** seluruh riwayat scope; perhitungan proyeksi di teks tetap memakai riwayat penuh dan **8** periode terakhir untuk regresi trend (bukan 12). Beda CI vs backtest: **[PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)**. Detail algoritma: **[PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan)**.
+**Cara hitung (ringkas):** metode bawaan **trend** = regresi linear pada **8 minggu terakhir** yang punya data dalam scope Anda. Jika riwayat **≥ 52 minggu** dan Anda meminta paling banyak **4 minggu** ke depan, sistem bisa memilih **seasonal naive** (nilai minggu setahun lalu) bila lebih cocok pada data uji internal—Anda cukup lihat label metode di jawaban. Butuh minimal **12 minggu** (forecast bulanan minimal **6 bulan**) riwayat; jika kurang, tidak ada angka proyeksi. Setiap balasan memuat **peringatan proyeksi** (bukan fakta operasional; akurasi tidak dijamin), titik per minggu/bulan, interval prediksi **80% / 95%** di teks, plus **skor backtest** pada riwayat terakhir (angka RMSE/MAE/MSE/MAPE) dan blok **Arti skor backtest** dalam bahasa operasional (apa arti MAPE/MAE/RMSE, kesimpulan kasar, pegangan kapasitas—bukan jaminan SLA); grafik memakai rentang **90%** dengan label angka pada batas prediksi. **Grafik prediktif** menampilkan paling banyak **12 minggu** atau **12 bulan** riwayat terakhir di sumbu X (agar terbaca), ditambah periode proyeksi—**bukan** seluruh riwayat scope; perhitungan proyeksi di teks tetap memakai riwayat penuh dan **8** periode terakhir untuk regresi trend (bukan 12). Beda CI vs backtest: **[PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)**. Detail algoritma: **[PREDICTIVE_ANALYTICS.md §4](PREDICTIVE_ANALYTICS.md#4-metode-v20-diimplementasi-fase-a-untuk-tiket-mingguan)**.
 
 Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 
@@ -34,14 +34,14 @@ Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 |--------------------------|----------|------------------------------|
 | `Prediksi jumlah tiket W51-W52` | Teks: proyeksi per minggu + metode | Ya — peringatan + `[80%: …, 95%: …]`; baris **Skor backtest** (RMSE/MAE/MSE/MAPE); narasi **Arti skor backtest** |
 | `Forecast tiket 2 minggu ke depan` | Teks: dua minggu setelah minggu terakhir berdata di scope tahun | Sama (CI 80%/95% + skor + narasi; bukan di grafik) |
-| `Grafik prediksi tiket W51-W52` | Grafik: **≤12 minggu** riwayat terakhir solid + garis proyeksi putus-putus + pita **90%** dengan **label angka** pada batas bawah/atas pita (`↓` / `↑`) tiap periode forecast | Ya — di ringkasan grafik; teks chat untuk pertanyaan sama memakai CI **80% / 95%** + skor backtest (lihat [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)) |
+| `Grafik prediksi tiket W51-W52` | Grafik: **≤12 minggu** riwayat terakhir solid + garis proyeksi putus-putus + rentang **90%** dengan **label angka** pada batas bawah/atas (`↓` / `↑`) tiap periode forecast | Ya — di ringkasan grafik; teks chat untuk pertanyaan sama memakai CI **80% / 95%** + skor backtest (lihat [PREDICTIVE_ANALYTICS §4.4](PREDICTIVE_ANALYTICS.md#44-interval-kepercayaan-ci-vs-skor-backtest--jangan-dicampur)) |
 | `Prediksi jumlah tiket bulan Desember` | Teks: proyeksi **Dec** (sumbu bulan) + metode trend / seasonal | Ya — CI 80%/95% per bulan + skor backtest + **Arti skor backtest** (unit **bulan** di narasi) |
-| `Grafik prediksi tiket Jul-Nov` | Grafik bulanan: **≤12 bulan** riwayat terakhir + bulan future dalam rentang putus-putus + pita **90%** + label `↓`/`↑` | Ya — di ringkasan grafik; gunakan perintah teks terpisah untuk skor backtest |
+| `Grafik prediksi tiket Jul-Nov` | Grafik bulanan: **≤12 bulan** riwayat terakhir + bulan future dalam rentang putus-putus + rentang **90%** + label `↓`/`↑` | Ya — di ringkasan grafik; gunakan perintah teks terpisah untuk skor backtest |
 | `Forecast MTTR compliance minggu depan` | Teks: proyeksi **% kepatuhan** (Meet SLA ÷ total, 1 desimal) + metode + CI 80%/95% | Ya — skor backtest dalam **poin %**; narasi **Arti skor backtest** |
-| `Grafik prediksi mttr compliance w51 w52` | Grafik garis: **≤12 minggu** riwayat % solid + forecast putus-putus + pita **90%** + garis acuan **95%** | Ya — bukan grafik deskriptif 0/0 untuk minggu tanpa tiket |
+| `Grafik prediksi mttr compliance w51 w52` | Grafik garis: **≤12 minggu** riwayat % solid + forecast putus-putus + rentang **90%** + garis acuan **95%** | Ya — bukan grafik deskriptif 0/0 untuk minggu tanpa tiket |
 | `Prediksi rata-rata durasi MTTR minggu depan` | Teks: proyeksi **mean MTTR NSA (jam)** per minggu (`MTTR_Hours`, hanya baris &gt; 0) + CI 80%/95%; label teks **MTTR NSA**, bukan "MTTR" saja | Ya — skor backtest dalam **jam** + **Arti skor backtest**; opsional **Anomali terdeteksi** |
 | `Prediksi rata-rata durasi MTTR SA minggu depan` | Sama untuk **MTTR SA** (`MTTR_SA_Hours`) | Sama |
-| `Grafik prediksi rata-rata durasi mttr w51 w52` | Grafik garis jam **MTTR NSA**: ≤12 minggu riwayat + forecast putus-putus + pita **90%** | Ya — ringkasan grafik; anomaly jika terpicu |
+| `Grafik prediksi rata-rata durasi mttr w51 w52` | Grafik garis jam **MTTR NSA**: ≤12 minggu riwayat + forecast putus-putus + rentang **90%** | Ya — ringkasan grafik; anomaly jika terpicu |
 
 ```
 Prediksi jumlah tiket W51-W52
@@ -408,14 +408,14 @@ Rumus dan pemetaan Circle/Zone: [LINK_AVAILABILITY.md](LINK_AVAILABILITY.md).
 
 ### Link availability — acuan, label, dan denominator
 
-| Pita | Circle di data | Garis acuan di grafik | Label batang |
+| Wilayah | Circle di data | Garis acuan di grafik | Label batang |
 |------|----------------|----------------------|--------------|
 | **Java** | **JAYA** + **JAVA** | **≥ 99,7%** | Angka **2 desimal + %** (mis. `99,67%`) |
 | **Non Java** | **SMTR** + **KSMP** | **≥ 99,5%** | Sama |
 
 **Denominator (jam link):**
 
-- Jika **`IFT_MFD_Inventory.xlsx`** ada di folder aplikasi: jumlah link dari inventory MFD untuk pita + filter (vendor chat → `Vendor_MS` di MFD; **Sentratel** dipetakan ke **SENTRATEL** di MFD). Ringkasan grafik dapat menyebut **~N link inventory MFD**.
+- Jika **`IFT_MFD_Inventory.xlsx`** ada di folder aplikasi: jumlah link dari inventory MFD per band Java/Non-Java + filter (vendor chat → `Vendor_MS` di MFD; **Sentratel** dipetakan ke **SENTRATEL** di MFD). Ringkasan grafik dapat menyebut **~N link inventory MFD**.
 - Tanpa file MFD: chat memakai **proxy** — jumlah `IFT_Segment_ID` unik pada baris tracker dalam scope. Angka % bisa sedikit lebih tinggi (mis. ~**99,85%** dengan MFD vs ~**99,6%** proxy pada data contoh yang sama) karena definisi denominator berbeda — **bukan bug**, selaras penjelasan di [LINK_AVAILABILITY.md §2.1](LINK_AVAILABILITY.md#21-chatbot-pre_deploychatbot-srclink_availpy).
 
 ### Zona dan region (singkat)

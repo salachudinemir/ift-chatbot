@@ -571,7 +571,7 @@ def format_anomaly_flag_block_id(
 
     return (
         f"**Anomali terdeteksi ({periode} riwayat terakhir):** nilai aktual **{label}** "
-        f"({disp(actual)} {unit_label}) berada **di luar** pita forecast one-step **95%** "
+        f"({disp(actual)} {unit_label}) berada **di luar** rentang prediksi one-step **95%** "
         f"[{disp(lo95)}–{disp(hi95)} {unit_label}]. Bukan alarm eksternal — validasi dengan data aktual."
     )
 

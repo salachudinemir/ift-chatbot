@@ -17,7 +17,7 @@ Memberi tim operasi dan pelaporan **proyeksi singkat** (bukan laporan historis) 
 |--------|-------------------------|--------------------------------------|
 | Pertanyaan | “Berapa jumlah tiket W49?” → angka **faktual** dari data | “Prediksi jumlah tiket W51–W52” → angka **proyeksi** dari pola historis |
 | Sumber angka | `run_query` pada baris yang ada | Modul `forecast` pada agregat mingguan historis |
-| Grafik | Hanya periode dengan data aktual | Garis/batang **riwayat solid** + **forecast putus-putus** + pita CI |
+| Grafik | Hanya periode dengan data aktual | Garis/batang **riwayat solid** + **forecast putus-putus** + rentang CI |
 | Jaminan | 100% selaras query (SRS FR-E09) | **Tidak** dijamin akurat; disclaimer wajib |
 
 Pertanyaan **deskriptif** (count, compliance historis, MTTR mean, lookup) **tetap tanpa** prediksi. **Fase A** = proyeksi **jumlah tiket**; **Fase B** = proyeksi **% kepatuhan MTTR** (definisi FR-E10). Anomali = Fase C. Lihat [PRD.md §5.4](PRD.md#54-predictive-analytics-proposed-v2).
@@ -44,7 +44,7 @@ Kata pemicu (non-eksklusif): `prediksi`, `forecast`, `proyeksi`, `perkiraan`, `r
 | P0 | **Jumlah tiket** | `count` | per `Week` (utama); opsional per `Month` | A |
 | P1 | **MTTR compliance %** | Meet SLA ÷ total × 100 (sama definisi v1) | per `Week` / `Month` | B |
 | P2 | **Rata-rata durasi MTTR** (mean `MTTR_Hours` atau `MTTR_SA_Hours` jika diminta) | `mean` pada subset > 0 | per `Week` / `Month` | **B (live)** |
-| P3 | **Flag anomali** | Aktual **periode riwayat terakhir** di luar pita forecast **one-step 95%** | per `Week` / `Month` | **C (live)** |
+| P3 | **Flag anomali** | Aktual **periode riwayat terakhir** di luar rentang prediksi forecast **one-step 95%** | per `Week` / `Month` | **C (live)** |
 
 Semua filter deskriptif yang sudah ada (vendor multi, zona, region, **tahun eksplisit**) harus **parity** dengan FR-E15 / FR-E16 sebelum agregat historis dibentuk.
 
@@ -70,8 +70,8 @@ Jika history ≥ **52 minggu dalam tahun yang sama** dan user meminta horizon �
 
 Pada residual regresi / naive di window N:
 
-- Tampilkan **pita 80%** dan **95%** di teks (mis. `Proyeksi W51: 42 tiket [80%: 35–49, 95%: 31–53]`).
-- Di grafik: area semi-transparan **pita 90%** (legend: `90% Confidence`); forecast line **putus-putus**; riwayat **solid** — sumbu riwayat dipotong ke **12** minggu/bulan terakhir (`FORECAST_CHART_DISPLAY_WINDOW_N_WEEK` / `_MONTH`, `_trim_chart_display_history`); **N = 8** untuk OLS di §4.1 tidak berubah.
+- Tampilkan **interval prediksi 80%** dan **95%** di teks (mis. `Proyeksi W51: 42 tiket [80%: 35–49, 95%: 31–53]`).
+- Di grafik: area semi-transparan **rentang 90%** (legend: `90% Confidence`); forecast line **putus-putus**; riwayat **solid** — sumbu riwayat dipotong ke **12** minggu/bulan terakhir (`FORECAST_CHART_DISPLAY_WINDOW_N_WEEK` / `_MONTH`, `_trim_chart_display_history`); **N = 8** untuk OLS di §4.1 tidak berubah.
 - Setelah titik proyeksi di teks: blok **skor backtest** pada **N** periode terakhir riwayat (default N=4, window sama): RMSE, MAE, MSE, MAPE (%) one-step-ahead untuk metode yang dipilih; bukan jaminan ke depan. Diikuti blok pendek **Arti skor backtest** (Bahasa Indonesia): penjelasan MAPE/MAE/RMSE, kesimpulan kasar, dan 2–3 pegangan operasional (musim/liburan disclaimer).
 
 Metode CI: residual standard error × faktor t (df = N−2) untuk interval regresi sederhana; untuk count, pertimbangkan **Poisson** atau **log-transform** pada iterasi berikutnya jika variance >> mean.
@@ -80,10 +80,10 @@ Metode CI: residual standard error × faktor t (df = N−2) untuk interval regre
 
 | Konsep | Arti | Di UI |
 |--------|------|--------|
-| **Pita CI 80% / 90% / 95%** | **Lebar ketidakpastian** di sekitar titik proyeksi pada level probabilitas yang dipilih. Angka **80 / 90 / 95** = pilihan **kebijakan/tampilan** (pita lebih lebar pada % lebih tinggi), **bukan** skor kualitas model seperti “akurasi 90%”. | Teks: **80%** dan **95%** per periode (`[80%: …–…, 95%: …–…]`). Grafik: pita **90%** (area + legenda `90% Confidence`) dengan **label angka** pada batas bawah/atas pita (`↓` / `↑` di titik forecast). |
+| **Interval prediksi CI 80% / 90% / 95%** | **Lebar ketidakpastian** di sekitar titik proyeksi pada level probabilitas yang dipilih. Angka **80 / 90 / 95** = pilihan **kebijakan/tampilan** (rentang lebih lebar pada % lebih tinggi), **bukan** skor kualitas model seperti “akurasi 90%”. | Teks: **80%** dan **95%** per periode (`[80%: …–…, 95%: …–…]`). Grafik: rentang **90%** (area + legenda `90% Confidence`) dengan **label angka** pada batas bawah/atas (`↓` / `↑` di titik forecast). |
 | **Skor backtest** (RMSE, MAE, MSE, MAPE) | **Kecocokan historis** pada **N** periode holdout terakhir (default N=4): one-step-ahead dengan metode yang sama seperti proyeksi. **Semakin kecil** = fit riwayat lebih rapat; **bukan** jaminan akurasi ke depan. | Blok teks setelah baris proyeksi, mis. `Skor backtest (4 periode terakhir): RMSE=…, MAE=…, …` + **Arti skor backtest** (narasi ID) |
 
-**Hubungan (inti):** residual / error historis yang lebih kecil → pada **level CI yang sama**, pita cenderung **lebih sempit**. Memilih **90%** di grafik vs **80%** atau **95%** di teks hanya mengubah **lebar pita**; **MAPE atau RMSE tidak otomatis menjadi “90%”** dan tidak menentukan label % di grafik.
+**Hubungan (inti):** residual / error historis yang lebih kecil → pada **level CI yang sama**, rentang prediksi cenderung **lebih sempit**. Memilih **90%** di grafik vs **80%** atau **95%** di teks hanya mengubah **lebar rentang**; **MAPE atau RMSE tidak otomatis menjadi “90%”** dan tidak menentukan label % di grafik.
 
 ## 5. Disclaimer wajib (setiap jawaban prediktif)
 
@@ -119,7 +119,7 @@ Modul: **`src/forecast.py`** (tiket + anomali), **`src/compliance_forecast.py`**
 |-------|-------------|------------------|
 | **A** | Forecast **jumlah tiket** per minggu **dan per bulan** (rentang/nama bulan via `chart_period`), teks + opsional grafik | **Selesai** — Appendix B P1–P3 + P3b; smoke `scripts/smoke_forecast.py` |
 | **B** | Forecast **compliance %** + **mean durasi MTTR (jam)** | **Selesai** — `compliance_forecast.py` + `mttr_duration_forecast.py`; smoke compliance + `smoke_mttr_duration_forecast.py` |
-| **C** | **Anomali** (periode riwayat terakhir di luar pita 95% one-step) | **Selesai** — blok **Anomali terdeteksi** di jawaban teks prediktif tiket/compliance/durasi; opsional di ringkasan grafik |
+| **C** | **Anomali** (periode riwayat terakhir di luar rentang prediksi 95% one-step) | **Selesai** — blok **Anomali terdeteksi** di jawaban teks prediktif tiket/compliance/durasi; opsional di ringkasan grafik |
 
 ## 9. Ketergantungan dan risiko
 
@@ -161,7 +161,7 @@ ForecastResult: points[], ci80[], ci90[], ci95[], method_used, grain, scope_labe
 
 **MTTR duration routing:** `wants_mttr_duration_forecast` — predictive + `mttr` + (`durasi`, `rata-rata`, `mean`, `jam`, …); **bukan** % kepatuhan.
 
-**Anomaly (Phase C):** setelah proyeksi forward, evaluasi **periode historis terakhir**: one-step forecast dari riwayat tanpa periode itu; jika aktual ∉ pita **95%**, tambahkan blok **Anomali terdeteksi** (Bahasa Indonesia).
+**Anomaly (Phase C):** setelah proyeksi forward, evaluasi **periode historis terakhir**: one-step forecast dari riwayat tanpa periode itu; jika aktual ∉ rentang **95%**, tambahkan blok **Anomali terdeteksi** (Bahasa Indonesia).
 
 **Testing:** `smoke_forecast.py`, `smoke_compliance_forecast.py`, `smoke_mttr_duration_forecast.py`, `tests/test_forecast_anomaly.py`.
 

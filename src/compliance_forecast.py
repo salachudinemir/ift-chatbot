@@ -297,7 +297,7 @@ def format_compliance_backtest_narrative_id(result: ComplianceForecastResult) ->
     if rmse_r > mae_r * 1.15:
         rmse_note = (
             f"RMSE (**~{rmse_r} poin %**) lebih tinggi dari MAE → ada **lonjakan error** "
-            f"pada sebagian {periode}; anggap pita CI **lebih lebar**."
+            f"pada sebagian {periode}; anggap interval prediksi CI **lebih lebar**."
         )
     else:
         rmse_note = (
@@ -316,7 +316,7 @@ def format_compliance_backtest_narrative_id(result: ComplianceForecastResult) ->
         f"- Rencanakan dengan toleransi sekitar **±{mae_r} poin %** dari titik proyeksi."
     )
     lines.append(
-        "- Gunakan **pita 80%/95%** sebagai rentang ketidakpastian; band 95% tetap acuan SLA historis."
+        "- Gunakan **interval prediksi 80%/95%** sebagai rentang ketidakpastian; band 95% tetap acuan SLA historis."
     )
     lines.append(
         "- Musim atau insiden besar di luar pola data bisa menggeser % aktual; validasi dengan tiket real."

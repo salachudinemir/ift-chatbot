@@ -47,11 +47,11 @@ Anda adalah konsultan presentasi untuk tim telekom / NOC. Buat **outline slide d
 - Bukan deep learning / ARIMA berat — sengaja **transparan** dan murah komputasi.
 - Angka **hanya** dari modul Python lokal; LLM (jika ada) **tidak boleh mengarang angka**.
 
-**Confidence interval (pita) vs backtest (penting — slide khusus):**
+**Confidence interval (interval prediksi) vs backtest (penting — slide khusus):**
 
-- **Pita CI 80% / 90% / 95%** = lebar **ketidakpastian** di sekitar titik forecast (probabilitas interval), **bukan** "akurasi model 90%".
+- **Interval prediksi CI 80% / 90% / 95%** = lebar **ketidakpastian** di sekitar titik forecast (probabilitas interval), **bukan** "akurasi model 90%".
 - **Teks jawaban:** interval **80%** dan **95%** per periode; plus **Skor backtest** (RMSE, MAE, MSE, MAPE) pada 4 periode holdout terakhir + blok **Arti skor backtest** (Bahasa Indonesia).
-- **Grafik:** riwayat **solid** (batang biru tiket / garis compliance); forecast **putus-putus**; area **90% Confidence** dengan label angka ↓/↑ pada batas pita; compliance forecast ada garis referensi **95%** (target SLA, bukan CI).
+- **Grafik:** riwayat **solid** (batang biru tiket / garis compliance); forecast **putus-putus**; area **90% Confidence** dengan label angka ↓/↑ pada batas prediksi; compliance forecast ada garis referensi **95%** (target SLA, bukan CI).
 - **Zoom grafik:** default tampil **12 minggu/bulan terakhir** + periode forecast (konfigurasi `FORECAST_CHART_DISPLAY_WINDOW_N_*`); tidak mengubah perhitungan model.
 
 **Disclaimer wajib (sertakan verbatim atau parafrase singkat di slide):**
@@ -85,20 +85,20 @@ Gunakan **empat lampiran** berikut (nama file disarankan). Jangan mengarang angk
 | File disarankan | Query chat contoh | Ringkasan visual (untuk catatan speaker) |
 |-----------------|-------------------|-------------------------------------------|
 | `ticket-forecast-text.png` | `prediksi tiket w51 w52 famika mandau dan sentratel` | Blok **disclaimer** proyeksi; ringkasan teks W51 ≈ **327** tiket, W52 ≈ **329** tiket dengan interval **80%** dan **95%**; blok **Skor backtest** (MAPE holdout ≈ **7,3%**) + penjelasan **Arti skor backtest**. |
-| `ticket-forecast-chart.png` | `grafik prediksi tiket w51 w52 famika mandau dan sentratel` | Grafik batang mingguan **W39–W52** (tampilan **12 minggu** + forecast); riwayat **batang biru**; forecast **W51/W52 oranye**; **pita 90% confidence**; label vendor / **Tahun 2026**. |
+| `ticket-forecast-chart.png` | `grafik prediksi tiket w51 w52 famika mandau dan sentratel` | Grafik batang mingguan **W39–W52** (tampilan **12 minggu** + forecast); riwayat **batang biru**; forecast **W51/W52 oranye**; **rentang 90% confidence**; label vendor / **Tahun 2026**. |
 | `compliance-forecast-text.png` | `prediksi mttr compliance w51 w52 famika mandau dan sentratel` | Disclaimer; W51 ≈ **95,5%**, W52 ≈ **96,0%** dengan CI 80%/95%; skor backtest (MAPE ≈ **1,1%**); poin persen kepatuhan MTTR (bukan jumlah tiket). |
-| `compliance-forecast-chart.png` | `grafik prediksi mttr compliance w51 w52 famika mandau dan sentratel` | Grafik garis **W39–W52**; riwayat **merah solid**; forecast **oranye putus-putus**; **pita 90%**; garis referensi **95%** (target SLA). |
+| `compliance-forecast-chart.png` | `grafik prediksi mttr compliance w51 w52 famika mandau dan sentratel` | Grafik garis **W39–W52**; riwayat **merah solid**; forecast **oranye putus-putus**; **rentang 90%**; garis referensi **95%** (target SLA). |
 
 **Penugasan slide deck (wajib sertakan di outline):**
 
 1. **Slide demo tiket (teks)** — lampiran `ticket-forecast-text.png`
-   - Catatan speaker (2–3 bullet): tunjukkan **disclaimer** di atas jawaban; bacakan urutan **W51 lalu W52** dengan **dua pita CI** (80% vs 95%); jelaskan **MAPE backtest ~7,3%** sebagai skor pada riwayat holdout, bukan jaminan minggu depan; arahkan ke blok **Arti skor backtest** untuk operator.
+   - Catatan speaker (2–3 bullet): tunjukkan **disclaimer** di atas jawaban; bacakan urutan **W51 lalu W52** dengan **dua Interval prediksi CI** (80% vs 95%); jelaskan **MAPE backtest ~7,3%** sebagai skor pada riwayat holdout, bukan jaminan minggu depan; arahkan ke blok **Arti skor backtest** untuk operator.
 2. **Slide demo tiket (grafik)** — lampiran `ticket-forecast-chart.png`
-   - Catatan speaker: jelaskan **zoom 12 minggu** (biru = fakta historis); bedakan **batang forecast oranye** W51/W52 dari riwayat; tunjuk **area 90% confidence** dan label batas pita; sebut filter **Famika, Mandau, Sentratel** dan **tahun 2026** sesuai judul grafik.
+   - Catatan speaker: jelaskan **zoom 12 minggu** (biru = fakta historis); bedakan **batang forecast oranye** W51/W52 dari riwayat; tunjuk **area 90% confidence** dan label batas atas/bawah; sebut filter **Famika, Mandau, Sentratel** dan **tahun 2026** sesuai judul grafik.
 3. **Slide demo compliance (teks)** — lampiran `compliance-forecast-text.png`
    - Catatan speaker: tekankan metrik **% kepatuhan MTTR**, bukan volume tiket; nilai **~95,5% / ~96,0%** dengan CI; **MAPE ~1,1%** pada backtest; tetap baca **disclaimer** sebelum keputusan kapasitas/SLA.
 4. **Slide demo compliance (grafik)** — lampiran `compliance-forecast-chart.png`
-   - Catatan speaker: **garis merah solid** = compliance historis; **oranye putus-putus** = proyeksi; **pita 90%** mengelilingi forecast; **garis referensi 95%** = target kebijakan, bukan interval statistik.
+   - Catatan speaker: **garis merah solid** = compliance historis; **oranye putus-putus** = proyeksi; **rentang 90%** mengelilingi forecast; **garis referensi 95%** = target kebijakan, bukan interval statistik.
 
 Integrasikan keempat slide demo ini ke dalam daftar 12–16 slide (ganti atau perluas slide “Demo skenario” tunggal menjadi urutan teks → grafik per metrik).
 
@@ -119,7 +119,7 @@ Integrasikan keempat slide demo ini ke dalam daftar 12–16 slide (ganti atau pe
 
 - Jangan klaim "machine learning canggih" atau angka performa yang tidak ada di dokumen.
 - Jangan gunakan angka forecast contoh yang terlihat seperti data produksi nyata (gunakan placeholder seperti "≈XXX tiket" atau "ilustrasi").
-- Jangan campurkan **pita 90%** dengan **skor MAPE 90%**.
+- Jangan campurkan **rentang 90%** dengan **skor MAPE 90%**.
 
 ### Format respons
 
