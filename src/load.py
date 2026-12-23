@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.rca_label_normalize import normalize_root_cause_label
 from src.schema import BRIEF_COLUMNS, FILTER_COLUMNS, LOOKUP_COLUMNS
 
 EXCEL_EPOCH = pd.Timestamp("1899-12-30")
@@ -90,6 +91,8 @@ def clean_frame(frame: pd.DataFrame) -> pd.DataFrame:
         data["Zone"] = data["Zone"].map(_normalize_zone)
     if "Vendor" in data.columns:
         data["Vendor"] = data["Vendor"].map(_normalize_vendor)
+    if "Root_Cause" in data.columns:
+        data["Root_Cause"] = data["Root_Cause"].map(normalize_root_cause_label)
     if "Week" in data.columns:
         data["Week"] = data["Week"].map(_normalize_week)
 

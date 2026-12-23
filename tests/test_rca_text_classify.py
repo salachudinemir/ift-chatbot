@@ -11,6 +11,7 @@ from src.rca_text_classify import (
     MIN_LABELED_ROWS,
     MIN_SAMPLES_PER_CLASS,
     build_text_classifier,
+    format_classify_result,
     predict_top_k,
     train_and_audit,
     wants_rca_text_classify,
@@ -80,6 +81,30 @@ def test_insufficient_samples_refusal() -> None:
     assert isinstance(out, str)
     assert "tidak cukup" in out.casefold()
     assert str(MIN_SAMPLES_PER_CLASS) in out or str(MIN_LABELED_ROWS) in out
+
+
+def test_audit_succeeds_with_one_rare_rogue_label() -> None:
+    frame = _synth_text_frame(n_per_class=12)
+    rogue = frame.iloc[0].copy()
+    rogue["Root_Cause"] = "Rogue-One-Off"
+    rogue["Chronology"] = (
+        "Insiden langka nomor 99 dengan detail panjang untuk vektorisasi teks unik."
+    )
+    frame = pd.concat([frame, rogue.to_frame().T], ignore_index=True)
+    out = train_and_audit(
+        frame,
+        "Klasifikasi root cause dari chronology tahun 2026 audit sample",
+        "Root_Cause",
+        do_audit=True,
+    )
+    assert not isinstance(out, str)
+    result, _pipe = out
+    assert result.n_train >= MIN_LABELED_ROWS
+    assert result.n_classes >= 2
+    assert ("Rogue-One-Off", 1) in result.skipped_rare_labels
+    rendered = format_classify_result(result)
+    assert "Label langka dilewati" in rendered
+    assert "Rogue-One-Off" in rendered
 
 
 def test_pipeline_fit_predict() -> None:

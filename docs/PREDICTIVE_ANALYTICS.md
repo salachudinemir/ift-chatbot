@@ -188,9 +188,11 @@ Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
 
 | Parameter | Nilai |
 |-----------|--------|
-| Minimal baris berlabel + teks ≥ 8 karakter | **30** |
-| Minimal label berbeda | **2** |
+| Minimal baris berlabel + teks ≥ 8 karakter | **30** (setelah label langka diabaikan) |
+| Minimal label berbeda | **2** (kelas yang memenuhi ambang per label) |
 | Minimal contoh per label | **5** |
+
+**Guard pelatihan:** `Root_Cause` dinormalisasi saat load (`normalize_root_cause_label` di `src/rca_label_normalize.py` — menggabungkan typo seperti `THEFT AND VANDALISM Vandalism` ke akar kanonik). Label dengan **&lt; 5** contoh **dilewati dari pelatihan** saja (disebutkan di jawaban); audit/holdout **tidak** gagal seluruhnya jika masih ≥ 30 baris dan ≥ 2 kelas tersisa. Baris label langka tidak dipakai untuk fit maupun holdout.
 
 **Inferensi opsional:** cuplikan pengguna (kutipan `"…"` atau `teks: …`) → **top-3** label + confidence % + disclaimer.
 

@@ -13,6 +13,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
 from src.engine import _normalize, _scope_label
+from src.rca_label_normalize import normalize_root_cause_label
 from src.rca_share_forecast import rca_label_column
 from src.rca_text_common import (
     blank_label,
@@ -59,6 +60,7 @@ class TextClassifyTrainResult:
     n_train: int
     n_classes: int
     class_counts: tuple[tuple[str, int], ...]
+    skipped_rare_labels: tuple[tuple[str, int], ...]
     holdout_accuracy_pct: float | None
     sample_audit_lines: tuple[str, ...]
 
@@ -101,6 +103,8 @@ def _prepare_labeled_rows(
         if len(text) < 8:
             continue
         lab = str(row[label_column]).strip()
+        if label_column == "Root_Cause":
+            lab = normalize_root_cause_label(lab) or lab
         texts.append(text)
         labels.append(lab)
         counts[lab] = counts.get(lab, 0) + 1
@@ -126,14 +130,14 @@ def insufficient_class_data_message(
         lines.append("• (tidak ada baris yang memenuhi syarat)")
     else:
         for lab, n in sorted(class_counts.items(), key=lambda x: (-x[1], x[0])):
-            flag = " ✗" if n < MIN_SAMPLES_PER_CLASS else ""
+            flag = " (kurang contoh)" if n < MIN_SAMPLES_PER_CLASS else ""
             lines.append(f"• {lab}: {n}{flag}")
     lines.extend(
         [
             "",
-            f"Syarat: minimal **{MIN_LABELED_ROWS}** baris berlabel, "
-            f"**{MIN_DISTINCT_LABELS}+** label berbeda, dan **≥{MIN_SAMPLES_PER_CLASS}** "
-            "contoh per label.",
+            f"Syarat pelatihan: minimal **{MIN_LABELED_ROWS}** baris (setelah label langka "
+            f"diabaikan), **{MIN_DISTINCT_LABELS}+** label dengan **≥{MIN_SAMPLES_PER_CLASS}** "
+            "contoh masing-masing.",
             f"Model embedding dense ditunda hingga ~**{EMBEDDING_MIN_LABELED_ROWS}** baris "
             f"dengan **≥{EMBEDDING_MIN_SAMPLES_PER_CLASS}** contoh per kelas "
             "(lihat `PREDICTIVE_ANALYTICS.md` §9.8).",
@@ -142,25 +146,40 @@ def insufficient_class_data_message(
     return "\n".join(lines)
 
 
+def training_eligible_counts(class_counts: dict[str, int]) -> dict[str, int]:
+    """Labels with enough examples for multinomial logistic training."""
+    return {
+        lab: n
+        for lab, n in class_counts.items()
+        if n >= MIN_SAMPLES_PER_CLASS
+    }
+
+
+def skipped_rare_label_counts(class_counts: dict[str, int]) -> tuple[tuple[str, int], ...]:
+    """Labels below MIN_SAMPLES_PER_CLASS — excluded from training, not a hard failure."""
+    rare = [
+        (lab, n)
+        for lab, n in class_counts.items()
+        if n < MIN_SAMPLES_PER_CLASS
+    ]
+    return tuple(sorted(rare, key=lambda x: (-x[1], x[0])))
+
+
 def _validate_training_counts(class_counts: dict[str, int]) -> str | None:
-    total = sum(class_counts.values())
+    """Shared training guard: validate counts after rare labels would be dropped."""
+    eligible = training_eligible_counts(class_counts)
+    total = sum(eligible.values())
     if total < MIN_LABELED_ROWS:
+        raw_total = sum(class_counts.values())
         return (
-            f"Hanya **{total}** baris berlabel dengan teks — butuh minimal **{MIN_LABELED_ROWS}**."
+            f"Hanya **{total}** baris berlabel siap pelatihan "
+            f"(dari **{raw_total}** sebelum mengabaikan label langka) — "
+            f"butuh minimal **{MIN_LABELED_ROWS}**."
         )
-    labels_ok = [lab for lab, n in class_counts.items() if n >= MIN_SAMPLES_PER_CLASS]
-    if len(labels_ok) < MIN_DISTINCT_LABELS:
+    if len(eligible) < MIN_DISTINCT_LABELS:
         return (
-            f"Hanya **{len(labels_ok)}** label dengan ≥{MIN_SAMPLES_PER_CLASS} contoh — "
+            f"Hanya **{len(eligible)}** label dengan ≥{MIN_SAMPLES_PER_CLASS} contoh — "
             f"butuh minimal **{MIN_DISTINCT_LABELS}**."
-        )
-    short = [f"{lab} ({n})" for lab, n in class_counts.items() if n < MIN_SAMPLES_PER_CLASS]
-    if short:
-        return (
-            "Beberapa label di bawah ambang per kelas: "
-            + ", ".join(short[:8])
-            + (f" … (+{len(short) - 8})" if len(short) > 8 else "")
-            + f". Setiap label butuh ≥**{MIN_SAMPLES_PER_CLASS}** contoh."
         )
     return None
 
@@ -230,9 +249,10 @@ def train_and_audit(
             reason=reason,
         )
 
-    usable_labels = {
-        lab for lab, n in class_counts.items() if n >= MIN_SAMPLES_PER_CLASS
-    }
+    skipped = skipped_rare_label_counts(class_counts)
+    eligible = training_eligible_counts(class_counts)
+    usable_labels = set(eligible)
+    # Rare labels are dropped from training only (not mapped to a synthetic "unknown" class).
     mask = [lab in usable_labels for lab in labels]
     texts_f = [t for t, keep in zip(texts, mask) if keep]
     labels_f = [lab for lab, keep in zip(labels, mask) if keep]
@@ -273,6 +293,7 @@ def train_and_audit(
         n_train=len(texts_f),
         n_classes=len(usable_labels),
         class_counts=tuple(sorted(class_counts.items(), key=lambda x: (-x[1], x[0]))),
+        skipped_rare_labels=skipped,
         holdout_accuracy_pct=holdout_acc,
         sample_audit_lines=tuple(audit_lines),
     ), pipe
@@ -294,6 +315,15 @@ def format_classify_result(
         f"Pelatihan: **{result.n_train}** baris, **{result.n_classes}** kelas label "
         f"(ambang ≥{MIN_SAMPLES_PER_CLASS} contoh/kelas)."
     )
+    if result.skipped_rare_labels:
+        parts = [f"**{lab}** ({n})" for lab, n in result.skipped_rare_labels[:8]]
+        extra = f" … (+{len(result.skipped_rare_labels) - 8})" if len(result.skipped_rare_labels) > 8 else ""
+        lines.append(
+            "Label langka dilewati dari pelatihan: "
+            + ", ".join(parts)
+            + extra
+            + f" — butuh ≥{MIN_SAMPLES_PER_CLASS} contoh/kelas."
+        )
     if result.holdout_accuracy_pct is not None:
         lines.append(
             f"Akurasi holdout 20% (indikatif): **{result.holdout_accuracy_pct}%** — "
