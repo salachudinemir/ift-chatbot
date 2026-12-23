@@ -200,6 +200,16 @@ Selain blok **Peringatan proyeksi** (§5), setiap jawaban share forecast memuat:
 
 **Dependency:** `scikit-learn` (TF-IDF + `LogisticRegression`).
 
+### 9.7.1 Panduan scope operasional (klasifikasi teks vs RCA lain)
+
+**Klasifikasi teks RCA (TF-IDF / audit sample)** membutuhkan cukup baris berlabel per kelas — lihat ambang §9.7 di atas (minimal **30** baris setelah label langka diabaikan, **≥2** kelas, **≥5 contoh per label**). **Utamakan scope lebar:** filter **tahun** + **minggu/bulan** (perpanjang rentang bila perlu), dan **hindari filter vendor secara bawaan** agar tiap `Root_Cause` / `Sub_Cause1` punya cukup contoh untuk pelatihan dan holdout yang bermakna.
+
+Mempersempit ke **satu vendor** tanpa periode panjang sering menurunkan jumlah contoh per label di bawah ambang; banyak kelas kemudian **dilewati** (guard label langka §9.7), pelatihan bisa ditolak sopan, atau audit holdout kurang representatif.
+
+**Audit sengaja satu kontraktor** boleh memakai filter **vendor tunggal** bila itu tujuan operasional: gunakan periode lebih panjang (mis. satu **kuartal** atau lebih), terima bahwa label langka tetap **dilewati dari pelatihan** (bukan kegagalan total audit), normalisasi label lewat `normalize_root_cause_label` (`src/rca_label_normalize.py`) tetap berlaku, dan **akurasi holdout** bisa lebih rendah daripada scope lebar.
+
+**Bedanya fitur RCA lain:** **proyeksi proporsi share** label (§9.5), **grafik komposisi RCA** deskriptif (FR-E34), **jumlah tiket** prediktif/deskriptif, dan **tren frasa / topik** (§9.8) memakai label resmi tracker atau ringkasan aturan pada data dalam scope — **bukan** melatih model teks dari kronologi. Di fitur itu, slice **vendor** serta **zona / circle / region** adalah pola **normal**, sama seperti pertanyaan deskriptif lainnya.
+
 **Pra-pemrosesan teks (TF-IDF):** Sebelum vektorisasi, naratif melalui `clean_chronology` di `src/rca_text_preprocess.py` (lowercase; buang kode TT/INC, tanggal/jam, angka tunggal; hanya huruf; normalkan spasi). Stopword gabungan Inggris (`sklearn`), **`TALA_INDONESIAN_STOPWORDS`** di `src/stopwords_id_tala.py` (daftar NLTK `indonesian` yang di-vendor, tanpa dependensi NLTK saat runtime), domain tiket (`wib`, `status`, `tiket`, …), plus **`STOPWORDS_TELECOM_FO`**, dengan pengecualian token RCA (`tinggi`, `luar`, `lebih`, …) lewat `_RCA_KEEP_WORDS` (NMS, `link`/`node`, template form — **tanpa** token tunggal `down` pada klasifikasi agar frasa seperti *power down* bisa muncul lewat n-gram). Nama vendor **tidak** di-stopword klasifikasi default; set `RCA_TEXT_STRIP_VENDORS=1` bila perlu. Klasifikasi teks (§9.7): `make_tfidf_vectorizer` — `ngram_range=(1,2)`, `max_df=0.75`, sumber teks kronologi+judul. Tren frasa (§9.8): **`make_tfidf_vectorizer_for_topic_chronology`** hanya pada kolom **Chronology** (judul alarm **tidak** digabung ke TF-IDF) dengan stopword tambahan **`STOPWORDS_ALARM_VENDOR`** (`famika`, `dwdm`, `critical`, `down`, `traffic`, …) supaya frasa dominan merefleksikan narasi lapangan, bukan template alarm judul. Pemetaan aturan `map_detailed_rca` tetap memakai kronologi+judul. Keduanya memakai `min_df` adaptif `max(2, min(3, n_docs//5))` dan `token_pattern` token ≥3 huruf; tren frasa `ngram_range=(2,3)`, `max_df=0.70`.
 
 ### 9.8 Pilar 3 — tren frasa / topik (live)

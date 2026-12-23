@@ -55,6 +55,8 @@ Spesifikasi lengkap: **[PREDICTIVE_ANALYTICS.md](PREDICTIVE_ANALYTICS.md)**.
 | `Cluster chronology minggu W49 tahun 2026` | Teks: kategori RCA + sub-kategori + **kelompok topik NMF** (frasa indikatif per kelompok) | Sama |
 | `Kategori RCA minggu W49` | Sama intent dengan tren frasa — fokus ringkasan kategori + sub-kategori | Sama |
 
+**Catatan scope klasifikasi teks:** untuk perintah **klasifikasi** / **audit sample** (TF-IDF), utamakan filter **tahun + minggu/bulan** pada rentang cukup panjang — **tanpa** filter vendor bawaan — agar tiap label punya minimal **5** contoh (lihat ambang di **[PREDICTIVE_ANALYTICS §9.7](PREDICTIVE_ANALYTICS.md#97-pilar-2--klasifikasi-teks-live)**). Filter **vendor tunggal** hanya bila Anda sengaja mengaudit satu kontraktor: perpanjang periode (mis. satu kuartal), terima bahwa label langka bisa dilewati dan akurasi holdout bisa lebih rendah. **Share forecast**, **grafik tren RCA**, dan **jumlah tiket** boleh memakai vendor / zona / circle / region seperti pertanyaan biasa — fitur itu tidak melatih model dari teks kronologi. Panduan lengkap: **[§9.7.1](PREDICTIVE_ANALYTICS.md#971-panduan-scope-operasional-klasifikasi-teks-vs-rca-lain)**.
+
 ```
 Prediksi proporsi root cause minggu depan
 Forecast share sub cause W51-W52 tahun 2026
